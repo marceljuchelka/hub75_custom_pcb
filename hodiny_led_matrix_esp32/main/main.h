@@ -1,0 +1,68 @@
+/*
+ * main.h
+ *
+ *  Created on: 25. 5. 2023
+ *      Author: marcel
+ */
+
+#ifndef MAIN_MAIN_H_
+#define MAIN_MAIN_H_
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+
+
+
+#define wifi_error_test	3600
+
+#define uxSetFlag(id)	(1<< (id))
+
+
+
+
+
+typedef union {
+	EventBits_t Status_flags;
+	struct {
+		uint32_t wifi_on :1;
+		uint32_t time_on :1;
+		uint32_t string_on :1;
+		uint32_t sntp_ok :1;
+		uint32_t matrix_render : 1;
+	};
+}STATUS_BIT_T;
+
+
+
+
+typedef enum {
+	flag_wifi_on,			//pripojeni na wifi
+	flag_time_on,			//povoleni okazovat cas
+	flag_time_first,		//prvni zobrazeni casu na displeji
+	flag_string_on,
+	flag_sntp_ok,			//je nastaven spravny cas
+	flag_render_on,
+	flag_smartconfig_on,	//nastavtovani setupu konfigurace wifi
+	flag_ota_start,			//nastartovani OTA aktualizace firmware
+	flag_switch_1_1s,		//flag tlacitka GPIO34 1s stisknuto
+	flag_switch_2_1s,		//flag tlacitka GPIO34 1s stisknuto
+	flag_switch_1_5s,		//flag tlacitka GPIO34 5s stisknuto
+	flag_switch_2_5s,		//flag tlacitka GPIO35 5s stisknuto
+	flag_init_web_service,
+	flag_end = 16
+}FLAGS_ID_T;
+
+
+extern STATUS_BIT_T	uxFlagStatus;
+extern EventGroupHandle_t xEventStatusHandle;			//promenna	handleru status eventu
+
+typedef struct{
+	char device_name[9];
+	char device_key[65];
+}DEV_CONFIG_T;
+extern DEV_CONFIG_T	device_config;	//promenna struktura nastaveni hodin v mk_wifi
+
+extern void vTaskScLine(void *arg);
+extern void vTaskReadNameDay(void *arg);
+
+#endif /* MAIN_MAIN_H_ */

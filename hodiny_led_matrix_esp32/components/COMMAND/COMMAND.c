@@ -1,0 +1,477 @@
+#include "esp_adc/adc_continuous.h"
+#include "esp_adc/adc_filter.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_crt_bundle.h"
+#include "esp_err.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_sntp.h"
+#include "esp_system.h"
+#include "esp_task_wdt.h"
+#include "esp_timer.h"
+#include "esp_tls.h"
+#include "esp_vfs.h"
+#include "esp_vfs_fat.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "freertos/projdefs.h"
+#include "freertos/task.h"
+#include "hal/adc_types.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "../../main/main.h"
+#include "../COMUNICATION/include/COMUNICATION.h"
+#include "../MJ_HDC1080/hdc1080.h"
+#include "../MK_WIFI/include/MK_WIFI.h"
+#include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "../MY_OTA/include/MY_OTA.h"
+#include "COMMAND.h"
+
+#include "soc/gpio_num.h"
+#include "time.h"
+
+TaskHandle_t light_read;
+TaskHandle_t read_switch;
+TaskHandle_t ota_handle;
+
+STOPKY_T stopky;
+
+char svatek[MAX_RESPONS_BUFFER];
+
+void vTaskScLine(void *arg) {
+	while (1) {
+		max7219_str_roll(1, "mobil start esp touch!", 1, 100, 4); // napise hlasku na diplej
+		for (uint8_t x = 1; x < 30; x++) {
+			max7219_display_pixel(x, 4, 1);
+			max7219_send_display_buf();
+			vTaskDelay(100);
+		}
+		max7219_display_clear();
+	}
+}
+
+/*
+ * nacteni okoli z LED diody  vysledek je 0-16
+ */
+
+#define ADC_CONT_BUFFER 1024
+#define ADC_CONT_FRAME 512
+
+adc_continuous_handle_t adc_handle;
+
+esp_err_t adc_cont_init(void) {
+
+	adc_continuous_handle_cfg_t adc_handle_cfg = {.conv_frame_size = ADC_CONT_FRAME, .max_store_buf_size = ADC_CONT_BUFFER};
+
+	ESP_ERROR_CHECK(adc_continuous_new_handle(&adc_handle_cfg, &adc_handle));
+
+	/* zjisteni kanalu podle gpio kde je led */
+	adc_unit_t unit = ADC_UNIT_1;
+	adc_channel_t channel;
+
+	ESP_ERROR_CHECK(adc_continuous_io_to_channel(LED_SENSOR_GPIO, &unit, &channel));
+	ESP_LOGI("ADC_INIT", "unit %d  channel  %d \n", unit, channel);
+
+	/* nastaveni prevodniku kanalu  kde je led*/
+	adc_digi_pattern_config_t led_pattern = {.channel = channel, .unit = unit, .bit_width = ADC_BITWIDTH_12, .atten = ADC_ATTEN_DB_6};
+
+	//	adc_continuous_iir_filter_enable(NULL);
+
+	adc_continuous_config_t adc_led_cfg = {.conv_mode = ADC_CONV_SINGLE_UNIT_1, .format = ADC_DIGI_OUTPUT_FORMAT_TYPE2, .sample_freq_hz = 1000, .pattern_num = 1, .adc_pattern = &led_pattern};
+
+	/* pridani led do handleru */
+	ESP_ERROR_CHECK(adc_continuous_config(adc_handle, &adc_led_cfg));
+
+	/* start adc*/
+	ESP_ERROR_CHECK(adc_continuous_start(adc_handle));
+	return ESP_OK;
+}
+
+void vTaskLightReadContinual(void *arg) {
+	esp_err_t err;
+
+	const char *TAG = "LIGHT READ CONT";
+	uint8_t last_ambient = 0;
+	/* nastaveni adc prevodniku  */
+	uint8_t intensity_led = 0;
+	//	uint64_t adc_prumer = 0;
+	uint8_t data[ADC_CONT_BUFFER] = {0};
+	uint32_t data_len;
+	uint16_t result = 0;
+	while (1) {
+
+		err = adc_continuous_read(adc_handle, data, ADC_CONT_BUFFER, &data_len, 1000);
+
+		if (err == ESP_OK) {
+			uint32_t average = 0;
+			uint32_t sample_count = data_len / SOC_ADC_DIGI_RESULT_BYTES;
+			for (uint_fast16_t i = 0; i < data_len; i += SOC_ADC_DIGI_RESULT_BYTES) {
+				adc_digi_output_data_t *frame = (adc_digi_output_data_t *)&data[i];
+				//				uint32_t channel = frame->type2.channel;
+				uint16_t data = frame->type2.data;
+				//				printf("%d, \tchannel %d, \tdata %d,", i, (uint8_t)channel, data);
+				//				if(counter++ %8 == 0) printf("\n");
+				average += data;
+			}
+			result = average / sample_count;
+		}
+		/* rucni kalibrace na cervenou led */
+		//		int32_t scaled = (int32_t)result - ADC_MIN;
+		//		if (scaled < 0) scaled = 0;
+		//		intensity_led = scaled * (INTENSITY_RANGE - 1) / (ADC_MAX - ADC_MIN);
+		//		if (intensity_led > MAX_INTENSITY) intensity_led = MAX_INTENSITY;
+		//		if (intensity_led < MIN_INTENSITY) intensity_led = MIN_INTENSITY;
+
+		float percent_adc = 100.0f * (result - ADC_MIN) / (ADC_MAX - ADC_MIN);
+		if (percent_adc > 100.0f) percent_adc = 100.0f; // ochrana proti přetečení
+
+		float thresholds[] = {0.33f, 0.67f, 1.33f, 2.67f, 3.33f, 5.0f, 10.0f, 15.0f, 30.0f, 40.0f, 53.33f, 60.0f, 73.33f, 86.67f, 93.33f};
+		for (intensity_led = 0; intensity_led < 15; intensity_led++) {
+			if (percent_adc < thresholds[intensity_led]) break;
+		}
+
+		/*  vypis hodnot  */
+		ESP_LOGI(TAG, "\n intensiti led = %d,  result = %d \n", intensity_led, result);
+//		char buf[10];
+//		sprintf(buf, "%d", result);
+//		max7219_display_clear();
+//		max7219_str(1, 1, buf);
+//		max7219_send_display_buf();
+
+		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
+		if (abs(intensity_led - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_led >= MAX_INTENSITY || intensity_led == MIN_INTENSITY) {
+
+			if (last_ambient < intensity_led) {
+				last_ambient++;
+			} else if (last_ambient > intensity_led) {
+				last_ambient--;
+			}
+
+			// Ujistěte se, že intenzita nepřekročí maximální hodnotu ani neklesne pod minimální
+			if (last_ambient > MAX_INTENSITY) {
+				last_ambient = MAX_INTENSITY;
+			}
+
+			// Nastavte intenzitu displeje
+			max7219_intensity_set(last_ambient);
+			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
+		}
+		vTaskDelay(pdMS_TO_TICKS(50));
+	}
+}
+
+void vTasklightReadOneShot(void *arg) {
+	const char *TAG = "LIGHT READ";
+	uint8_t last_ambient = 0;
+	/* nastaveni adc prevodniku  */
+	uint8_t intensity_led = 0;
+	uint64_t adc_prumer = 0;
+	int raw_read = 0;
+	//	static uint8_t counter = 0;
+	adc_oneshot_unit_handle_t adc1_handle; // konfigurace adc
+	adc_oneshot_unit_init_cfg_t init_config1 = {
+	    .unit_id = ADC_UNIT_1,
+	    .ulp_mode = ADC_ULP_MODE_DISABLE,
+	};
+
+	ESP_ERROR_CHECK(adc_oneshot_new_unit(&init_config1, &adc1_handle)); // vytvoreni adc handleru
+
+	adc_oneshot_chan_cfg_t config = {
+	    .bitwidth = ADC_BITWIDTH_11, // nastaveni bitove sirky mereni
+	    .atten = ADC_ATTEN_DB_2_5,	 // nastaveni zesileni vstupu cidla (ledky)
+	};
+	ESP_ERROR_CHECK(adc_oneshot_config_channel(adc1_handle, adc_channel_led_sensor, &config)); // nastaveni vstupu podle datasheetu
+
+	/*spusteni procesu  */
+	while (1) {
+		/*
+		 *	nacteni hodnot ze vstupu a ulozeni do pole
+		 */
+		adc_prumer = 0;
+		for (uint16_t i = 0; i < prumer_count; i++) {
+			esp_err_t ret = adc_oneshot_read(adc1_handle, adc_channel_led_sensor, &raw_read);
+			if (ret == ESP_OK) {
+				adc_prumer += (uint16_t)raw_read;
+			} else {
+				ESP_LOGE(TAG, "ADC read failed");
+				continue; // Případně použijte výchozí hodnotu nebo proveďte další krok
+			}
+		}
+
+		intensity_led = (adc_prumer / prumer_count) / 130; // vypocet prumerne hodnoty a podeleno na hodnotu intensity
+
+		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
+		if (abs(intensity_led - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_led >= MAX_INTENSITY || intensity_led == MIN_INTENSITY) {
+
+			if (last_ambient < intensity_led) {
+				last_ambient++;
+			} else if (last_ambient > intensity_led) {
+				last_ambient--;
+			}
+
+			// Ujistěte se, že intenzita nepřekročí maximální hodnotu ani neklesne pod minimální
+			if (last_ambient > MAX_INTENSITY) {
+				last_ambient = MAX_INTENSITY;
+			}
+
+			// Nastavte intenzitu displeje
+			max7219_intensity_set(last_ambient);
+			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
+		}
+		vTaskDelay(20);
+	}
+}
+
+/*
+ * preruseni obsluhy tlacitek
+ */
+static void IRAM_ATTR gpio_isr_handler(void *arg) { xTaskResumeFromISR(read_switch); }
+
+/*
+ * kontrola stisku tlacitek G34 a G35
+ */
+void vTaskSwitchControl(void *arg) {
+	const char *TAG = "SWITCH";
+	uint16_t counterGPIO10 = 0, counterGPIO11 = 0;
+
+	gpio_config_t pGPIOConfig = {
+	    .pin_bit_mask = ((1ULL << SW_1) | (1ULL << SW_2)),
+	    .mode = GPIO_MODE_INPUT,
+	    .pull_up_en = GPIO_PULLUP_ENABLE,
+	    .pull_down_en = GPIO_PULLDOWN_DISABLE,
+	    .intr_type = GPIO_INTR_NEGEDGE,
+	};
+	gpio_config(&pGPIOConfig);
+
+	gpio_isr_register(gpio_isr_handler, NULL, 1, NULL);
+
+	while (1) {
+		gpio_intr_enable(SW_1); // spusti preruseni od tlacitek
+		gpio_intr_enable(SW_2);
+		vTaskSuspend(NULL);	 // suspendne se dokud se nevyvola preruseni
+		gpio_intr_disable(SW_1); // vypne preruseni
+		gpio_intr_disable(SW_2);
+
+		do {
+			if (!gpio_get_level(SW_1)) {
+				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
+				stopky.start = esp_timer_get_time() / 1000;
+				if (counterGPIO10++ % 10 == 0) {
+					ESP_LOGW(TAG, "gpio10 ON %d", counterGPIO10);
+					if (counterGPIO10 == 51) {
+						xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s));
+						xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
+					}
+				}
+			}
+
+			if (!gpio_get_level(SW_2)) {
+				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
+				if (counterGPIO11++ % 10 == 0) {
+					ESP_LOGW(TAG, "gpio11 ON %d", counterGPIO11);
+					if (counterGPIO11 == 51) {
+						xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_5s));
+						xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
+					}
+				}
+			}
+			vTaskDelay(10);
+		} while (!gpio_get_level(SW_1) || !gpio_get_level(SW_2));
+		counterGPIO10 = counterGPIO11 = 0;
+		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_2_5s));
+	}
+}
+
+/*
+ * nacteni ceskych svatku
+ * promenna svatek se nuluje a nacita se nova hodnota
+ * task nacteni svatku
+ * opakuje co sekundu dokud neni svatek nenulovy
+ */
+void vTaskReadNameDay(void *arg) {
+	while (1) {
+	char request_buf[MAX_RESPONS_BUFFER];
+	char response_buf[MAX_RESPONS_BUFFER];
+		memset(svatek, 0, sizeof(svatek));
+		memset(request_buf, 0, sizeof(request_buf));
+		memset(response_buf, 0, sizeof(response_buf));
+		sprintf(request_buf, NAME_DAY_SERVER_DIAK"?diak=yes");
+		http_post(request_buf, device_config.device_key, device_config.device_name, request_buf, svatek);
+		if (strlen(svatek) == 0)
+			ESP_LOGI("wifi_got_ip", "nenacten svatek");
+		else
+			vTaskDelete(NULL);
+		vTaskDelay(100);
+	}
+}
+
+/********* stopky   ***************
+ * po spojeni TIMER_SET na 0
+ * se spusti stopky napisem timer
+ **********************************/
+#define START_WAIT 1000
+void func_stopky() {
+	static STOPKY_FLAG_T status = stopky_reset;
+	/* test je jsou li propojeny piny   */
+	gpio_config_t config; // nastaveni pinu na vystup
+
+	config.pin_bit_mask = (1ULL << TIMER_SET) | (1ULL << TIMER_BUTTON_1) | (1ULL << TIMER_BUTTON_2);
+	config.mode = GPIO_MODE_INPUT; // nastaveni pinu na vstup
+	config.pull_up_en = GPIO_PULLUP_ENABLE;
+	config.pull_down_en = GPIO_PULLDOWN_DISABLE;
+	config.intr_type = GPIO_INTR_DISABLE;
+	gpio_config(&config);
+	vTaskDelay(1);
+
+	if (gpio_get_level(TIMER_SET)) { // test na propoj
+		return;
+	}
+
+	gpio_intr_disable(GPIO_NUM_34); // vypne preruseni
+	gpio_intr_disable(GPIO_NUM_35);
+
+	/* jsou li propojeny pokracuj   */
+
+	max7219_str(1, 1, "timer");
+	max7219_send_display_buf();
+
+	while (1) {
+		vTaskDelay(1);
+		if (gpio_get_level(TIMER_SET)) {
+			gpio_intr_enable(GPIO_NUM_34); // vypne preruseni
+			gpio_intr_enable(GPIO_NUM_35);
+			return;
+		}
+		max7219_set_matrix(Intensity, 10);
+		/*               ***********   stopky rezim    *************
+		 * pro switch 34
+		 * 1. stisknuti - reset
+		 * 2. stisknuti
+		 * - spusti stopky
+		 * - dokud se drzi switch tak stopuji
+		 * - po uvolneni stopky stoji a ukazuji namereny cas
+		 * 3. stisknuti - reset
+		 *  ***********************/
+
+		if ((!(gpio_get_level(TIMER_BUTTON_1)))) {
+			switch (status) {
+			case stopky_reset: // reset stopek
+				max7219_display_clear();
+				stopky.look = 0;
+				stopky_2_disp();
+				while (!(gpio_get_level(TIMER_BUTTON_1)))
+					;
+				status = stopky_start;
+				break;
+			case stopky_start: // start stopek
+				stopky.start = esp_timer_get_time() / 1000;
+				while (true) {
+					stopky.look = (esp_timer_get_time() / 1000) - stopky.start;
+					stopky.debounce_timeout = stopky.look;
+					stopky_2_disp(); // vypisuj hodnoty stopek
+					if (stopky.debounce_timeout > 1) {
+						if (gpio_get_level(TIMER_BUTTON_1)) break;
+					}
+				}
+				status = stopky_reset; // pauza stopek
+				break;
+			case stopky_pause: // pauza stopek
+				while (!(gpio_get_level(TIMER_BUTTON_1)))
+					;
+				status = stopky_reset;
+				break;
+			default:
+				break;
+			}
+		}
+
+		/*                     ********* pivo rezim  ************
+		 * pro switch 35  stisk L, pusteni H
+		 * 1. stisknuti - reset - napis start - po 1s nuly po dobu stisnuti ceka na start
+		 * 2. uvolneni - spusteni mereni
+		 * - spusti stopky
+		 * - dokud je switch vypnut tak stopuji
+		 * - po stisnuti stopky stoji a ukazuji namereny cas
+		 * 3. stisknuti - opakuje se od 1.
+		 *  ***********************/
+
+		if (!(gpio_get_level(TIMER_BUTTON_2))) { // stisk switch je v 0
+			switch (status) {
+			case stopky_reset:
+				//				stopky.look = 0;
+				//				max7219_display_clear();
+				//				stopky_2_disp();									//posle nuly na display
+				//				while (!(gpio_get_level(TIMER_BUTTON_2)));				//cekej dokud je sw v 0
+				status = stopky_start;
+				break;
+			case stopky_start:				    // pri druhem stisku
+				stopky.start = esp_timer_get_time() / 1000; // yapise hodnotu do start
+				max7219_display_clear();		    // vymaze buffer
+				max7219_str(1, 1, "start");
+				max7219_send_display_buf(); // napise start
+				while (stopky.look < START_WAIT && (!(gpio_get_level(TIMER_BUTTON_2)))) {
+					stopky.look = esp_timer_get_time() / 1000 - stopky.start; // cekej START_WAIT (s) a dokud je v 0
+				}
+
+				if (stopky.look < START_WAIT) { // napise error kdyz je doba spusteni kratsi nez start_wait
+					max7219_str(1, 1, "error");
+					max7219_send_display_buf();
+					status = stopky_start; // nastavi stopky na start
+					break;
+				} else {
+					max7219_display_clear(); // nuluje displej
+					stopky.look = 0;
+					stopky_2_disp();
+				}
+				while (!(gpio_get_level(TIMER_BUTTON_2)))
+					; // cekej dokud je v 0
+
+				/* po pusteni switche spousti pocitani  */
+				stopky.start = esp_timer_get_time() / 1000; // zapis hodnotu start casu
+				while (true) {				    // cekej dokud je v H
+					stopky.look = (esp_timer_get_time() / 1000) - stopky.start;
+					stopky.debounce_timeout = stopky.look;
+					stopky_2_disp(); // vypisuj hodnoty stopek
+					if (stopky.debounce_timeout > 1) {
+						if (!gpio_get_level(TIMER_BUTTON_2)) break;
+					}
+				}
+				vTaskDelay(1);
+				while (!(gpio_get_level(TIMER_BUTTON_2)))
+					; // cekej dokud je v 0
+				status = stopky_start;
+				break;
+
+			default:
+				break;
+			}
+		}
+	}
+}
+
+/* zapis promenne do flash pameti v esp32   */
+void flash_data_write(char *flash_name, char *data) {
+	const char *TAG = "flash-write";
+	esp_err_t err = nvs_open("storage", NVS_READWRITE, &my_flash_data);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "Error (%s) opening NVS handle!\n", esp_err_to_name(err));
+	} else {
+		ESP_LOGI(TAG, "Storage OK\n");
+	}
+
+	err = nvs_set_str(my_flash_data, flash_name, data);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "Error (%s) write data!\n", esp_err_to_name(err));
+	} else {
+		ESP_LOGI(TAG, "Write OK\n");
+	}
+	nvs_close(my_flash_data);
+}

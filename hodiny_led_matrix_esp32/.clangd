@@ -1,0 +1,3 @@
+CompileFlags:
+  CompilationDatabase: C:\esp32\workspace\hodiny_esp32-s3_led_matrix\hodiny_led_matrix_esp32_s3\build
+  Remove: [-m*, -f*]
