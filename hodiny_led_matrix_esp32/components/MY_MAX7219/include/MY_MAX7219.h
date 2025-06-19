@@ -4,7 +4,7 @@
 
 #include "esp_system.h"
 
-#define ESP32_S3	
+//#define ESP32_S3	
 
 //#define LED_MARTIX			8x8
 #define SEGMENT_LED_Y		8		//pocet led na segmentu Y
