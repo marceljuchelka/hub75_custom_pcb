@@ -279,9 +279,9 @@ void app_main(void) {
 //	vTaskDelay(200);
 
 	/* spousti nacitani adc prevodniku s ledkou aby mohl nastavovat jas podle okolniho svetla  */
-	adc_cont_init();
-	//	xTaskCreate(vTasklightReadOneShot, "read ambient", 2000, NULL, 2, &light_read);
-	xTaskCreate(vTaskLightReadContinual, "read ambient", 4000, NULL, 2, &light_read);
+//	adc_cont_init();
+		xTaskCreate(vTasklightReadOneShot, "read ambient", 2000, NULL, 2, &light_read);
+//	xTaskCreate(vTaskLightReadContinual, "read ambient", 4000, NULL, 2, &light_read);
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
@@ -290,7 +290,6 @@ void app_main(void) {
 	char buffer[33], buffer_out[33];
 
 	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
-//		communication_init();
 
 	xTaskCreate(vTaskCommunicationInit,
 	    "COM_INIT_TASK",

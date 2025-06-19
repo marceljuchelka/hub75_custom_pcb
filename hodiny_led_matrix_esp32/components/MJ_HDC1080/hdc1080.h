@@ -25,8 +25,8 @@
 
 
 /* nastaveni bus*/
-#define I2C_SCL_PIN         	2               /*!< gpio number for I2C master clock */
-#define I2C_SDA_PIN        		1              /*!< gpio number for I2C master data  */
+#define I2C_SCL_PIN         	22               /*!< gpio number for I2C master clock */
+#define I2C_SDA_PIN        		21              /*!< gpio number for I2C master data  */
 #define I2C_MASTER_NUM 			I2C_NUM_0 				/*cislo portu i2c */
 #define I2C_MASTER_TX_BUF_DISABLE   0                          /*!< I2C master doesn't need buffer */
 #define I2C_MASTER_RX_BUF_DISABLE   0                          /*!< I2C master doesn't need buffer */

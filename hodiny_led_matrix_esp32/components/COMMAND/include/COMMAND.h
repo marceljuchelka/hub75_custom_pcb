@@ -16,17 +16,17 @@
 #define MIN_INTENSITY 0         // Minimální hodnota intenzity
 #define INTENSITY_RANGE	(MAX_INTENSITY - MIN_INTENSITY)
 #define ADC_MIN 1        		// Minimální hodnota ADC
-#define ADC_MAX 3000        	// Maximální hodnota ADC
+#define ADC_MAX 2047        	// Maximální hodnota ADC
 
-
-
+#define LOAD_TRESHOLD_S3 {0.33f, 0.67f, 1.33f, 2.67f, 3.33f, 5.0f, 10.0f, 15.0f, 30.0f, 40.0f, 53.33f, 60.0f, 73.33f, 86.67f, 93.33f}
+#define LOAD_TRESHOLD {6.0f, 12.0f, 18.0f, 24.0f, 30.0f, 36.0f, 42.0f, 48.0f, 54.0f, 60.0f, 66.0f, 72.0f, 78.0f, 84.0f, 93.33f}
 
 
 #define SWAP_ENDIAN16(x) (((x) >> 8) | ((x) << 8))
 #define SWAP_ENDIAN32(x) (((x) >> 24) | (((x) & 0x00FF0000) >> 8) | (((x) & 0x0000FF00) << 8) | ((x) << 24))
 
-#define SW_1	GPIO_NUM_10
-#define SW_2	GPIO_NUM_11
+#define SW_1	GPIO_NUM_34
+#define SW_2	GPIO_NUM_35
 
 #define MAX_RESPONS_BUFFER	100
 //#define NAME_DAY_SERVER "https://svatky.adresa.info/txt"

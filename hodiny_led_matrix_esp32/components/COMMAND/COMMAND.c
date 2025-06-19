@@ -36,6 +36,7 @@
 #include "COMMAND.h"
 
 #include "soc/gpio_num.h"
+#include "soc/soc_caps.h"
 #include "time.h"
 
 TaskHandle_t light_read;
@@ -62,7 +63,7 @@ void vTaskScLine(void *arg) {
  * nacteni okoli z LED diody  vysledek je 0-16
  */
 
-#define ADC_CONT_BUFFER 1024
+#define ADC_CONT_BUFFER 512
 #define ADC_CONT_FRAME 512
 
 adc_continuous_handle_t adc_handle;
@@ -81,11 +82,11 @@ esp_err_t adc_cont_init(void) {
 	ESP_LOGI("ADC_INIT", "unit %d  channel  %d \n", unit, channel);
 
 	/* nastaveni prevodniku kanalu  kde je led*/
-	adc_digi_pattern_config_t led_pattern = {.channel = channel, .unit = unit, .bit_width = ADC_BITWIDTH_12, .atten = ADC_ATTEN_DB_6};
+	adc_digi_pattern_config_t led_pattern = {.channel = channel, .unit = unit, .bit_width = ADC_BITWIDTH_12, .atten = ADC_ATTEN_DB_0};
 
 	//	adc_continuous_iir_filter_enable(NULL);
 
-	adc_continuous_config_t adc_led_cfg = {.conv_mode = ADC_CONV_SINGLE_UNIT_1, .format = ADC_DIGI_OUTPUT_FORMAT_TYPE2, .sample_freq_hz = 1000, .pattern_num = 1, .adc_pattern = &led_pattern};
+	adc_continuous_config_t adc_led_cfg = {.conv_mode = ADC_CONV_SINGLE_UNIT_1, .format = ADC_DIGI_OUTPUT_FORMAT_TYPE1, .sample_freq_hz = SOC_ADC_SAMPLE_FREQ_THRES_LOW, .pattern_num = 1, .adc_pattern = &led_pattern};
 
 	/* pridani led do handleru */
 	ESP_ERROR_CHECK(adc_continuous_config(adc_handle, &adc_led_cfg));
@@ -133,7 +134,7 @@ void vTaskLightReadContinual(void *arg) {
 		float percent_adc = 100.0f * (result - ADC_MIN) / (ADC_MAX - ADC_MIN);
 		if (percent_adc > 100.0f) percent_adc = 100.0f; // ochrana proti přetečení
 
-		float thresholds[] = {0.33f, 0.67f, 1.33f, 2.67f, 3.33f, 5.0f, 10.0f, 15.0f, 30.0f, 40.0f, 53.33f, 60.0f, 73.33f, 86.67f, 93.33f};
+		float thresholds[] = LOAD_TRESHOLD;
 		for (intensity_led = 0; intensity_led < 15; intensity_led++) {
 			if (percent_adc < thresholds[intensity_led]) break;
 		}
