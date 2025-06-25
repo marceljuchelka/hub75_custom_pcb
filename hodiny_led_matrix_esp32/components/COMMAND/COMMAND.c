@@ -63,8 +63,8 @@ void vTaskScLine(void *arg) {
  * nacteni okoli z LED diody  vysledek je 0-16
  */
 
-#define ADC_CONT_BUFFER 512
-#define ADC_CONT_FRAME 512
+#define ADC_CONT_BUFFER 2048
+#define ADC_CONT_FRAME 2048
 
 adc_continuous_handle_t adc_handle;
 
@@ -82,7 +82,7 @@ esp_err_t adc_cont_init(void) {
 	ESP_LOGI("ADC_INIT", "unit %d  channel  %d \n", unit, channel);
 
 	/* nastaveni prevodniku kanalu  kde je led*/
-	adc_digi_pattern_config_t led_pattern = {.channel = channel, .unit = unit, .bit_width = ADC_BITWIDTH_12, .atten = ADC_ATTEN_DB_0};
+	adc_digi_pattern_config_t led_pattern = {.channel = channel, .unit = unit, .bit_width = ADC_BITWIDTH_11, .atten = ADC_ATTEN_DB_2_5};
 
 	//	adc_continuous_iir_filter_enable(NULL);
 
@@ -100,13 +100,14 @@ void vTaskLightReadContinual(void *arg) {
 	esp_err_t err;
 
 	const char *TAG = "LIGHT READ CONT";
-	uint8_t last_ambient = 0;
+	int8_t last_ambient = 0;
 	/* nastaveni adc prevodniku  */
 	uint8_t intensity_led = 0;
 	//	uint64_t adc_prumer = 0;
 	uint8_t data[ADC_CONT_BUFFER] = {0};
 	uint32_t data_len;
 	uint16_t result = 0;
+	float thresholds[] = LOAD_TRESHOLD;
 	while (1) {
 
 		err = adc_continuous_read(adc_handle, data, ADC_CONT_BUFFER, &data_len, 1000);
@@ -134,7 +135,7 @@ void vTaskLightReadContinual(void *arg) {
 		float percent_adc = 100.0f * (result - ADC_MIN) / (ADC_MAX - ADC_MIN);
 		if (percent_adc > 100.0f) percent_adc = 100.0f; // ochrana proti přetečení
 
-		float thresholds[] = LOAD_TRESHOLD;
+		
 		for (intensity_led = 0; intensity_led < 15; intensity_led++) {
 			if (percent_adc < thresholds[intensity_led]) break;
 		}
@@ -165,12 +166,12 @@ void vTaskLightReadContinual(void *arg) {
 			max7219_intensity_set(last_ambient);
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
-		vTaskDelay(pdMS_TO_TICKS(50));
+		vTaskDelay(pdMS_TO_TICKS(200));
 	}
 }
 
 void vTasklightReadOneShot(void *arg) {
-	const char *TAG = "LIGHT READ";
+	const char *TAG = "LIGHT READ ONE";
 	uint8_t last_ambient = 0;
 	/* nastaveni adc prevodniku  */
 	uint8_t intensity_led = 0;
@@ -206,7 +207,7 @@ void vTasklightReadOneShot(void *arg) {
 				continue; // Případně použijte výchozí hodnotu nebo proveďte další krok
 			}
 		}
-
+//		ESP_LOGI(TAG, "adc_prumer %lld\n", adc_prumer / prumer_count );
 		intensity_led = (adc_prumer / prumer_count) / 130; // vypocet prumerne hodnoty a podeleno na hodnotu intensity
 
 		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
@@ -227,7 +228,7 @@ void vTasklightReadOneShot(void *arg) {
 			max7219_intensity_set(last_ambient);
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
-		vTaskDelay(20);
+		vTaskDelay(pdMS_TO_TICKS(200));
 	}
 }
 
@@ -241,7 +242,7 @@ static void IRAM_ATTR gpio_isr_handler(void *arg) { xTaskResumeFromISR(read_swit
  */
 void vTaskSwitchControl(void *arg) {
 	const char *TAG = "SWITCH";
-	uint16_t counterGPIO10 = 0, counterGPIO11 = 0;
+	uint16_t counter_sw1 = 0, counter_sw2 = 0;
 
 	gpio_config_t pGPIOConfig = {
 	    .pin_bit_mask = ((1ULL << SW_1) | (1ULL << SW_2)),
@@ -265,9 +266,9 @@ void vTaskSwitchControl(void *arg) {
 			if (!gpio_get_level(SW_1)) {
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
 				stopky.start = esp_timer_get_time() / 1000;
-				if (counterGPIO10++ % 10 == 0) {
-					ESP_LOGW(TAG, "gpio10 ON %d", counterGPIO10);
-					if (counterGPIO10 == 51) {
+				if (counter_sw1++ % 10 == 0) {
+					ESP_LOGW(TAG, "SW1 ON %d", counter_sw1);
+					if (counter_sw1 == 51) {
 						xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s));
 						xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
 					}
@@ -276,9 +277,9 @@ void vTaskSwitchControl(void *arg) {
 
 			if (!gpio_get_level(SW_2)) {
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
-				if (counterGPIO11++ % 10 == 0) {
-					ESP_LOGW(TAG, "gpio11 ON %d", counterGPIO11);
-					if (counterGPIO11 == 51) {
+				if (counter_sw2++ % 10 == 0) {
+					ESP_LOGW(TAG, "SW2 ON %d", counter_sw2);
+					if (counter_sw2 == 51) {
 						xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_5s));
 						xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
 					}
@@ -286,7 +287,7 @@ void vTaskSwitchControl(void *arg) {
 			}
 			vTaskDelay(10);
 		} while (!gpio_get_level(SW_1) || !gpio_get_level(SW_2));
-		counterGPIO10 = counterGPIO11 = 0;
+		counter_sw1 = counter_sw2 = 0;
 		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_2_5s));
 	}
 }

@@ -1,8 +1,11 @@
+#include <stdbool.h>
 #include <stdio.h>
 
 #include "MY_OTA.h"
 #include <stdio.h>
 #include <string.h>
+#include "esp_err.h"
+#include "esp_event_base.h"
 #include "esp_wifi.h"
 #include "esp_event.h"
 #include "nvs_flash.h"
@@ -24,7 +27,7 @@ extern const char server_ca_cert_cer_start[]  asm("_binary_ca_cert_cer_start");
 
 
 esp_err_t client_event_handler(esp_http_client_event_t *evt) {
-	const char *TAG = "FOTA_HANDLER";
+	const char *TAG = "CLIENT_EVENT_HANDLER";
 
 	static uint32_t len = 0;
 
@@ -61,6 +64,83 @@ esp_err_t client_event_handler(esp_http_client_event_t *evt) {
     return ESP_OK;
 }
 
+/* Event handler for catching system events */
+static void ota_event_handler(void* arg, esp_event_base_t event_base,
+                        int32_t event_id, void* event_data)
+{
+	const char *TAG = "CLIENT_EVENT_HANDLER";
+    if (event_base == ESP_HTTPS_OTA_EVENT) {
+        switch (event_id) {
+            case ESP_HTTPS_OTA_START:
+                ESP_LOGI(TAG, "OTA started");
+                break;
+            case ESP_HTTPS_OTA_CONNECTED:
+                ESP_LOGI(TAG, "Connected to server");
+                break;
+            case ESP_HTTPS_OTA_GET_IMG_DESC:
+                ESP_LOGI(TAG, "Reading Image Description");
+                break;
+            case ESP_HTTPS_OTA_VERIFY_CHIP_ID:
+                ESP_LOGI(TAG, "Verifying chip id of new image: %d", *(esp_chip_id_t *)event_data);
+                break;
+            case ESP_HTTPS_OTA_DECRYPT_CB:
+                ESP_LOGI(TAG, "Callback to decrypt function");
+                break;
+            case ESP_HTTPS_OTA_WRITE_FLASH:
+                ESP_LOGD(TAG, "Writing to flash: %d written", *(int *)event_data);
+                break;
+            case ESP_HTTPS_OTA_UPDATE_BOOT_PARTITION:
+                ESP_LOGI(TAG, "Boot partition updated. Next Partition: %d", *(esp_partition_subtype_t *)event_data);
+                break;
+            case ESP_HTTPS_OTA_FINISH:
+                ESP_LOGI(TAG, "OTA finish");
+                break;
+            case ESP_HTTPS_OTA_ABORT:
+                ESP_LOGI(TAG, "OTA abort");
+                break;
+        }
+    }
+}
+
+esp_event_base_t ota_event_base;
+
+/* Event handler for catching system events */
+static void event_handler(void* arg, esp_event_base_t event_base,
+                        int32_t event_id, void* event_data)
+{
+	const char *TAG = "OTA_EVENT_HANDLER";
+    if (event_base == ESP_HTTPS_OTA_EVENT) {
+        switch (event_id) {
+            case ESP_HTTPS_OTA_START:
+                ESP_LOGI(TAG, "OTA started");
+                break;
+            case ESP_HTTPS_OTA_CONNECTED:
+                ESP_LOGI(TAG, "Connected to server");
+                break;
+            case ESP_HTTPS_OTA_GET_IMG_DESC:
+                ESP_LOGI(TAG, "Reading Image Description");
+                break;
+            case ESP_HTTPS_OTA_VERIFY_CHIP_ID:
+                ESP_LOGI(TAG, "Verifying chip id of new image: %d", *(esp_chip_id_t *)event_data);
+                break;
+            case ESP_HTTPS_OTA_DECRYPT_CB:
+                ESP_LOGI(TAG, "Callback to decrypt function");
+                break;
+            case ESP_HTTPS_OTA_WRITE_FLASH:
+                ESP_LOGD(TAG, "Writing to flash: %d written", *(int *)event_data);
+                break;
+            case ESP_HTTPS_OTA_UPDATE_BOOT_PARTITION:
+                ESP_LOGI(TAG, "Boot partition updated. Next Partition: %d", *(esp_partition_subtype_t *)event_data);
+                break;
+            case ESP_HTTPS_OTA_FINISH:
+                ESP_LOGI(TAG, "OTA finish");
+                break;
+            case ESP_HTTPS_OTA_ABORT:
+                ESP_LOGI(TAG, "OTA abort");
+                break;
+        }
+    }
+}
 
 
 
@@ -73,25 +153,30 @@ void start_fota_https( void ) {
 	 *********************************************************************************/
 //			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_on));
 //			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_ota_start));
-
+			
+			
 			ESP_LOGI(TAG,"hledam soubor %s", FOTA_WEB_URL);
 			esp_http_client_config_t clientConfig = {
 					.url = FOTA_WEB_URL,
 					.cert_pem = server_ca_cert_cer_start,
 					.event_handler = client_event_handler,
 			};
-			esp_https_ota_config_t ota_config = {.http_config = &clientConfig};
+			esp_https_ota_config_t ota_config = {
+				.http_config = &clientConfig,
+				.bulk_flash_erase = false
+			};
 
 
 
-			if( esp_https_ota( &ota_config ) == ESP_OK ) {
+			esp_err_t ret = esp_https_ota( &ota_config );
+			if(  ret == ESP_OK ) {
 				printf("restarting in 5 seconds\n");
 				max7219_str_roll(1, "download firmware ok - reboot",0, 10, 3 );
 				vTaskDelay(pdMS_TO_TICKS(1000));
 				esp_restart();
 			}
+			ESP_LOGE(TAG, "esp_https_ota failed with error %d", ret);
 			max7219_str_roll(1, "download firmware failed", 1,100,5);
-			ESP_LOGE(TAG, "Failed to update firmware");
 			vTaskDelay(pdMS_TO_TICKS(1000));
 			esp_restart();
 	/********************************************************** FOTA HTTPS end ********/

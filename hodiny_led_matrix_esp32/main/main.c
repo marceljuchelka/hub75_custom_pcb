@@ -40,7 +40,7 @@ TaskHandle_t time_print;
 const char buildate[] = ("cd="__DATE__
 			 ",time = " __TIME__);
 const char builtime[] = ("time = " __TIME__);
-const char verze[] = "V2.00"; // verze firmware
+const char verze[] = "V1.41"; // verze firmware
 
 uint16_t wifi_error_counter;
 
@@ -275,13 +275,13 @@ void app_main(void) {
 	//		}
 	//	}
 
-//	max7219_str_utf8_roll(1, "příliš žluťoučký kůň úpěl ďábelské ódy", 1, 100, 4);
-//	vTaskDelay(200);
+	//	max7219_str_utf8_roll(1, "příliš žluťoučký kůň úpěl ďábelské ódy", 1, 100, 4);
+	//	vTaskDelay(200);
 
 	/* spousti nacitani adc prevodniku s ledkou aby mohl nastavovat jas podle okolniho svetla  */
-//	adc_cont_init();
-		xTaskCreate(vTasklightReadOneShot, "read ambient", 2000, NULL, 2, &light_read);
-//	xTaskCreate(vTaskLightReadContinual, "read ambient", 4000, NULL, 2, &light_read);
+	//	adc_cont_init();
+	//	xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
+	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
@@ -295,7 +295,7 @@ void app_main(void) {
 	    "COM_INIT_TASK",
 	    10240, // 10 kB stack (většinou stačí i pro mbedtls)
 	    NULL,
-	    5, // priorita – vyšší než idle, ale nižší než logger
+	    5,	   // priorita – vyšší než idle, ale nižší než logger
 	    NULL); // jádro 1 (nebo -1 pro libovolné)
 
 	while (true) {

@@ -15,7 +15,7 @@
 #define MAX_INTENSITY 15        // Maximální hodnota intenzity
 #define MIN_INTENSITY 0         // Minimální hodnota intenzity
 #define INTENSITY_RANGE	(MAX_INTENSITY - MIN_INTENSITY)
-#define ADC_MIN 1        		// Minimální hodnota ADC
+#define ADC_MIN 200        		// Minimální hodnota ADC
 #define ADC_MAX 2047        	// Maximální hodnota ADC
 
 #define LOAD_TRESHOLD_S3 {0.33f, 0.67f, 1.33f, 2.67f, 3.33f, 5.0f, 10.0f, 15.0f, 30.0f, 40.0f, 53.33f, 60.0f, 73.33f, 86.67f, 93.33f}
