@@ -14,6 +14,7 @@
 
 #include "esp_wifi_types.h"
 #include "esp_netif_types.h"
+#include "nvs.h"
 
 
 
@@ -181,7 +182,7 @@ extern void smartconfig_task(void * parm);
 #endif
 
 
-extern	nvs_handle	my_flash_data;
+extern	nvs_handle_t	my_flash_data;
 extern void my_nvs_init(void);
 
 #endif /* COMPONENTS_MK_WIFI_MK_WIFI_H_ */

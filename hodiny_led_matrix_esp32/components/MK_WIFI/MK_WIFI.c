@@ -532,7 +532,7 @@ void smartconfig_task(void * parm)
 
 
 
-nvs_handle	my_flash_data;
+nvs_handle_t	my_flash_data;
 
 void my_nvs_init(void){
 	const char *TAG = "my nvs init";
