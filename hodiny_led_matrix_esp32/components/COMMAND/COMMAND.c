@@ -14,6 +14,8 @@
 #include "esp_vfs.h"
 #include "esp_vfs_fat.h"
 #include "esp_wifi.h"
+#include "esp_spiffs.h"
+#include "dirent.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/projdefs.h"
@@ -476,4 +478,37 @@ void flash_data_write(char *flash_name, char *data) {
 		ESP_LOGI(TAG, "Write OK\n");
 	}
 	nvs_close(my_flash_data);
+}
+
+void spiffs_init(void)
+{
+    esp_vfs_spiffs_conf_t conf = {
+        .base_path = "/spiffs",
+        .partition_label = "spiffs",
+        .max_files = 5,
+        .format_if_mount_failed = true
+    };
+
+    esp_err_t ret = esp_vfs_spiffs_register(&conf);
+
+    if (ret != ESP_OK) {
+        ESP_LOGE("SPIFFS", "SPIFFS mount failed: %s", esp_err_to_name(ret));
+    } else {
+        size_t total = 0, used = 0;
+        esp_spiffs_info(NULL, &total, &used);
+        ESP_LOGI("SPIFFS", "SPIFFS mounted. Size: %d, Used: %d", total, used);
+
+        // Výpis obsahu složky
+        DIR *dir = opendir("/spiffs");
+        if (dir == NULL) {
+            ESP_LOGE("SPIFFS", "Nepodarilo se otevrit /spiffs");
+        } else {
+            struct dirent *entry;
+            ESP_LOGI("SPIFFS", "Obsah SPIFFS:");
+            while ((entry = readdir(dir)) != NULL) {
+                ESP_LOGI("SPIFFS", "  - %s", entry->d_name);
+            }
+            closedir(dir);
+        }
+    }
 }

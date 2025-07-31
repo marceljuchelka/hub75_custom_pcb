@@ -27,6 +27,7 @@
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
 #include "hdc1080.h"
+#include "esp_web_my.h"
 #include "main.h"
 #include "time.h"
 
@@ -243,6 +244,9 @@ void app_main(void) {
 	nvs_flash_init();
 	mk_wifi_init(WIFI_MODE_STA, mk_got_ip_cb, mk_sta_disconnected_cb, NULL, NULL);
 
+	spiffs_init();
+	
+	web_server_start();
 	//	max7219_str_roll(1, "wifi search", 0, 100, 3);
 	/* vypise na displej verzi software  */
 

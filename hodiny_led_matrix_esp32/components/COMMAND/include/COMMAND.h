@@ -70,3 +70,4 @@ extern void http_get_name_day_from_server();
 extern void flash_data_write(char *flash_name, char *data);
 extern  esp_err_t adc_cont_init(void);
 extern void vTaskLightReadContinual(void *arg);
+extern void spiffs_init(void);
