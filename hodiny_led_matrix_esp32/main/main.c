@@ -192,9 +192,9 @@ void vTaskTime_print(void *arg) {
 					printf("response_data = %s\n", response_data);
 					sprintf(buffer, "Tem:%0.1fC", temp);
 					max7219_str_roll(1, buffer, 1, 100, 4);
-					ESP_LOGI(TAG, "teplota = %s\n", buffer);
+//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
 					sprintf(buffer, "Hum:%0.f%c", hum, '%');
-					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
+//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
 					max7219_str_roll(1, buffer, 1, 100, 4);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 				}

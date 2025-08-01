@@ -2,20 +2,26 @@
 <html lang="cs">
 <head>
   <meta charset="UTF-8">
-  <title>ESP32 Hodiny</title>
-  <style>
-    body { font-family: sans-serif; background: #111; color: #0f0; text-align: center; padding-top: 30px; }
-    button { padding: 10px 20px; font-size: 16px; margin-top: 20px; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 Dashboard</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>ESP32 Hodiny</h1>
+  <h1>ESP32 Dashboard</h1>
   <p id="info">Verze firmwaru: <span id="fw">1.42</span></p>
   <button onclick="klik()">Zaslat test</button>
 
+  <a href="/spiffs_browser.html" class="link-button">Správce souborů</a>
+
+  <div class="log" id="log">
+    System ready.
+  </div>
+
   <script>
     function klik() {
-      alert("Tlačítko funguje!");
+      const log = document.getElementById("log");
+      log.textContent += "\nTlačítko bylo stisknuto.";
+      // Mùžeš sem napojit volání na ESP (fetch)
     }
   </script>
 </body>
