@@ -35,7 +35,9 @@ void web_server_start(void)
             .handler = index_get_handler,
             .user_ctx = NULL};
         httpd_register_uri_handler(server, &index_uri);
+        register_spiffs_handlers(server);
         ESP_LOGI(TAG, "HTTP server started");
+        
     } else {
         ESP_LOGE(TAG, "Failed to start HTTP server");
     }

@@ -7,7 +7,9 @@
 
 #ifndef COMPONENTS_ESP_WEB_MY_INCLUDE_ESP_WEB_MY_H_
 #define COMPONENTS_ESP_WEB_MY_INCLUDE_ESP_WEB_MY_H_
+#include "esp_http_server.h"
 
-void web_server_start(void);
+extern void web_server_start(void);
+extern void register_spiffs_handlers(httpd_handle_t server);
 
 #endif /* COMPONENTS_ESP_WEB_MY_INCLUDE_ESP_WEB_MY_H_ */
