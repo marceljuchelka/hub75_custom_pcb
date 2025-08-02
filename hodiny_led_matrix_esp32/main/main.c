@@ -41,7 +41,7 @@ TaskHandle_t time_print;
 const char buildate[] = ("cd="__DATE__
 			 ",time = " __TIME__);
 const char builtime[] = ("time = " __TIME__);
-const char verze[] = "V1.42"; // verze firmware
+const char verze[] = "V1.41"; // verze firmware
 
 uint16_t wifi_error_counter;
 
@@ -185,11 +185,11 @@ void vTaskTime_print(void *arg) {
 
 					// Konverze času na mikrosekundy (sekundy * 1 000 000 + mikrosekundy)
 					sprintf(buffer, "teplota=%0.1f&vlhkost=%0.f&verze=%s&timestamp=%lli&devicename=%s", temp, hum, verze, tv_now.tv_sec, device_config.device_name);
-					printf("http send %s\n", buffer);
+//					printf("http send %s\n", buffer);
 					//					http_post(HTTPS_TEST_SERVER, KEY_TEST,device,buffer);
 					char response_data[MAX_HTTP_OUTPUT_BUFFER];
 					http_post(ESP_VIPRO_DATA, device_config.device_key, device_config.device_name, buffer, response_data);
-					printf("response_data = %s\n", response_data);
+//					printf("response_data = %s\n", response_data);
 					sprintf(buffer, "Tem:%0.1fC", temp);
 					max7219_str_roll(1, buffer, 1, 100, 4);
 //					ESP_LOGI(TAG, "teplota = %s\n", buffer);

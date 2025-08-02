@@ -73,7 +73,7 @@ esp_err_t hdc1080_read_both(float *temperature, float *humidity) {
 	err = i2c_master_receive(hdc_1080_handle, &data[0], 4, 100 / portTICK_PERIOD_MS);
 	if (err != ESP_OK) return err;
 
-	printf("RAW TEMP: 0x%02X%02X, RAW HUM: 0x%02X%02X\n", data[0], data[1], data[2], data[3]);
+//	printf("RAW TEMP: 0x%02X%02X, RAW HUM: 0x%02X%02X\n", data[0], data[1], data[2], data[3]);
 
 	uint16_t raw_temp = (data[0] << 8) | data[1];
 	uint16_t raw_hum = (data[2] << 8) | data[3];

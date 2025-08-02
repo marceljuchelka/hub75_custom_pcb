@@ -5,11 +5,14 @@
  *      Author: marcel
  */
 
-#ifndef COMPONENTS_ESP_WEB_MY_INCLUDE_ESP_WEB_MY_H_
-#define COMPONENTS_ESP_WEB_MY_INCLUDE_ESP_WEB_MY_H_
+#pragma once
+
+
 #include "esp_http_server.h"
 
-extern void web_server_start(void);
-extern void register_spiffs_handlers(httpd_handle_t server);
+#include "spiffs_browser.h"
+#include "system_web.h"
 
-#endif /* COMPONENTS_ESP_WEB_MY_INCLUDE_ESP_WEB_MY_H_ */
+
+
+extern void web_server_start(void);
