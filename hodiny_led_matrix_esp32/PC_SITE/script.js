@@ -223,3 +223,23 @@ window.Watch_setting = function () {
 window.goHome = function () {
     window.location.href = "/index.html";
 };
+
+function aktualizujAmbientSensor() {
+  fetch("/ambient.json")
+    .then(r => r.json())
+    .then(data => {
+      const el = document.getElementById("ambient-value");
+      if (el && data.ambient_sensor_light !== undefined) {
+        el.textContent = data.ambient_sensor_light;
+      }
+    })
+    .catch(err => {
+      console.warn("Chyba při načítání ambient hodnoty:", err);
+    });
+}
+
+// muzes volat hned po načtení
+window.addEventListener("DOMContentLoaded", () => {
+  aktualizujAmbientSensor();
+  setInterval(aktualizujAmbientSensor, 3000); // obnovuj každé 3 sekundy
+});

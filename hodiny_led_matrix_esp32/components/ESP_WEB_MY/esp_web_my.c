@@ -25,12 +25,16 @@ void web_server_start(void) {
 	httpd_handle_t server = NULL;
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.uri_match_fn = httpd_uri_match_wildcard;
-
+	config.max_uri_handlers = 16;
 	if (httpd_start(&server, &config) == ESP_OK) {
+		// registrace index.html
 		httpd_uri_t index_uri = {.uri = "/", .method = HTTP_GET, .handler = index_get_handler, .user_ctx = NULL};
 		httpd_register_uri_handler(server, &index_uri);
+		// ostatni stranky
 		register_system_web_handlers(server);
-		register_spiffs_handlers(server); // registruje spiffs editor
+		register_watch_setting_handlers(server);
+		
+		register_spiffs_handlers(server); // registruje spiffs editor - musi byt vzdy posledni
 		ESP_LOGI(TAG, "HTTP server started");
 
 	} else {

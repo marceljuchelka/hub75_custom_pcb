@@ -12,6 +12,7 @@
 
 #include "spiffs_browser.h"
 #include "system_web.h"
+#include "watch_setting.h"
 
 
 

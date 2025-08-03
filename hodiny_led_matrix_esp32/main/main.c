@@ -43,7 +43,7 @@ TaskHandle_t time_print;
 const char buildate[] = ("cd="__DATE__
 			 ",time = " __TIME__);
 const char builtime[] = ("time = " __TIME__);
-const char verze[] = "V1.41"; // verze firmware
+const char verze[] = "V1.42"; // verze firmware
 
 uint16_t wifi_error_counter;
 

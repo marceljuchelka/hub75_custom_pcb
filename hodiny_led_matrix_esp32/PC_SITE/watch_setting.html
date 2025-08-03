@@ -14,8 +14,31 @@
     <script>
         loadHeader();
     </script>
+
     <h2>Nastavení hodin</h2>
 
+    <h3>🛠️ Kalibrace podsvícení</h3>
+    <input type="range" id="calibrationSlider" min="-8" max="8" value="0" oninput="handleSliderChange(this.value)">
+    <span id="calibrationLabel">0</span>
+    <p>Aktuální ambient intenzita senzoru: <span id="ambient-value">?</span></p>
+
+    <script>
+        function handleSliderChange(value) {
+            document.getElementById("calibrationLabel").textContent = value;
+
+            fetch("/set_ambient_offset", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ offset: parseInt(value) })
+            }).then(r => {
+                if (!r.ok) {
+                    console.warn("Kalibrace selhala");
+                }
+            });
+        }
+    </script>
 </body>
 
 </html>

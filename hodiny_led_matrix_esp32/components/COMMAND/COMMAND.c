@@ -1,3 +1,4 @@
+#include "dirent.h"
 #include "esp_adc/adc_continuous.h"
 #include "esp_adc/adc_filter.h"
 #include "esp_adc/adc_oneshot.h"
@@ -7,6 +8,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_sntp.h"
+#include "esp_spiffs.h"
 #include "esp_system.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
@@ -14,8 +16,6 @@
 #include "esp_vfs.h"
 #include "esp_vfs_fat.h"
 #include "esp_wifi.h"
-#include "esp_spiffs.h"
-#include "dirent.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/projdefs.h"
@@ -137,18 +137,17 @@ void vTaskLightReadContinual(void *arg) {
 		float percent_adc = 100.0f * (result - ADC_MIN) / (ADC_MAX - ADC_MIN);
 		if (percent_adc > 100.0f) percent_adc = 100.0f; // ochrana proti přetečení
 
-		
 		for (intensity_led = 0; intensity_led < 15; intensity_led++) {
 			if (percent_adc < thresholds[intensity_led]) break;
 		}
 
 		/*  vypis hodnot  */
 		ESP_LOGI(TAG, "\n intensiti led = %d,  result = %d \n", intensity_led, result);
-//		char buf[10];
-//		sprintf(buf, "%d", result);
-//		max7219_display_clear();
-//		max7219_str(1, 1, buf);
-//		max7219_send_display_buf();
+		//		char buf[10];
+		//		sprintf(buf, "%d", result);
+		//		max7219_display_clear();
+		//		max7219_str(1, 1, buf);
+		//		max7219_send_display_buf();
 
 		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
 		if (abs(intensity_led - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_led >= MAX_INTENSITY || intensity_led == MIN_INTENSITY) {
@@ -163,10 +162,16 @@ void vTaskLightReadContinual(void *arg) {
 			if (last_ambient > MAX_INTENSITY) {
 				last_ambient = MAX_INTENSITY;
 			}
+			registry.ambient_sensor_light = (uint8_t)last_ambient;
+			ESP_LOGI(TAG, "last_ambient = %d  \tasl = %d\n", last_ambient, registry.ambient_sensor_light);
 
 			// Nastavte intenzitu displeje
-			max7219_intensity_set(last_ambient);
-			registry.ambient_light = last_ambient;
+			int corrected_intensity = last_ambient + registry.ambient_offset;
+			if (corrected_intensity < 0) corrected_intensity = 0;
+			if (corrected_intensity > 15) corrected_intensity = 15;
+
+			max7219_intensity_set((uint8_t)corrected_intensity);
+
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
 		vTaskDelay(pdMS_TO_TICKS(200));
@@ -210,7 +215,7 @@ void vTasklightReadOneShot(void *arg) {
 				continue; // Případně použijte výchozí hodnotu nebo proveďte další krok
 			}
 		}
-//		ESP_LOGI(TAG, "adc_prumer %lld\n", adc_prumer / prumer_count );
+		//		ESP_LOGI(TAG, "adc_prumer %lld\n", adc_prumer / prumer_count );
 		intensity_led = (adc_prumer / prumer_count) / 130; // vypocet prumerne hodnoty a podeleno na hodnotu intensity
 
 		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
@@ -228,7 +233,13 @@ void vTasklightReadOneShot(void *arg) {
 			}
 
 			// Nastavte intenzitu displeje
-			max7219_intensity_set(last_ambient);
+			int corrected_intensity = last_ambient + registry.ambient_offset;
+			if (corrected_intensity < 0) corrected_intensity = 0;
+			if (corrected_intensity > 15) corrected_intensity = 15;
+
+			max7219_intensity_set((uint8_t)corrected_intensity);
+			registry.ambient_sensor_light = (uint8_t)last_ambient;
+			//			max7219_intensity_set(last_ambient);
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
 		vTaskDelay(pdMS_TO_TICKS(200));
@@ -303,12 +314,12 @@ void vTaskSwitchControl(void *arg) {
  */
 void vTaskReadNameDay(void *arg) {
 	while (1) {
-	char request_buf[MAX_RESPONS_BUFFER];
-	char response_buf[MAX_RESPONS_BUFFER];
+		char request_buf[MAX_RESPONS_BUFFER];
+		char response_buf[MAX_RESPONS_BUFFER];
 		memset(svatek, 0, sizeof(svatek));
 		memset(request_buf, 0, sizeof(request_buf));
 		memset(response_buf, 0, sizeof(response_buf));
-		sprintf(request_buf, NAME_DAY_SERVER_DIAK"?diak=yes");
+		sprintf(request_buf, NAME_DAY_SERVER_DIAK "?diak=yes");
 		http_post(request_buf, device_config.device_key, device_config.device_name, request_buf, svatek);
 		if (strlen(svatek) == 0)
 			ESP_LOGI("wifi_got_ip", "nenacten svatek");
@@ -481,35 +492,29 @@ void flash_data_write(char *flash_name, char *data) {
 	nvs_close(my_flash_data);
 }
 
-void spiffs_init(void)
-{
-    esp_vfs_spiffs_conf_t conf = {
-        .base_path = "/spiffs",
-        .partition_label = "spiffs",
-        .max_files = 5,
-        .format_if_mount_failed = true
-    };
+void spiffs_init(void) {
+	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs", .partition_label = "spiffs", .max_files = 5, .format_if_mount_failed = true};
 
-    esp_err_t ret = esp_vfs_spiffs_register(&conf);
+	esp_err_t ret = esp_vfs_spiffs_register(&conf);
 
-    if (ret != ESP_OK) {
-        ESP_LOGE("SPIFFS", "SPIFFS mount failed: %s", esp_err_to_name(ret));
-    } else {
-        size_t total = 0, used = 0;
-        esp_spiffs_info(NULL, &total, &used);
-        ESP_LOGI("SPIFFS", "SPIFFS mounted. Size: %d, Used: %d", total, used);
+	if (ret != ESP_OK) {
+		ESP_LOGE("SPIFFS", "SPIFFS mount failed: %s", esp_err_to_name(ret));
+	} else {
+		size_t total = 0, used = 0;
+		esp_spiffs_info(NULL, &total, &used);
+		ESP_LOGI("SPIFFS", "SPIFFS mounted. Size: %d, Used: %d", total, used);
 
-        // Výpis obsahu složky
-        DIR *dir = opendir("/spiffs");
-        if (dir == NULL) {
-            ESP_LOGE("SPIFFS", "Nepodarilo se otevrit /spiffs");
-        } else {
-            struct dirent *entry;
-            ESP_LOGI("SPIFFS", "Obsah SPIFFS:");
-            while ((entry = readdir(dir)) != NULL) {
-                ESP_LOGI("SPIFFS", "  - %s", entry->d_name);
-            }
-            closedir(dir);
-        }
-    }
+		// Výpis obsahu složky
+		DIR *dir = opendir("/spiffs");
+		if (dir == NULL) {
+			ESP_LOGE("SPIFFS", "Nepodarilo se otevrit /spiffs");
+		} else {
+			struct dirent *entry;
+			ESP_LOGI("SPIFFS", "Obsah SPIFFS:");
+			while ((entry = readdir(dir)) != NULL) {
+				ESP_LOGI("SPIFFS", "  - %s", entry->d_name);
+			}
+			closedir(dir);
+		}
+	}
 }

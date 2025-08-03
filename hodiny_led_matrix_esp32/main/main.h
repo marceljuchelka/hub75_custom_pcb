@@ -21,7 +21,8 @@
 
 
 typedef struct{
-	uint8_t ambient_light;
+	uint8_t ambient_sensor_light;
+	int8_t ambient_offset;
 } REGISTRY_T;
 
 typedef union {

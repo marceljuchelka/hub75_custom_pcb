@@ -33,7 +33,7 @@
 
 MATRIX_SEGMENT_T	display_buf[MATRIX_SEGMENT_NUM];
 
-uint8_t intensity_diasplay;		//hodnota intensity co se nastvuje v registrech displeje
+//uint8_t intensity_diasplay;		//hodnota intensity co se nastvuje v registrech displeje
 
 SemaphoreHandle_t	xSendDisplay;					//semafor pro blokovani odesilani na displej mezi ulohami
 
@@ -299,8 +299,7 @@ void max7219_send_display_buf() {
  * nastaveni intensity sviceni displeje
  */
 void max7219_intensity_set(uint8_t var){
-	intensity_diasplay = var;
-	max7219_set_matrix(Intensity, var);
+	if( var <= 15 ) max7219_set_matrix(Intensity, var);
 }
 
 
@@ -653,7 +652,7 @@ void intensity_bin_to_buf(void){
 	for(uint8_t line_X = START_PIXEL; line_X < START_PIXEL + 16; line_X++){
 		max7219_display_pixel(line_X, 7, 0);
 	}
-	for(uint8_t line_X = START_PIXEL; line_X < START_PIXEL + intensity_diasplay; line_X++){
+	for(uint8_t line_X = START_PIXEL; line_X < START_PIXEL + registry.ambient_sensor_light; line_X++){
 		max7219_display_pixel(line_X, 7, 1);
 	}
 }
