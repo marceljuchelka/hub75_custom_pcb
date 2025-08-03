@@ -4,15 +4,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32 Dashboard</title>
+  <title>ESP32 hodiny</title>
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
   <h1>ESP32 Dashboard</h1>
   <p id="info">Verze firmwaru: <span id="fw">Načítám...</span></p>
-  <button onclick="klik()">Zaslat test</button>
+ 
+  <button onclick="Watch_setting()">Nastavení hodin</button>
   <button onclick="browser()">browser</button>
+ <button onclick="klik()">Zaslat test</button>
 
   <div class="log" id="log">
     System ready.
@@ -31,6 +33,10 @@
         .catch(err => {
           log.textContent += `\n❌ Chyba: ${err}`;
         });
+    }
+
+    function Watch_setting() {
+      window.location.href = "/watch_setting.html";
     }
 
     function browser() {
