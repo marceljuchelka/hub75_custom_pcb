@@ -33,8 +33,10 @@
 
 EventGroupHandle_t xEventStatusHandle; // promenna	handleru status eventu
 STATUS_BIT_T uxFlagStatus;	       // promenna flagu
+REGISTRY_T	registry;
 
 TaskHandle_t time_print;
+
 
 // TaskHandle_t	render_display;
 

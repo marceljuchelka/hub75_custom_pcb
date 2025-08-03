@@ -10,6 +10,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include <stdint.h>
 
 
 
@@ -19,7 +20,9 @@
 
 
 
-
+typedef struct{
+	uint8_t ambient_light;
+} REGISTRY_T;
 
 typedef union {
 	EventBits_t Status_flags;
@@ -55,6 +58,7 @@ typedef enum {
 
 extern STATUS_BIT_T	uxFlagStatus;
 extern EventGroupHandle_t xEventStatusHandle;			//promenna	handleru status eventu
+extern REGISTRY_T	registry;;
 
 typedef struct{
 	char device_name[9];

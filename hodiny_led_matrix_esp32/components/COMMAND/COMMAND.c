@@ -166,6 +166,7 @@ void vTaskLightReadContinual(void *arg) {
 
 			// Nastavte intenzitu displeje
 			max7219_intensity_set(last_ambient);
+			registry.ambient_light = last_ambient;
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
 		vTaskDelay(pdMS_TO_TICKS(200));
