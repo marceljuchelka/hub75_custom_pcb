@@ -7,22 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="script.js"></script>
   <title>Správce SPIFFS</title>
-  <style>
-    .file-entry {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px;
-      border-bottom: 1px solid #00ff88;
-    }
-    .file-entry b {
-      flex-grow: 1;
-      text-align: left;
-    }
-    .file-entry button {
-      margin-left: 10px;
-    }
-  </style>
+
 </head>
 
 <body onload="listFiles()">
@@ -32,6 +17,7 @@
     Správce SPIFFS připraven.
   </div>
 
+  <label for="uploadInput" class="upload-label">📤 Vybrat a nahrát soubor</label>
   <input type="file" id="uploadInput" onchange="uploadFile()">
 
   <h3>📄 Soubory:</h3>
