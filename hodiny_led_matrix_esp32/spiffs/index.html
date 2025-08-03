@@ -4,60 +4,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32 hodiny</title>
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-  <h1>ESP32 Dashboard</h1>
-  <p id="info">Verze firmwaru: <span id="fw">Načítám...</span></p>
- 
-  <button onclick="Watch_setting()">Nastavení hodin</button>
-  <button onclick="browser()">browser</button>
- <button onclick="klik()">Zaslat test</button>
+  <div id="header"></div>
+
+  <script src="script.js"></script>
+  <script>
+    loadHeader();
+  </script>
+
 
   <div class="log" id="log">
     System ready.
   </div>
 
-  <script>
-    function klik() {
-      const log = document.getElementById("log");
-      log.textContent += "\nTlačítko bylo stisknuto.";
 
-      fetch("/test")
-        .then(r => r.text())
-        .then(txt => {
-          log.textContent += `\n📡 ESP odpovědělo: ${txt}`;
-        })
-        .catch(err => {
-          log.textContent += `\n❌ Chyba: ${err}`;
-        });
-    }
 
-    function Watch_setting() {
-      window.location.href = "/watch_setting.html";
-    }
-
-    function browser() {
-      window.location.href = "/spiffs_browser.html";
-    }
-
-    // Načti /version.json při načtení stránky
-    window.addEventListener("DOMContentLoaded", () => {
-      fetch("/version.json")
-        .then(r => r.json())
-        .then(data => {
-          document.getElementById("fw").textContent = data.fw;
-          const log = document.getElementById("log");
-          log.textContent += `\nℹ️ FW: ${data.fw} | Build: ${data.build}`;
-        })
-        .catch(err => {
-          document.getElementById("fw").textContent = "neznámá";
-          console.warn("Chyba při načítání verze:", err);
-        });
-    });
-  </script>
 </body>
 
 </html>

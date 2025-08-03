@@ -165,3 +165,61 @@ window.uploadFirmware = async function (fileInput, progressBar, progressText) {
         alert("⚠️ Chyba: " + err.message);
     }
 };
+
+// funkce nasteni hlavicky
+window.loadHeader = function (targetId = "header", callback) {
+    fetch("header.html")
+        .then(res => res.text())
+        .then(html => {
+            document.getElementById(targetId).innerHTML = html;
+            if (typeof callback === "function") callback();
+
+            // ✅ verze.json automaticky po nacteni hlavicky
+            fetch("/version.json")
+                .then(r => r.json())
+                .then(data => {
+                    const fwSpan = document.getElementById("fw");
+                    if (fwSpan) fwSpan.textContent = data.fw;
+
+                    const log = document.getElementById("log");
+                    if (log) log.textContent += `\nℹ️ FW: ${data.fw} | Build: ${data.build}`;
+                })
+                .catch(err => {
+                    const fwSpan = document.getElementById("fw");
+                    if (fwSpan) fwSpan.textContent = "neznámá";
+                    console.warn("❌ Chyba při načítání verze:", err);
+                });
+
+        })
+        .catch(err => {
+            console.warn("❌ Nepodařilo se načíst hlavicku:", err);
+        });
+};
+
+window.klik = function () {
+    const log = document.getElementById("log");
+    log.textContent += "\nTlačítko bylo stisknuto.";
+
+    fetch("/test")
+        .then(r => r.text())
+        .then(txt => {
+            log.textContent += `\n📡 ESP odpovědělo: ${txt}`;
+        })
+        .catch(err => {
+            log.textContent += `\n❌ Chyba: ${err}`;
+        });
+};
+
+//spusteni stranky spiffs browser
+window.browser = function () {
+    window.location.href = "/spiffs_browser.html";
+};
+
+//spusteni stranky nastaveni hodin
+window.Watch_setting = function () {
+    window.location.href = "/watch_setting.html";
+};
+
+window.goHome = function () {
+    window.location.href = "/index.html";
+};
