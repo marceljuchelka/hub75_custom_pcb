@@ -26,7 +26,7 @@ static const char *TAG = "WATCH_SETTING";
 static esp_err_t ambient_light_handler(httpd_req_t *req) {
     char json[128];
     uint8_t ambient_to_web = registry.ambient_sensor_light;
-    ESP_LOGI("ambient_light_handler", "sensor %d\n", ambient_to_web);
+//    ESP_LOGI("ambient_light_handler", "sensor %d\n", ambient_to_web);
 
     snprintf(json, sizeof(json), "{\"ambient_sensor_light\": %d}", ambient_to_web);
 
@@ -57,7 +57,7 @@ static esp_err_t set_ambient_offset_handler(httpd_req_t *req) {
 
 	    max7219_intensity_set((uint8_t)corrected_intensity);
 
-	    ESP_LOGI(TAG, "Nastaven ambient_offset: %d", registry.ambient_offset);
+//	    ESP_LOGI(TAG, "Nastaven ambient_offset: %d", registry.ambient_offset);
     }
     cJSON_Delete(root);
     httpd_resp_sendstr(req, "OK");
