@@ -26,7 +26,7 @@ static const char *TAG = "WATCH_SETTING";
 static esp_err_t ambient_light_handler(httpd_req_t *req) {
     char json[128];
     uint8_t ambient_to_web = registry.ambient_sensor_light;
-    ESP_LOGI("ambient_light_handler", "sensor %d\n", ambient_to_web);
+//    ESP_LOGI("ambient_light_handler", "sensor %d\n", ambient_to_web);
 
     snprintf(json, sizeof(json), "{\"ambient_sensor_light\": %d}", ambient_to_web);
 
@@ -65,20 +65,27 @@ static esp_err_t set_ambient_offset_handler(httpd_req_t *req) {
 }
 
 // Handler pro CORS OPTIONS
-static esp_err_t cors_options_handler(httpd_req_t *req) {
-    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-    httpd_resp_set_hdr(req, "Access-Control-Allow-Methods", "POST, OPTIONS");
-    httpd_resp_set_hdr(req, "Access-Control-Allow-Headers", "Content-Type");
-    return httpd_resp_sendstr(req, "");
-}
+//static esp_err_t cors_options_handler(httpd_req_t *req) {
+//    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+//    httpd_resp_set_hdr(req, "Access-Control-Allow-Methods", "POST, OPTIONS");
+//    httpd_resp_set_hdr(req, "Access-Control-Allow-Headers", "Content-Type");
+//    return httpd_resp_sendstr(req, "");
+//}
 
 // Registrace handleru pro tuto komponentu
+//void register_watch_setting_handlers(httpd_handle_t server) {
+//    ESP_LOGI(TAG, "Registruji nastavení hodin (ambient)");
+//
+//    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/ambient.json", .method = HTTP_GET, .handler = ambient_light_handler});
+//
+//    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/set_ambient_offset", .method = HTTP_POST, .handler = set_ambient_offset_handler});
+//
+//    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/set_ambient_offset", .method = HTTP_OPTIONS, .handler = cors_options_handler});
+//}
+
 void register_watch_setting_handlers(httpd_handle_t server) {
-    ESP_LOGI(TAG, "Registruji nastavení hodin (ambient)");
-
-    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/ambient.json", .method = HTTP_GET, .handler = ambient_light_handler});
-
-    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/set_ambient_offset", .method = HTTP_POST, .handler = set_ambient_offset_handler});
-
-    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/set_ambient_offset", .method = HTTP_OPTIONS, .handler = cors_options_handler});
+    register_api(server, "/ambient.json",        HTTP_GET,  ambient_light_handler);
+    register_api(server, "/set_ambient_offset",  HTTP_POST, set_ambient_offset_handler);
+    // preflight OPTIONS je globalni; lokalni OPTIONS uz neni treba
 }
+

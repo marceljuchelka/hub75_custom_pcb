@@ -10,7 +10,7 @@
 #include "esp_http_server.h"
 
 /// Zaregistruje routy jako /version.json apod.
-void register_system_web_handlers(httpd_handle_t server);
+//void register_system_web_handlers(httpd_handle_t server);
 
 
 

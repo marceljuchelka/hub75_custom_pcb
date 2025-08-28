@@ -8,33 +8,36 @@
 
 #include "system_web.h"
 #include "esp_http_server.h"
+#include "esp_web_my.h"
 #include "esp_log.h"
 
 static const char *TAG = "system_web";
 
-// Data z verze
+// komentare bez diakritiky
+extern const char verze[];
 extern const char buildate[];
 extern const char builtime[];
-extern const char verze[];
 
-// Handler pro /version.json
+#ifndef GIT_BRANCH
+#define GIT_BRANCH "unknown" // fallback kdyz git neni k dispozici
+#endif
+
 static esp_err_t version_handler(httpd_req_t *req) {
-    char json[128];
-    snprintf(json, sizeof(json),
-        "{\"fw\":\"%s\",\"build\":\"%s\",\"time\":\"%s\"}",
-        verze, buildate, builtime);
+	char json[192];
+	int len = snprintf(json, sizeof(json), "{\"fw\":\"%s\",\"build\":\"%s\",\"time\":\"%s\",\"branch\":\"%s\"}", verze, buildate, builtime, GIT_BRANCH);
 
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_send(req, json, HTTPD_RESP_USE_STRLEN);
-    return ESP_OK;
+	httpd_resp_set_type(req, "application/json");
+	return httpd_resp_send(req, json, len);
 }
 
-// Handler pro případné další info (/heap, /uptime...)
+// void register_system_routes(httpd_handle_t server) {
+//	register_cors_options(server); // jednou na cely server
+//	register_api(server, "/version.json", HTTP_GET, version_handler);
+// }
 
 void register_system_web_handlers(httpd_handle_t server) {
-    ESP_LOGI(TAG, "Registruji systemové routy");
+	ESP_LOGI(TAG, "Registruji systemové routy");
+	register_api(server, "/version.json", HTTP_GET, version_handler);
 
-    httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/version.json", .method = HTTP_GET, .handler = version_handler});
-
-    // Další routy můžeš přidávat sem
+	// Další routy můžeš přidávat sem
 }

@@ -26,7 +26,7 @@
         function handleSliderChange(value) {
             document.getElementById("calibrationLabel").textContent = value;
 
-            fetch("/set_ambient_offset", {
+            fetch(baseUrl + "/set_ambient_offset", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"

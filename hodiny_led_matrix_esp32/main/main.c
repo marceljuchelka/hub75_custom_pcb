@@ -40,10 +40,15 @@ TaskHandle_t time_print;
 
 // TaskHandle_t	render_display;
 
-const char buildate[] = ("cd="__DATE__
-			 ",time = " __TIME__);
-const char builtime[] = ("time = " __TIME__);
-const char verze[] = "V1.42"; // verze firmware
+//const char buildate[] = ("cd="__DATE__
+//			 ",time = " __TIME__);
+//const char builtime[] = ("time = " __TIME__);
+//const char verze[] = "V1.42"; // verze firmware
+// KRATKA verze pro displej
+const char verze[]    = "V1.41";    // menis rucne jen pri release
+const char buildate[] = __DATE__;
+const char builtime[] = __TIME__;
+
 
 uint16_t wifi_error_counter;
 
@@ -206,6 +211,18 @@ void vTaskTime_print(void *arg) {
 	}
 }
 
+#ifndef APP_VERSION
+#define APP_VERSION "dev"
+#endif
+
+#ifndef GIT_BRANCH
+#define GIT_BRANCH "unknown"   // fallback kdyz git neni k dispozici
+#endif
+
+void print_version(void) {
+    printf("FW version: %s\n", APP_VERSION);
+}
+
 void app_main(void) {
 	const char *TAG = "main";
 
@@ -222,12 +239,13 @@ void app_main(void) {
 	/* display init */
 	max7219_init();
 
-	ESP_LOGI(TAG, "%s", buildate);
+	ESP_LOGI(TAG, "build %s %s", buildate, builtime);
 	//	max7219_str_roll(1, (char*) builtime );
 	max7219_display_clear();
 	max7219_str(1, 1, (char *)verze);
 	max7219_send_display_buf();
-	ESP_LOGI(TAG, "%s", verze);
+	ESP_LOGI(TAG, "version %s", verze);
+	ESP_LOGI(TAG, "branch %s", GIT_BRANCH);
 	vTaskDelay(100);
 	//	func_stopky();
 	max7219_display_clear();

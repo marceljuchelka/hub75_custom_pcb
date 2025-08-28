@@ -9,4 +9,4 @@
 #pragma once
 #include "esp_http_server.h"
 
-extern void register_spiffs_handlers(httpd_handle_t server);
+//extern void register_spiffs_handlers(httpd_handle_t server);
