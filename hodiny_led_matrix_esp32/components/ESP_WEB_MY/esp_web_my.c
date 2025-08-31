@@ -17,6 +17,7 @@ static inline void add_cors(httpd_req_t *req) {
 	httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 	httpd_resp_set_hdr(req, "Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
 	httpd_resp_set_hdr(req, "Access-Control-Allow-Headers", "Content-Type");
+	httpd_resp_set_hdr(req, "Connection", "close"); // zavri keep-alive, setri sockety
 }
 
 // univerzalni OPTIONS handler pro preflight
@@ -70,6 +71,11 @@ void web_server_start(void) {
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.uri_match_fn = httpd_uri_match_wildcard;
 	config.max_uri_handlers = 16;
+	// dulezite proti zablokovani accept()
+	config.lru_purge_enable = true; // vyhodi nejstarsi spojeni kdyz dochazi sloty
+	config.recv_wait_timeout = 5;	// s
+	config.send_wait_timeout = 5;	// s
+	
 	if (httpd_start(&server, &config) == ESP_OK) {
 		// registrace cors
 		register_cors_options(server); // <<< jednou globalne
@@ -89,3 +95,4 @@ void web_server_start(void) {
 		ESP_LOGE(TAG, "Failed to start HTTP server");
 	}
 }
+

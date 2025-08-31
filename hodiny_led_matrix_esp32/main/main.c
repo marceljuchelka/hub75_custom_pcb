@@ -19,6 +19,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "COMMAND.h"
@@ -114,6 +115,9 @@ void mk_sta_disconnected_cb(void) {
 	}
 }
 
+
+
+
 /*
  * kontroluje cas a co sekundu posila novy cas na displej
  * pokud je povoleno ukazat cas tak pracuje jinak ceka
@@ -173,6 +177,9 @@ void vTaskTime_print(void *arg) {
 				xTaskCreate(vTaskReadNameDay, "nacteni svatku", 4000, NULL, 1, NULL);
 			}
 
+			if(timeinfo.tm_sec %10 == 0){
+
+			}
 			/* poslani teploty a vlhkosti na displej v 30 sekunde   */
 			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
 				float temp = 0, hum = 0;
@@ -232,21 +239,25 @@ void app_main(void) {
 		ESP_LOGE(TAG, "status handler nebyl vytvoren");
 	else
 		ESP_LOGI(TAG, "status handler byl vytvoren");
-	xTaskCreate(vTaskSwitchControl, "READ SWITCH", 4000, NULL, 1, &read_switch); // spusteni kontroly stisku tlacitek
+	
+	// spusteni kontroly stisku tlacitek
+	xTaskCreate(vTaskSwitchControl, "READ SWITCH", 4000, NULL, 1, &read_switch); 
 
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_end));
 
-	/* display init */
+	/* inicializace display init */
 	max7219_init();
 
-	ESP_LOGI(TAG, "build %s %s", buildate, builtime);
+	// vypsani verze do logu 
+	ESP_LOGI(TAG, "build %s: %s | %s : %s", buildate, builtime, verze, GIT_BRANCH);
+
 	//	max7219_str_roll(1, (char*) builtime );
 	max7219_display_clear();
 	max7219_str(1, 1, (char *)verze);
 	max7219_send_display_buf();
-	ESP_LOGI(TAG, "version %s", verze);
-	ESP_LOGI(TAG, "branch %s", GIT_BRANCH);
+
 	vTaskDelay(100);
+
 	//	func_stopky();
 	max7219_display_clear();
 	max7219_str(0, 1, "wifi?");
@@ -257,47 +268,36 @@ void app_main(void) {
 	max7219_send_display_buf();
 	//	vTaskDelay(100);
 
-	//	test_spi();
-
 	/* wifi conect  */
+	// inicializace nvs
 	my_nvs_init();
+	
+	// inicializace nvs flash
 	nvs_flash_init();
+
+	// spustei wifi init - nastaveni wifi
 	mk_wifi_init(WIFI_MODE_STA, mk_got_ip_cb, mk_sta_disconnected_cb, NULL, NULL);
 
+
+	/**********************************************	*
+	*	spiffs inicializace souborovy  oddil. 		*
+	*	webove stranky 								*
+	*	config.ini      							*
+	***********************************************	*/
 	spiffs_init();
 	
+	/**************************************************	*
+	*	start web serveru								* 
+	*	nastaveni ruznych routovani odkazu z frontendu	*
+	***************************************************	*/
 	web_server_start();
-	//	max7219_str_roll(1, "wifi search", 0, 100, 3);
-	/* vypise na displej verzi software  */
 
+
+	/* inicializace teplotniho a tlakoveho sensoru	*/
 	hdc1080_init();
-
-	//	max7219_str(0, 1, "AHOJ");
-	//	max7219_send_display_buf();
-	//	vTaskDelay(100);
 
 	max7219_display_clear();
 
-	/* testovani nacteni svatku v diakritice */
-	//	char request_buf[100];
-	//	char response_buf[100];
-	//	for (uint8_t mesic = 1; mesic < 13; mesic++) {
-	//		for (uint8_t den = 1; den < 32; den++) {
-	//
-	//			//		http_get_name_day_from_server();
-	//			memset(request_buf, 0, sizeof(request_buf));
-	//			memset(response_buf, 0, sizeof(response_buf));
-	//			sprintf(request_buf, NAME_DAY_SERVER_DIAK "?date=%02d/%02d&diak=yes", den, mesic);
-	//			http_post(request_buf, device_config.device_key, device_config.device_name, request_buf, response_buf);
-	//			if (strlen(response_buf) == 0)
-	//				ESP_LOGI("wifi_got_ip", "nenacten svatek");
-	//			else {
-	//				ESP_LOGI(TAG, "nacteny svatek %d.%d =%s\n",den, mesic, response_buf);
-	//				max7219_str_utf8_roll(0, response_buf, 1, 100, 4);
-	////				vTaskDelay(100);
-	//			}
-	//		}
-	//	}
 
 	//	max7219_str_utf8_roll(1, "příliš žluťoučký kůň úpěl ďábelské ódy", 1, 100, 4);
 	//	vTaskDelay(200);

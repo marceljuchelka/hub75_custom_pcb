@@ -7,6 +7,7 @@
 #include "esp_mac.h"
 #include "mbedtls/md.h"
 #include "string.h"
+#include <stdbool.h>
 #include <stdio.h>
 
 extern const char server_ca_cert_cer_start[] asm("_binary_ca_cert_cer_start");
@@ -203,6 +204,8 @@ void http_post(char *server, char *key, char *kid, char *data, char *response) {
 	    .cert_pem = server_ca_cert_cer_start,
 	    .event_handler = _http_event_handler_tag,
 	    .user_data = response,
+	    .keep_alive_enable = false,
+	    .timeout_ms = 5000,
 	};
 	esp_http_client_handle_t client;
 	client = esp_http_client_init(&config);
@@ -252,6 +255,7 @@ void http_post(char *server, char *key, char *kid, char *data, char *response) {
 	//    printf("key %s  devicename = %s \n", device_config.device_key, device_config.device_name);
 
 	// Uvolnění zdrojů
+	esp_http_client_close(client);   // <<< NUTNE zavrit pred cleanup
 	esp_http_client_cleanup(client);
 }
 
