@@ -28,20 +28,17 @@ console.log("🟢 Script.js loaded!");
   console.log("API base:", window.baseUrl || "(same-origin)");
 })();
 
-
 function ansiToHtml(text) {
-    return text
-        .replace(/\x1b\[0;31m/g, '<span style="color: red;">')     // červená
-        .replace(/\x1b\[0;32m/g, '<span style="color: green;">')   // zelená
-        .replace(/\x1b\[0;33m/g, '<span style="color: orange;">')  // oranžová
-        .replace(/\x1b\[0;34m/g, '<span style="color: blue;">')    // modrá
-        .replace(/\x1b\[0;36m/g, '<span style="color: cyan;">')    // azurová
-        .replace(/\x1b\[1m/g, '<span style="font-weight: bold;">') // tučné
-        .replace(/\x1b\[0m/g, '</span>');                           // reset
+  return text
+    .replace(/\x1b\[0;31m/g, '<span style="color: red;">')     // cervena
+    .replace(/\x1b\[0;32m/g, '<span style="color: green;">')   // zelena
+    .replace(/\x1b\[0;33m/g, '<span style="color: orange;">')  // oranzova
+    .replace(/\x1b\[0;34m/g, '<span style="color: blue;">')    // modra
+    .replace(/\x1b\[0;36m/g, '<span style="color: cyan;">')    // azurova
+    .replace(/\x1b\[1m/g, '<span style="font-weight: bold;">') // tucne
+    .replace(/\x1b\[0m/g, '</span>');                          // reset
 }
 
-
-// funkce nasteni hlavicky
 // funkce nastaveni hlavicky
 window.loadHeader = async function (targetId = "header", callback) {
   try {
@@ -74,33 +71,27 @@ window.loadHeader = async function (targetId = "header", callback) {
   }
 };
 
-
 window.klik = function () {
-    const log = document.getElementById("log");
-    log.textContent += "\nTlačítko bylo stisknuto.";
-
-    fetch(api("/test"))
-        .then(r => r.text())
-        .then(txt => {
-            log.textContent += `\n📡 ESP odpovědělo: ${txt}`;
-        })
-        .catch(err => {
-            log.textContent += `\n❌ Chyba: ${err}`;
-        });
+  const log = document.getElementById("log");
+  if (log) log.textContent += "\nTlacitko bylo stisknuto.";
+  fetch(api("/test"))
+    .then(r => r.text())
+    .then(txt => { if (log) log.textContent += `\n📡 ESP odpovedelo: ${txt}`; })
+    .catch(err => { if (log) log.textContent += `\n❌ Chyba: ${err}`; });
 };
 
 //spusteni stranky spiffs browser
 window.browser = function () {
-    window.location.href = "/spiffs_browser.html";
+  window.location.href = "/spiffs_browser.html";
 };
 
 //spusteni stranky nastaveni hodin
 window.Watch_setting = function () {
-    window.location.href = "/watch_setting.html";
+  window.location.href = "/watch_setting.html";
 };
 
 window.goHome = function () {
-    window.location.href = "/index.html";
+  window.location.href = "/index.html";
 };
 
 function aktualizujAmbientSensor() {
@@ -113,12 +104,210 @@ function aktualizujAmbientSensor() {
       }
     })
     .catch(err => {
-      console.warn("Chyba při načítání ambient hodnoty:", err);
+      console.warn("Chyba pri nacitani ambient hodnoty:", err);
     });
 }
 
-// muzes volat hned po načtení
+// muzes volat hned po nacteni
 window.addEventListener("DOMContentLoaded", () => {
   aktualizujAmbientSensor();
-  setInterval(aktualizujAmbientSensor, 3000); // obnovuj každé 3 sekundy
+  setInterval(aktualizujAmbientSensor, 3000); // obnovuj kazde 3 sekundy
 });
+
+
+// =========================
+// 🔧 UNIFIKOVANE API HELPERY
+// (komentare bez diakritiky)
+// =========================
+
+async function okOrThrow(res) {
+  if (!res.ok) {
+    let msg;
+    try { msg = await res.text(); } catch { msg = ""; }
+    throw new Error(`HTTP ${res.status}${msg ? " – " + msg : ""}`);
+  }
+  return res;
+}
+window.apiGetText = async (path) => (await okOrThrow(await fetch(api(path)))).text();
+window.apiGetJSON = async (path) => (await okOrThrow(await fetch(api(path)))).json();
+window.apiDelete = async (path) => (await okOrThrow(await fetch(api(path), { method: "DELETE" }))).text();
+window.apiPostJSON = async (path, obj) =>
+  (await okOrThrow(await fetch(api(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(obj)
+  }))).text();
+window.apiUploadBinary = async (path, arrayBuffer) =>
+  (await okOrThrow(await fetch(api(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: arrayBuffer
+  }))).text();
+
+
+// =========================
+// 📁 SPIFFS BROWSER FUNKCE
+// (pouzivej ve spiffs_browser.html)
+// =========================
+
+window.spiffsList = async function () {
+  const container = document.getElementById("fileList");
+  if (container) container.textContent = "📡 Nacitam...";
+  try {
+    const files = await window.apiGetJSON("/spiffs_list");
+    if (!container) return files;
+    container.innerHTML = "";
+    files.forEach(f => {
+      const div = document.createElement("div");
+      div.className = "file-entry";
+      div.innerHTML = `
+        <b>${f}</b>
+        <button onclick="spiffsOpenInNewTab('${f}')">🔗</button>
+        <button onclick="spiffsView('${f}')">📄</button>
+        <button onclick="spiffsDelete('${f}')">🗑️</button>`;
+      container.appendChild(div);
+    });
+  } catch (e) {
+    console.error(e);
+    if (container) container.textContent = "❌ Nelze nacist seznam souboru.";
+  }
+};
+
+window.spiffsOpenInNewTab = function (filename) {
+  window.open(api(`/spiffs_file?name=${encodeURIComponent(filename)}`), "_blank");
+};
+
+window.spiffsView = async function (filename) {
+  const viewer = document.getElementById("viewer");
+  try {
+    const txt = await window.apiGetText(`/spiffs_file?name=${encodeURIComponent(filename)}`);
+    if (viewer) viewer.textContent = txt;
+  } catch (e) {
+    if (viewer) viewer.textContent = "❌ Nelze nacist soubor.";
+  }
+};
+
+window.spiffsDelete = async function (filename) {
+  if (!confirm(`Smazat ${filename}?`)) return;
+  try {
+    await window.apiDelete(`/spiffs_delete?name=${encodeURIComponent(filename)}`);
+    await window.spiffsList();
+  } catch (e) {
+    alert("❌ Smazani selhalo: " + e.message);
+  }
+};
+
+window.spiffsUploadFromInput = async function (inputId = "uploadInput") {
+  const inp = document.getElementById(inputId);
+  if (!inp || !inp.files || !inp.files[0]) return alert("📂 Vyber soubor.");
+  const f = inp.files[0];
+  try {
+    await window.apiUploadBinary(`/spiffs_upload?name=${encodeURIComponent(f.name)}`, await f.arrayBuffer());
+    await window.spiffsList();
+    alert("✅ Upload OK");
+  } catch (e) {
+    alert("❌ Upload selhal: " + e.message);
+  }
+};
+
+
+// =========================
+// ⚙️ CONFIG.INI EDITOR
+// (GET/POST plain text)
+// =========================
+
+window.cfgLoad = async function (targetId = "cfg") {
+  try {
+    const txt = await window.apiGetText("/config.ini");
+    const ta = document.getElementById(targetId);
+    if (ta) ta.value = txt;
+    return txt;
+  } catch (e) {
+    alert("❌ Nelze nacist config.ini: " + e.message);
+  }
+};
+
+window.cfgSave = async function (sourceId = "cfg") {
+  const ta = document.getElementById(sourceId);
+  const body = ta ? ta.value : "";
+  try {
+    // text/plain
+    await okOrThrow(await fetch(api("/config.ini"), {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body
+    }));
+    alert("✅ Ulozeno");
+  } catch (e) {
+    alert("❌ Ulozeni selhalo: " + e.message);
+  }
+};
+
+
+// =========================
+// 🔄 OTA UPLOAD (octet-stream)
+// =========================
+
+window.doOTAFromInput = async function (inputId = "otaFile") {
+  const inp = document.getElementById(inputId);
+  if (!inp || !inp.files || !inp.files[0]) return alert("Vyber .bin soubor");
+  const f = inp.files[0];
+  try {
+    const buf = await f.arrayBuffer();
+    // sanity: prvni bajt by mel byt 0xE9 (app image)
+    const first = new Uint8Array(buf, 0, 1)[0];
+    if (first !== 0xE9) {
+      if (!confirm(`Prvni byte je 0x${first.toString(16)} (cekam 0xE9). Pokracovat?`)) return;
+    }
+    await window.apiUploadBinary("/ota_upload", buf);
+    alert("✅ OTA odeslano, zarizeni se restartuje...");
+  } catch (e) {
+    alert("❌ OTA selhalo: " + e.message);
+  }
+};
+
+
+// =========================
+// 🌙 Ambient offset (JSON)
+// =========================
+
+window.setAmbientOffset = async function (value) {
+  try {
+    const v = parseInt(value, 10);
+    await window.apiPostJSON("/set_ambient_offset", { offset: v });
+    alert("✅ Offset ulozen");
+  } catch (e) {
+    alert("❌ Ulozeni offsetu selhalo: " + e.message);
+  }
+};
+
+// =========================
+// ⏱ Watch setting (offset)
+// =========================
+
+// nacte offset z /ambient.json a nastavi slider + popisek
+window.initWatchSetting = async function () {
+  try {
+    const data = await apiGetJSON("/ambient.json"); // musi vracet i ambient_offset
+    const v = parseInt((data && data.ambient_offset != null) ? data.ambient_offset : 0, 10);
+    const slider = document.getElementById("calibrationSlider");
+    const label  = document.getElementById("calibrationLabel");
+    if (slider) slider.value = v;
+    if (label)  label.textContent = v;
+  } catch (e) {
+    console.warn("nelze nacist ambient.json:", e);
+  }
+};
+
+// posila offset na ESP s malym zpozdenim (debounce), bez alertu
+let _ambientSaveTimer = null;
+window.handleSliderChange = function (value) {
+  const label = document.getElementById("calibrationLabel");
+  if (label) label.textContent = value;
+
+  clearTimeout(_ambientSaveTimer);
+  _ambientSaveTimer = setTimeout(() => {
+    apiPostJSON("/set_ambient_offset", { offset: parseInt(value, 10) })
+      .catch(err => console.warn("Kalibrace selhala:", err));
+  }, 400); // debounce
+};

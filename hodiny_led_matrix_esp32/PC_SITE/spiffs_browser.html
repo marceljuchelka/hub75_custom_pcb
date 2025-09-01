@@ -1,89 +1,28 @@
 <!DOCTYPE html>
 <html lang="cs">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="style.css">
   <script src="script.js"></script>
-  <title>Správce SPIFFS</title>
-
+  <title>Spravce SPIFFS</title>
 </head>
 
-<body onload="listFiles()">
+<!-- spustime header + seznam souboru -->
+<body onload="loadHeader('header'); spiffsList()">
   <div id="header"></div>
 
-  <div class="log" id="log">
-    Správce SPIFFS připraven.
-  </div>
+  <div class="log" id="log">Spravce SPIFFS pripraven.</div>
 
-  <label for="uploadInput" class="upload-label">📤 Vybrat a nahrát soubor</label>
-  <input type="file" id="uploadInput" onchange="uploadFile()">
+  <label for="uploadInput" class="upload-label">📤 Vybrat a nahrat soubor</label>
+  <input type="file" id="uploadInput" onchange="spiffsUploadFromInput('uploadInput')"><!-- volame globalni helper -->
 
   <h3>📄 Soubory:</h3>
   <div id="fileList" class="log"></div>
 
-  <h3>📖 Náhled:</h3>
+  <h3>📖 Nahled:</h3>
   <pre id="viewer" style="background:#1f1f1f; padding:10px; border:1px solid #00ff88; color:#00ff88; width:80%; max-width:800px;"></pre>
 
-  <script>
-  const apiUrl = (p) => window.api ? window.api(p) : p;
-
-  async function listFiles() {
-    const container = document.getElementById("fileList");
-    container.textContent = "📡 Nacitám...";
-    try {
-      const res = await fetch(apiUrl("/spiffs_list"));
-      if (!res.ok) {
-        const txt = await res.text();
-        container.textContent = `❌ HTTP ${res.status} – ${txt || "chyba serveru"}`;
-        return;
-      }
-      const files = await res.json();
-      container.innerHTML = "";
-      files.forEach(file => {
-        const div = document.createElement("div");
-        div.className = "file-entry";
-        div.innerHTML = `
-          <b>${file}</b>
-          <button onclick="openInNewTab('${file}')">🔗</button>
-          <button onclick="viewFile('${file}')">📄</button>
-          <button onclick="deleteFile('${file}')">🗑️</button>`;
-        container.appendChild(div);
-      });
-    } catch (e) {
-      container.textContent = "❌ Nelze nacist seznam souboru. Viz konzoli.";
-      console.error(e);
-    }
-  }
-
-  function openInNewTab(filename) {
-    window.open(apiUrl(`/spiffs_file?name=${encodeURIComponent(filename)}`), "_blank");
-  }
-
-  async function viewFile(filename) {
-    const r = await fetch(apiUrl(`/spiffs_file?name=${encodeURIComponent(filename)}`));
-    document.getElementById("viewer").textContent = await r.text();
-  }
-
-  async function deleteFile(filename) {
-    if (!confirm(`Smazat ${filename}?`)) return;
-    const r = await fetch(apiUrl(`/spiffs_delete?name=${encodeURIComponent(filename)}`), { method: "DELETE" });
-    if (r.ok) listFiles(); else alert("❌ Smazani selhalo.");
-  }
-
-  async function uploadFile() {
-    const f = document.getElementById("uploadInput").files[0];
-    if (!f) return alert("📂 Vyber soubor.");
-    const r = await fetch(apiUrl(`/spiffs_upload?name=${encodeURIComponent(f.name)}`), {
-      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: await f.arrayBuffer()
-    });
-    if (r.ok) listFiles(); else alert("❌ Upload selhal.");
-  }
-
-  loadHeader("header");
-</script>
-
+  <!-- zadny inline <script> tady uz neni; vse resi script.js -->
 </body>
-
 </html>

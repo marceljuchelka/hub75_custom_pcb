@@ -1,44 +1,24 @@
 <!DOCTYPE html>
 <html lang="cs">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js"></script>
+  <title>Nastaveni hodin</title>
 </head>
 
-<body>
-    <div id="header"></div>
+<!-- pri otevreni: nacti header a nastav slider podle aktualniho offsetu -->
+<body onload="loadHeader('header'); initWatchSetting()">
+  <div id="header"></div>
 
-    <script src="script.js"></script>
-    <script>
-        loadHeader();
-    </script>
+  <h2>Nastaveni hodin</h2>
 
-    <h2>Nastavení hodin</h2>
+  <h3>🛠️ Kalibrace podsviceni</h3>
+  <input type="range" id="calibrationSlider" min="-15" max="15" value="0"
+         oninput="handleSliderChange(this.value)">
+  <span id="calibrationLabel">0</span>
 
-    <h3>🛠️ Kalibrace podsvícení</h3>
-    <input type="range" id="calibrationSlider" min="-15" max="15" value="0" oninput="handleSliderChange(this.value)">
-    <span id="calibrationLabel">0</span>
-    <p>Aktuální ambient intenzita senzoru: <span id="ambient-value">?</span></p>
-
-    <script>
-        function handleSliderChange(value) {
-            document.getElementById("calibrationLabel").textContent = value;
-
-            fetch(baseUrl + "/set_ambient_offset", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ offset: parseInt(value) })
-            }).then(r => {
-                if (!r.ok) {
-                    console.warn("Kalibrace selhala");
-                }
-            });
-        }
-    </script>
+  <p>Aktualni ambient intenzita senzoru: <span id="ambient-value">?</span></p>
 </body>
-
 </html>
