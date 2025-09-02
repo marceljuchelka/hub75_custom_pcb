@@ -71,6 +71,7 @@ void web_server_start(void) {
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.uri_match_fn = httpd_uri_match_wildcard;
 	config.max_uri_handlers = 16;
+	config.stack_size = 8192;
 	// dulezite proti zablokovani accept()
 	config.lru_purge_enable = true; // vyhodi nejstarsi spojeni kdyz dochazi sloty
 	config.recv_wait_timeout = 5;	// s

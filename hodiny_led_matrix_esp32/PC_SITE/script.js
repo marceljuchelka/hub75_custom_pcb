@@ -28,6 +28,16 @@ console.log("🟢 Script.js loaded!");
   console.log("API base:", window.baseUrl || "(same-origin)");
 })();
 
+// kdyz bezis z localhostu, veme favicon z ESP (api('/favicon.ico'))
+// kdyz bezis primo z ESP, relative 'favicon.ico' funguje taky
+(function () {
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/x-icon'; // pro .ico; pro .png dej image/png
+  link.href = window.baseUrl ? api('/favicon.ico') : 'favicon.ico';
+  document.head.appendChild(link);
+})();
+
 function ansiToHtml(text) {
   return text
     .replace(/\x1b\[0;31m/g, '<span style="color: red;">')     // cervena
