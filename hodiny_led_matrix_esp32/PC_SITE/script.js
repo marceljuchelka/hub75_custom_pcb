@@ -160,6 +160,11 @@ window.apiUploadBinary = async (path, arrayBuffer) =>
 // (pouzivej ve spiffs_browser.html)
 // =========================
 
+// pomocna funkce: je tento soubor editovatelny jako text?
+function isEditableName(name) {
+  return /\.(ini|txt|json|html|css|js)$/i.test(name);
+}
+
 window.spiffsList = async function () {
   const container = document.getElementById("fileList");
   if (container) container.textContent = "📡 Nacitam...";
@@ -170,10 +175,14 @@ window.spiffsList = async function () {
     files.forEach(f => {
       const div = document.createElement("div");
       div.className = "file-entry";
+      const editBtn = isEditableName(f)
+        ? `<button onclick="spiffsEdit('${f}')">✏️</button>`
+        : ``; // jen pro textove soubory
       div.innerHTML = `
         <b>${f}</b>
-        <button onclick="spiffsOpenInNewTab('${f}')">🔗</button>
+
         <button onclick="spiffsView('${f}')">📄</button>
+        ${editBtn}
         <button onclick="spiffsDelete('${f}')">🗑️</button>`;
       container.appendChild(div);
     });
@@ -220,6 +229,58 @@ window.spiffsUploadFromInput = async function (inputId = "uploadInput") {
   }
 };
 
+// =========================
+// ✏️ SPIFFS inline editor
+// (komentare bez diakritiky)
+// =========================
+
+let _spiffsEditingName = null;
+
+window.spiffsEdit = async function (filename) {
+  if (!isEditableName(filename)) {
+    alert("Tento soubor neni podporovany pro inline editaci.");
+    return;
+  }
+  try {
+    const txt = await window.apiGetText(`/spiffs_file?name=${encodeURIComponent(filename)}`);
+    _spiffsEditingName = filename;
+    const panel = document.getElementById("editorPanel");
+    const nameEl = document.getElementById("editorFilename");
+    const ta    = document.getElementById("editorTextarea");
+    if (panel && nameEl && ta) {
+      nameEl.textContent = filename;
+      ta.value = txt;
+      panel.style.display = "";
+    }
+  } catch (e) {
+    alert("❌ Nelze nacist soubor: " + e.message);
+  }
+};
+
+window.spiffsCancelEdit = function () {
+  _spiffsEditingName = null;
+  const panel = document.getElementById("editorPanel");
+  if (panel) panel.style.display = "none";
+};
+
+window.spiffsSaveEdit = async function () {
+  if (!_spiffsEditingName) return;
+  const ta = document.getElementById("editorTextarea");
+  const text = ta ? ta.value : "";
+  try {
+    // z textu udelej UTF-8 binarni buffer a nahraj pres spiffs_upload
+    const enc = new TextEncoder();
+    const buf = enc.encode(text);
+    await window.apiUploadBinary(`/spiffs_upload?name=${encodeURIComponent(_spiffsEditingName)}`, buf);
+    alert("✅ Ulozeno");
+    window.spiffsCancelEdit();
+    await window.spiffsList(); // obnov seznam
+    // volitelne: znovu zobraz nahled aktualizovane verze
+    // await window.spiffsView(_spiffsEditingName);
+  } catch (e) {
+    alert("❌ Ulozeni selhalo: " + e.message);
+  }
+};
 
 // =========================
 // ⚙️ CONFIG.INI EDITOR
@@ -321,3 +382,5 @@ window.handleSliderChange = function (value) {
       .catch(err => console.warn("Kalibrace selhala:", err));
   }, 400); // debounce
 };
+
+
