@@ -53,7 +53,9 @@ typedef enum {
 	flag_switch_1_5s,		//flag tlacitka GPIO34 5s stisknuto
 	flag_switch_2_5s,		//flag tlacitka GPIO35 5s stisknuto
 	flag_init_web_service,
-	flag_end = 16
+	flag_spiffs_download,
+	flag_end,
+	flag_max
 }FLAGS_ID_T;
 
 

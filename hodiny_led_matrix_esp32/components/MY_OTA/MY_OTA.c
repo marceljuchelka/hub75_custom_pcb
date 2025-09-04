@@ -1,4 +1,6 @@
+#include <inttypes.h> // nahoru do MY_OTA.c
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 
 #include "MY_OTA.h"
@@ -7,27 +9,64 @@
 #include "esp_event_base.h"
 #include "esp_http_client.h"
 #include "esp_https_ota.h"
+#include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include "esp_spiffs.h"
 #include "esp_wifi.h"
+#include "esp_crt_bundle.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs.h"
 #include "nvs_flash.h"
+#include "OTA_PATHS.h"
 #include <stdio.h>
 #include <string.h>
 // #include "freertos/semphr.h"
 #include "../../main/main.h"
+#include "../MK_WIFI/include/MK_WIFI.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
-#include "esp_log.h"
 #include "freertos/event_groups.h"
 
+
+// PEM cert embed – pozor na spravny nazev symbolu (soubor .pem)
 extern const char server_ca_cert_cer_start[] asm("_binary_ca_cert_cer_start");
-// const char *TAG = "FOTA";
+
+extern const uint8_t server_ca_cert_pem_start[] asm("_binary_ca_cert_pem_start");
+extern const uint8_t server_ca_cert_pem_end[]   asm("_binary_ca_cert_pem_end");
+
+ const char *TAG_FS = "FOTA";
+
+// nastavi flag, aby se po rebootu spustil FS OTA
+void schedule_fs_ota_after_fw(uint8_t flag) {
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, OTA_NVS_KEY, flag);
+
+        nvs_commit(h);
+        nvs_close(h);
+        ESP_LOGI("OTA_FLAG", "flag = %d", flag);
+    }
+}
+
+
+uint8_t check_fs_ota_flag(void) {
+    nvs_handle_t h;
+    uint8_t v = 0;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, OTA_NVS_KEY, &v);
+        nvs_close(h);
+    }
+    return v;
+}
+
+
 
 void custom_ota_update(void) {
 	const char *TAG = "CUSTOM_OTA";
 
 	esp_http_client_config_t config = {
-	    .url = FOTA_WEB_URL,
+	    .url = OTA_FW_URL,
 	    .timeout_ms = 5000,
 	    .cert_pem = server_ca_cert_cer_start,
 	};
@@ -111,6 +150,7 @@ void custom_ota_update(void) {
 	}
 
 	ESP_LOGI(TAG, "OTA update successful, restarting...");
+	schedule_fs_ota_after_fw(1);
 	vTaskDelay(pdMS_TO_TICKS(1000));
 	esp_restart();
 }

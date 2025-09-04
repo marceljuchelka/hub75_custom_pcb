@@ -27,29 +27,28 @@
 #include "MK_WIFI.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
-#include "hdc1080.h"
+#include "OTA_PATHS.h"
 #include "esp_web_my.h"
+#include "hdc1080.h"
 #include "main.h"
 #include "time.h"
 
 EventGroupHandle_t xEventStatusHandle; // promenna	handleru status eventu
 STATUS_BIT_T uxFlagStatus;	       // promenna flagu
-REGISTRY_T	registry;
+REGISTRY_T registry;
 
 TaskHandle_t time_print;
 
-
 // TaskHandle_t	render_display;
 
-//const char buildate[] = ("cd="__DATE__
+// const char buildate[] = ("cd="__DATE__
 //			 ",time = " __TIME__);
-//const char builtime[] = ("time = " __TIME__);
-//const char verze[] = "V1.42"; // verze firmware
-// KRATKA verze pro displej
-const char verze[]    = "V1.45";    // menis rucne jen pri release
+// const char builtime[] = ("time = " __TIME__);
+// const char verze[] = "V1.42"; // verze firmware
+//  KRATKA verze pro displej
+const char verze[] = "V1.55"; // menis rucne jen pri release
 const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
-
 
 uint16_t wifi_error_counter;
 
@@ -115,9 +114,6 @@ void mk_sta_disconnected_cb(void) {
 	}
 }
 
-
-
-
 /*
  * kontroluje cas a co sekundu posila novy cas na displej
  * pokud je povoleno ukazat cas tak pracuje jinak ceka
@@ -177,8 +173,7 @@ void vTaskTime_print(void *arg) {
 				xTaskCreate(vTaskReadNameDay, "nacteni svatku", 4000, NULL, 1, NULL);
 			}
 
-			if(timeinfo.tm_sec %10 == 0){
-
+			if (timeinfo.tm_sec % 10 == 0) {
 			}
 			/* poslani teploty a vlhkosti na displej v 30 sekunde   */
 			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
@@ -199,16 +194,16 @@ void vTaskTime_print(void *arg) {
 
 					// Konverze času na mikrosekundy (sekundy * 1 000 000 + mikrosekundy)
 					sprintf(buffer, "teplota=%0.1f&vlhkost=%0.f&verze=%s&timestamp=%lli&devicename=%s", temp, hum, verze, tv_now.tv_sec, device_config.device_name);
-//					printf("http send %s\n", buffer);
+					//					printf("http send %s\n", buffer);
 					//					http_post(HTTPS_TEST_SERVER, KEY_TEST,device,buffer);
 					char response_data[MAX_HTTP_OUTPUT_BUFFER];
 					http_post(ESP_VIPRO_DATA, device_config.device_key, device_config.device_name, buffer, response_data);
-//					printf("response_data = %s\n", response_data);
+					//					printf("response_data = %s\n", response_data);
 					sprintf(buffer, "Tem:%0.1fC", temp);
 					max7219_str_roll(1, buffer, 1, 100, 4);
-//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
+					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
 					sprintf(buffer, "Hum:%0.f%c", hum, '%');
-//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
+					//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
 					max7219_str_roll(1, buffer, 1, 100, 4);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 				}
@@ -223,12 +218,10 @@ void vTaskTime_print(void *arg) {
 #endif
 
 #ifndef GIT_BRANCH
-#define GIT_BRANCH "unknown"   // fallback kdyz git neni k dispozici
+#define GIT_BRANCH "unknown" // fallback kdyz git neni k dispozici
 #endif
 
-void print_version(void) {
-    printf("FW version: %s\n", APP_VERSION);
-}
+void print_version(void) { printf("FW version: %s\n", APP_VERSION); }
 
 void app_main(void) {
 	const char *TAG = "main";
@@ -239,16 +232,16 @@ void app_main(void) {
 		ESP_LOGE(TAG, "status handler nebyl vytvoren");
 	else
 		ESP_LOGI(TAG, "status handler byl vytvoren");
-	
+
 	// spusteni kontroly stisku tlacitek
-	xTaskCreate(vTaskSwitchControl, "READ SWITCH", 4000, NULL, 1, &read_switch); 
+	xTaskCreate(vTaskSwitchControl, "READ SWITCH", 4000, NULL, 1, &read_switch);
 
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_end));
 
 	/* inicializace display init */
 	max7219_init();
 
-	// vypsani verze do logu 
+	// vypsani verze do logu
 	ESP_LOGI(TAG, "build %s: %s | %s : %s", buildate, builtime, verze, GIT_BRANCH);
 
 	//	max7219_str_roll(1, (char*) builtime );
@@ -271,33 +264,43 @@ void app_main(void) {
 	/* wifi conect  */
 	// inicializace nvs
 	my_nvs_init();
-	
+
 	// inicializace nvs flash
 	nvs_flash_init();
 
 	// spustei wifi init - nastaveni wifi
 	mk_wifi_init(WIFI_MODE_STA, mk_got_ip_cb, mk_sta_disconnected_cb, NULL, NULL);
 
+	// >>> Pockej na WiFi/IP driv, nez spustis cokoli dalsiho co sahne na web/FS
+	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
 
 	/**********************************************	*
-	*	spiffs inicializace souborovy  oddil. 		*
-	*	webove stranky 								*
-	*	config.ini      							*
-	***********************************************	*/
+	 *	spiffs inicializace souborovy  oddil. 		*
+	 *	webove stranky 								*
+	 *	config.ini      							*
+	 ***********************************************	*/
 	spiffs_init();
-	
-	/**************************************************	*
-	*	start web serveru								* 
-	*	nastaveni ruznych routovani odkazu z frontendu	*
-	***************************************************	*/
-	web_server_start();
 
+	// >>> FS OTA: zpracuj flag nastaveny po FW OTA
+	uint8_t need = check_fs_ota_flag();
+
+	if (need) {
+		xTaskCreatePinnedToCore(vTaskFsUpdate, "FS_OTA", 12288, NULL, 5, NULL, tskNO_AFFINITY);
+
+		// a tady uz nic nepoustej (web server apod.), cekej na restart
+		vTaskDelay(portMAX_DELAY);
+	}
+
+	/**************************************************	*
+	 *	start web serveru								*
+	 *	nastaveni ruznych routovani odkazu z frontendu	*
+	 ***************************************************	*/
+	web_server_start();
 
 	/* inicializace teplotniho a tlakoveho sensoru	*/
 	hdc1080_init();
 
 	max7219_display_clear();
-
 
 	//	max7219_str_utf8_roll(1, "příliš žluťoučký kůň úpěl ďábelské ódy", 1, 100, 4);
 	//	vTaskDelay(200);
@@ -323,16 +326,6 @@ void app_main(void) {
 	    NULL); // jádro 1 (nebo -1 pro libovolné)
 
 	while (true) {
-		//		communication_init();
-		//		if(uxFlagStatus.Status_flags & uxSetFlag(flag_sntp_ok)) xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_on));
-		//		else {
-		//			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_on));
-		//		}
-
-		//		ESP_LOGI(TAG,"pamet time print = %d\n",uxTaskGetStackHighWaterMark(time_print));
-		//		ESP_LOGI(TAG,"pamet read switch = %d\n",uxTaskGetStackHighWaterMark(read_switch));
-		//		ESP_LOGI(TAG,"pamet render = %d\n",uxTaskGetStackHighWaterMark(render_display));
-		//		ESP_LOGI(TAG, "volna pamet = %d\n", (UBaseType_t )esp_get_free_heap_size());
 
 		/*
 		 * cekani na stisk tglacitek

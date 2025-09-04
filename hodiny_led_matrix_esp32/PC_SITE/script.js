@@ -79,7 +79,7 @@ window.loadHeader = async function (targetId = "header", callback) {
     if (fwSpan) fwSpan.textContent = "neznamá";
     console.warn("Chyba pri nacitani hlavicky/verze:", err);
   }
-};
+}; 
 
 window.klik = function () {
   const log = document.getElementById("log");
@@ -180,7 +180,6 @@ window.spiffsList = async function () {
         : ``; // jen pro textove soubory
       div.innerHTML = `
         <b>${f}</b>
-
         <button onclick="spiffsView('${f}')">📄</button>
         ${editBtn}
         <button onclick="spiffsDelete('${f}')">🗑️</button>`;

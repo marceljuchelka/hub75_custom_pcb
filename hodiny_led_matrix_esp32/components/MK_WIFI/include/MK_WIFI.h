@@ -18,6 +18,9 @@
 
 
 
+#define NVS_NS   "storage"  // shodne s tim co pouzivas v my_nvs_init()
+
+
 /*----------------- USTAWIENIA SNTP ----------------------------*/
 
 #define USE_SNTP					1		// 0-do not use SNTP, 1-use SNTP

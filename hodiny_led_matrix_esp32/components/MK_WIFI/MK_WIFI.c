@@ -440,11 +440,11 @@ static void sc_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
 		}
 
 		//nastaveni typu uziti zapis a cteni a ulozeni do nvs promenne ssis a passs
-		esp_err_t err = nvs_open("storage", NVS_READWRITE, &my_flash_data) ;
+		esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &my_flash_data) ;
 		if (err != ESP_OK) {
 			ESP_LOGE(TAG,"Error (%s) opening NVS handle!\n", esp_err_to_name(err));
 		} else {
-		    ESP_LOGI(TAG,"Storage OK\n");
+		    ESP_LOGI(TAG,NVS_NS" OK\n");
 		    nvs_set_str(my_flash_data, "WIFI_SSID", (char*)&ssid);				//prepsani permanentni pameti wifi ssid a psw
 		    nvs_set_str(my_flash_data, "WIFI_PASS", (char*)&password);
 		    nvs_commit(my_flash_data);											//zapis do flash
@@ -519,11 +519,11 @@ void my_nvs_init(void){
 	ESP_ERROR_CHECK( err );
 
 	//nastaveni typu uziti zapis a cteni
-	err = nvs_open("storage", NVS_READWRITE, &my_flash_data) ;
+	err = nvs_open(NVS_NS, NVS_READWRITE, &my_flash_data) ;
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG,"Error (%s) opening NVS handle!\n", esp_err_to_name(err));
 	} else {
-	    ESP_LOGI(TAG,"Storage OK\n");
+	    ESP_LOGI(TAG,NVS_NS" OK\n");
 	}
 
 	//kontrola wifi parametru, kdyz chybi SSID doplni se z preddefinovaneho SSIS a PASS
