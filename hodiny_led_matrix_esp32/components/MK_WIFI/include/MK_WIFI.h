@@ -27,8 +27,8 @@
 
 
 /*----------------- USTAWIENIA WIFi STA ----------------------------*/
-#define DOM
-//#define PRACA
+//#define DOM
+#define PRODUCE
 //#define TELEFON
 
 
@@ -45,7 +45,7 @@
 
 
 /*:::::::: prace ::::::::*/
-#ifdef PRACA
+#ifdef PRODUCE
 #define STA_SSID      	"IOT"
 #define STA_PASS      	"12345678"					//"H.t96Zap01,23"
 #endif
