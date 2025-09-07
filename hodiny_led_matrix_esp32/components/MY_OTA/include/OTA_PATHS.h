@@ -22,7 +22,7 @@
 #define OTA_ENV_TEST 1
 #define OTA_ENV_PROD 2
 #ifndef OTA_ENV
-# define OTA_ENV OTA_ENV_TEST	//vyber bud PROD nebo TEST
+# define OTA_ENV OTA_ENV_PROD	//vyber bud PROD nebo TEST
 #endif
 
 #if   OTA_ENV == OTA_ENV_TEST
