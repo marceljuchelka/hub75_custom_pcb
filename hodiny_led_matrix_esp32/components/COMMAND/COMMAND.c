@@ -329,6 +329,13 @@ void vTaskReadNameDay(void *arg) {
 	}
 }
 
+
+
+
+
+
+
+
 /********* stopky   ***************
  * po spojeni TIMER_SET na 0
  * se spusti stopky napisem timer

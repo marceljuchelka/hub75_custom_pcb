@@ -40,7 +40,7 @@
 
 /* nazvy souboru bez pripony a bez cesty */
 #ifndef OTA_FW_NAME
-# define OTA_FW_NAME "hodiny_led_matrix_esp32"
+# define OTA_FW_NAME "hodiny_esp32_test"
 #endif
 #ifndef OTA_SPIFFS_NAME
 # define OTA_SPIFFS_NAME "spiffs"		//jmeno souboru 

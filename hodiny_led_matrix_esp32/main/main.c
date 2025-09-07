@@ -213,6 +213,14 @@ void vTaskTime_print(void *arg) {
 	}
 }
 
+void print_my_ip_on_display(void) {
+	char buf[25];
+	esp_netif_ip_info_t ip_info;
+	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
+	sprintf(buf, "IP: " IPSTR, IP2STR(&ip_info.ip));
+	max7219_str_roll(1, buf, 3, 3, 3);
+}
+
 #ifndef APP_VERSION
 #define APP_VERSION "dev"
 #endif
@@ -310,6 +318,9 @@ void app_main(void) {
 	//	xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
 
+	// ukaze na disleji IPadresu 
+	print_my_ip_on_display();
+
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
 
@@ -335,6 +346,10 @@ void app_main(void) {
 			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_time_on));
 			xTaskCreate(vTaskRunOta, "run ota", 20000, NULL, 5, &ota_handle);
 		}
+
+		//		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_1_1s)){
+		//			print_my_ip_on_display();
+		//		}
 
 		/* zjisteni OTP a poslani na displej   */
 		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_2_5s)) {
