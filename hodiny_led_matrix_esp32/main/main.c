@@ -213,6 +213,14 @@ void vTaskTime_print(void *arg) {
 	}
 }
 
+void print_my_ip_on_display(void) {
+	char buf[25];
+	esp_netif_ip_info_t ip_info;
+	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
+	sprintf(buf, "IP: " IPSTR, IP2STR(&ip_info.ip));
+	max7219_str_roll(1, buf, 3, 3, 3);
+}
+
 #ifndef APP_VERSION
 #define APP_VERSION "dev"
 #endif
@@ -309,6 +317,9 @@ void app_main(void) {
 	//	adc_cont_init();
 	//	xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
+
+	// ukaze na disleji IPadresu 
+	print_my_ip_on_display();
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
