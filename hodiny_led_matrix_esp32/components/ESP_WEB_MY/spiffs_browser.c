@@ -14,8 +14,10 @@
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
+#include "../CONFIG/include/CONFIG.h"
 
-#define BASE_PATH "/spiffs"
+//#define BASE_PATH "/spiffs"
+//#define BASE_PATH SPIFFS_BASE_PATH
 static const char *TAG = "spiffs_edit";
 
 
@@ -62,9 +64,9 @@ static esp_err_t static_file_handler(httpd_req_t *req) {
 
 esp_err_t spiffs_list_handler(httpd_req_t *req) {
 
-	DIR *dir = opendir(BASE_PATH);
+	DIR *dir = opendir(SPIFFS_BASE_PATH);
 	if (!dir) {
-		ESP_LOGE(TAG, "Nelze otevrit %s", BASE_PATH);
+		ESP_LOGE(TAG, "Nelze otevrit %s", SPIFFS_BASE_PATH);
 		return httpd_resp_send_500(req);
 	}
 
@@ -94,7 +96,7 @@ esp_err_t spiffs_file_handler(httpd_req_t *req) {
 	}
 
 	char filepath[128];
-	snprintf(filepath, sizeof(filepath), BASE_PATH "/%s", filename);
+	snprintf(filepath, sizeof(filepath), SPIFFS_BASE_PATH "/%s", filename);
 	FILE *file = fopen(filepath, "r");
 	if (!file) {
 		httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "Soubor nenalezen");
@@ -122,7 +124,7 @@ esp_err_t spiffs_delete_handler(httpd_req_t *req) {
 	}
 
 	char filepath[128];
-	snprintf(filepath, sizeof(filepath), BASE_PATH "/%s", filename);
+	snprintf(filepath, sizeof(filepath), SPIFFS_BASE_PATH "/%s", filename);
 	if (unlink(filepath) == 0) {
 		return httpd_resp_sendstr(req, "OK");
 	} else {
@@ -141,7 +143,7 @@ esp_err_t spiffs_upload_handler(httpd_req_t *req) {
     for (char *p = filename; *p; ++p) if (*p == '/' || *p == '\\') *p = '_';
 
     char path[128], tmp[140];
-    snprintf(path, sizeof(path), BASE_PATH "/%s", filename);
+    snprintf(path, sizeof(path), SPIFFS_BASE_PATH "/%s", filename);
     snprintf(tmp,  sizeof(tmp),  "%s.part", path);
 
     FILE *f = fopen(tmp, "wb"); // binarne

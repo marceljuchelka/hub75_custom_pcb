@@ -35,6 +35,7 @@
 #include "../MK_WIFI/include/MK_WIFI.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
 #include "../MY_OTA/include/MY_OTA.h"
+#include "../CONFIG/include/CONFIG.h"
 #include "COMMAND.h"
 
 #include "soc/gpio_num.h"
@@ -493,7 +494,7 @@ void flash_data_write(char *flash_name, char *data) {
 }
 
 void spiffs_init(void) {
-	esp_vfs_spiffs_conf_t conf = {.base_path = "/spiffs", .partition_label = "spiffs", .max_files = 5, .format_if_mount_failed = true};
+	esp_vfs_spiffs_conf_t conf = {.base_path = SPIFFS_BASE_PATH, .partition_label = "spiffs", .max_files = 5, .format_if_mount_failed = true};
 
 	esp_err_t ret = esp_vfs_spiffs_register(&conf);
 
@@ -505,9 +506,9 @@ void spiffs_init(void) {
 		ESP_LOGI("SPIFFS", "SPIFFS mounted. Size: %d, Used: %d", total, used);
 
 		// Výpis obsahu složky
-		DIR *dir = opendir("/spiffs");
+		DIR *dir = opendir(SPIFFS_BASE_PATH);
 		if (dir == NULL) {
-			ESP_LOGE("SPIFFS", "Nepodarilo se otevrit /spiffs");
+			ESP_LOGE("SPIFFS", "Nepodarilo se otevrit %s", SPIFFS_BASE_PATH);
 		} else {
 			struct dirent *entry;
 			ESP_LOGI("SPIFFS", "Obsah SPIFFS:");

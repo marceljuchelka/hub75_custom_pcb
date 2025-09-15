@@ -46,7 +46,7 @@ TaskHandle_t time_print;
 // const char builtime[] = ("time = " __TIME__);
 // const char verze[] = "V1.42"; // verze firmware
 //  KRATKA verze pro displej
-const char verze[] = "V1.52"; // menis rucne jen pri release
+const char verze[] = "P1.52"; // menis rucne jen pri release
 const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
 
@@ -288,6 +288,9 @@ void app_main(void) {
 	 *	config.ini      							*
 	 ***********************************************	*/
 	spiffs_init();
+
+	/* konfigurace – kontrola config.ini, vytvoreni/nacteni */
+	config_init();
 
 	// >>> FS OTA: zpracuj flag nastaveny po FW OTA
 	uint8_t need = check_fs_ota_flag();
