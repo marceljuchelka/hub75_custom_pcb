@@ -382,4 +382,14 @@ window.handleSliderChange = function (value) {
   }, 400); // debounce
 };
 
-
+  // ulozeni do config.ini
+window.saveAllToConfig = async function () {
+  const msg = document.getElementById("save-config-msg");
+  try {
+    await apiPostJSON("/config/save", {}); // nic neposilame, jen trigger
+    if (msg) { msg.textContent = "✔ ulozeno"; setTimeout(() => msg.textContent = "", 1500); }
+  } catch (e) {
+    console.warn("config save fail:", e);
+    if (msg) { msg.textContent = "❌ chyba ulozeni"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};

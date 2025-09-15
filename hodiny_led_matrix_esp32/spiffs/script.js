@@ -79,7 +79,7 @@ window.loadHeader = async function (targetId = "header", callback) {
     if (fwSpan) fwSpan.textContent = "neznamá";
     console.warn("Chyba pri nacitani hlavicky/verze:", err);
   }
-};
+}; 
 
 window.klik = function () {
   const log = document.getElementById("log");
@@ -180,7 +180,6 @@ window.spiffsList = async function () {
         : ``; // jen pro textove soubory
       div.innerHTML = `
         <b>${f}</b>
-
         <button onclick="spiffsView('${f}')">📄</button>
         ${editBtn}
         <button onclick="spiffsDelete('${f}')">🗑️</button>`;
@@ -383,4 +382,14 @@ window.handleSliderChange = function (value) {
   }, 400); // debounce
 };
 
-
+  // ulozeni do config.ini
+window.saveAllToConfig = async function () {
+  const msg = document.getElementById("save-config-msg");
+  try {
+    await apiPostJSON("/config/save", {}); // nic neposilame, jen trigger
+    if (msg) { msg.textContent = "✔ ulozeno"; setTimeout(() => msg.textContent = "", 1500); }
+  } catch (e) {
+    console.warn("config save fail:", e);
+    if (msg) { msg.textContent = "❌ chyba ulozeni"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};

@@ -17,6 +17,7 @@
 #include "esp_log.h"
 #include "esp_web_my.h"
 #include <cJSON.h>
+#include "../CONFIG/include/CONFIG.h"
 
 static const char *TAG = "WATCH_SETTING";
 
@@ -113,9 +114,21 @@ static esp_err_t set_ambient_offset_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+// --- ulozit vsechny popisane polozky do config.ini ---
+static esp_err_t config_save_handler(httpd_req_t *req)
+{
+    esp_err_t r = config_save();
+    if (r != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save failed");
+    }
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
 void register_watch_setting_handlers(httpd_handle_t server) {
     register_api(server, "/ambient.json",        HTTP_GET,  ambient_light_handler);
     register_api(server, "/set_ambient_offset",  HTTP_POST, set_ambient_offset_handler);
+    register_api(server, "/config/save", HTTP_POST, config_save_handler);
     // preflight OPTIONS je globalni; lokalni OPTIONS uz neni treba
 }
 
