@@ -289,6 +289,9 @@ void app_main(void) {
 	 ***********************************************	*/
 	spiffs_init();
 
+	/* konfigurace – kontrola config.ini, vytvoreni/nacteni */
+	config_init();
+
 	// >>> FS OTA: zpracuj flag nastaveny po FW OTA
 	uint8_t need = check_fs_ota_flag();
 
@@ -318,7 +321,7 @@ void app_main(void) {
 	//	xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
 
-	// ukaze na disleji IPadresu 
+	// ukaze na disleji IPadresu
 	print_my_ip_on_display();
 
 	/* spousti task na vypisovani casu a datumu  */
@@ -346,10 +349,6 @@ void app_main(void) {
 			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_time_on));
 			xTaskCreate(vTaskRunOta, "run ota", 20000, NULL, 5, &ota_handle);
 		}
-
-		//		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_1_1s)){
-		//			print_my_ip_on_display();
-		//		}
 
 		/* zjisteni OTP a poslani na displej   */
 		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_2_5s)) {
