@@ -719,4 +719,11 @@ void max_7219_time_anim_vertical(uint8_t hh, uint8_t mm, uint8_t ss){
 	last_time.ss = ss;
 }
 
-
+void max_729_send_percent (int8_t percent){
+			// vypis %na diplej
+		char percent_str[6];
+		snprintf(percent_str, sizeof(percent_str), "%3d%%", percent);
+		max7219_display_clear();
+		max7219_str(1, 1, percent_str);
+		max7219_send_display_buf();
+}

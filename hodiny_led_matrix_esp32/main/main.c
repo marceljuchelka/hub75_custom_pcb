@@ -265,8 +265,8 @@ void app_main(void) {
 	max7219_send_display_buf();
 	vTaskDelay(100);
 
-	max7219_display_clear();
-	max7219_send_display_buf();
+//	max7219_display_clear();
+//	max7219_send_display_buf();
 	//	vTaskDelay(100);
 
 	/* wifi conect  */
@@ -296,6 +296,7 @@ void app_main(void) {
 	uint8_t need = check_fs_ota_flag();
 
 	if (need) {
+		max7219_str_roll(1, "update web site", 2, 30, 4);
 		xTaskCreatePinnedToCore(vTaskFsUpdate, "FS_OTA", 12288, NULL, 5, NULL, tskNO_AFFINITY);
 
 		// a tady uz nic nepoustej (web server apod.), cekej na restart

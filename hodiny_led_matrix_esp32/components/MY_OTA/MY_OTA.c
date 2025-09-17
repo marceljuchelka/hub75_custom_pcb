@@ -116,12 +116,7 @@ void custom_ota_update(void) {
 		total_written += bytes_read;
 		int percent = (total_written * 100) / content_length;
 
-		// vypis na diplej
-		char percent_str[6];
-		snprintf(percent_str, sizeof(percent_str), "%3d%%", percent);
-		max7219_display_clear();
-		max7219_str(1, 1, percent_str);
-		max7219_send_display_buf();
+		max_729_send_percent(percent);
 
 		//		ESP_LOGI(TAG, "Written: %d / %d", total_written, content_length);
 	}

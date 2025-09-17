@@ -143,6 +143,7 @@ extern void max7219_str_utf8_roll(int16_t y, const char *str, uint16_t incoming,
 extern void max7219_str_utf8(int16_t x, int16_t y, const char *str);
 extern void test_utf8_char(const char *utf8str);
 extern void max7219_str_utf8_roll_date(int16_t y, const char *str);
+extern void max_729_send_percent (int8_t percent);
 
 
 
