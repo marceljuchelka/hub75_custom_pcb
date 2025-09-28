@@ -1,0 +1,40 @@
+/*
+ * board.h
+ *
+ *  Created on: 28. 9. 2025
+ *      Author: marcel
+ */
+
+#ifndef MAIN_BOARD_H_
+#define MAIN_BOARD_H_
+
+
+/**********************************************
+**** rozpis pinu pro jednotlive esp32**********
+****   esp 32  a esp 32-s3 N16/r8 *************
+***********************************************/
+
+/* piny display*/
+#define MAX7219_DATA_PIN	25
+#define MAX7219_CLK_PIN		26
+#define MAX7219_CS_PIN		27
+
+/* piny i2c */
+#define I2C_SCL_PIN         	22               /*!< gpio number for I2C master clock */
+#define I2C_SDA_PIN        		21              /*!< gpio number for I2C master data  */
+#define I2C_MASTER_NUM 			I2C_NUM_0 				/*cislo portu i2c */
+
+/* piny ambient led */
+#define adc_channel_led_sensor	ADC_CHANNEL_4
+#define LED_SENSOR_GPIO			GPIO_NUM_32
+
+/* piny sw1 a sw2*/
+#define SW_1	GPIO_NUM_34
+#define SW_2	GPIO_NUM_35
+
+/* pin piezo  */
+
+
+
+
+#endif /* MAIN_BOARD_H_ */
