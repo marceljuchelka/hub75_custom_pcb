@@ -16,7 +16,7 @@ if(GIT_BRANCH STREQUAL "HEAD" AND DEFINED ENV{GITHUB_REF_NAME})
 endif()
 add_compile_definitions(GIT_BRANCH="${GIT_BRANCH}")
 
-project("hodiny_esp32_test")
+project("hodiny_esp32_s3_test")
 spiffs_create_partition_image(spiffs ${CMAKE_SOURCE_DIR}/spiffs FLASH_IN_PROJECT)
 
 

@@ -196,7 +196,7 @@ void vTasklightReadOneShot(void *arg) {
 	ESP_ERROR_CHECK(adc_oneshot_new_unit(&init_config1, &adc1_handle)); // vytvoreni adc handleru
 
 	adc_oneshot_chan_cfg_t config = {
-	    .bitwidth = ADC_BITWIDTH_11, // nastaveni bitove sirky mereni
+	    .bitwidth = ADC_BITWIDTH_DEFAULT, // nastaveni bitove sirky mereni
 	    .atten = ADC_ATTEN_DB_2_5,	 // nastaveni zesileni vstupu cidla (ledky)
 	};
 	ESP_ERROR_CHECK(adc_oneshot_config_channel(adc1_handle, adc_channel_led_sensor, &config)); // nastaveni vstupu podle datasheetu
