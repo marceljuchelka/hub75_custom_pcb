@@ -3,6 +3,7 @@
  */
 
 #include "esp_system.h"
+#include "../../main/board.h"
 
 //#define ESP32_S3	
 
@@ -20,9 +21,7 @@
 
 
 #else
-#define MAX7219_DATA_PIN	25
-#define MAX7219_CLK_PIN		26
-#define MAX7219_CS_PIN		27
+
 #endif
 
 #define  CHAR_OFFSET		6

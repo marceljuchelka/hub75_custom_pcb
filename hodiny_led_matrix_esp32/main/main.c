@@ -46,7 +46,7 @@ TaskHandle_t time_print;
 // const char builtime[] = ("time = " __TIME__);
 // const char verze[] = "V1.42"; // verze firmware
 //  KRATKA verze pro displej
-const char verze[] = "P1.53"; // menis rucne jen pri release
+const char verze[] = "V1.54"; // menis rucne jen pri release
 const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
 
@@ -179,9 +179,12 @@ void vTaskTime_print(void *arg) {
 			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
 				float temp = 0, hum = 0;
 				float static last_hum = 0;
-				hdc1080_read_both(&temp, &hum);
+				esp_err_t res = hdc1080_read_both(&temp, &hum);
 				//				printf("teplota = %0.2f vlhkost = %0.2f\n", temp, hum);
-
+				if (res) {
+					
+					continue;
+				}
 				if (hum >= 99.9) {
 					hum = last_hum;
 				} else
@@ -322,7 +325,7 @@ void app_main(void) {
 	//	xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
 
-	// ukaze na disleji IPadresu 
+	// ukaze na disleji IPadresu
 	print_my_ip_on_display();
 
 	/* spousti task na vypisovani casu a datumu  */

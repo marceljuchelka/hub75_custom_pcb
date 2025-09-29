@@ -38,6 +38,7 @@ typedef union {
 
 
 typedef enum {
+	flag_hdc1080,			//je pripojen senzor hdc1080?
 	flag_wifi_on,			//pripojeni na wifi
 	flag_time_on,			//povoleni okazovat cas
 	flag_time_first,		//prvni zobrazeni casu na displeji

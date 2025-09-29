@@ -7,8 +7,8 @@
 #include "freertos/task.h"
 
 /* mereni ambientniho svetla   */
-#define adc_channel_led_sensor	ADC_CHANNEL_4
-#define LED_SENSOR_GPIO			GPIO_NUM_32
+
+
 #define prumer_count 400
 #define delay_sec		5
 #define HYSTERESIS_THRESHOLD 2  // Nastavte podle potřeby
