@@ -20,20 +20,26 @@
 #include "hdc1080.h"
 #include "driver/i2c_master.h"
 #include "esp_err.h"
+#include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/event_groups.h"
 #include <driver/i2c_types.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "../../main/main.h"
 
 i2c_master_dev_handle_t hdc_1080_handle;
 i2c_master_bus_handle_t master_bus_handle;
 
+static char *TAG = "hdc1080";
+	
 /*konfigurace i2c na ESP  vcetne driveru*/
 esp_err_t my_i2c_config() {
-
+	esp_err_t err;
+	
 	i2c_master_bus_config_t i2c__master_bus_conf = {
 	    .clk_source = I2C_CLK_SRC_DEFAULT, .sda_io_num = I2C_SDA_PIN, .scl_io_num = I2C_SCL_PIN, .i2c_port = I2C_MASTER_NUM, .flags.enable_internal_pullup = true, .glitch_ignore_cnt = 7};
 
@@ -46,8 +52,13 @@ esp_err_t my_i2c_config() {
 	};
 
 	ESP_ERROR_CHECK(i2c_master_bus_add_device(master_bus_handle, &i2c_hdc1080_device_cfg, &hdc_1080_handle));
-	ESP_ERROR_CHECK(i2c_master_probe(master_bus_handle, hdc_1080_address, 100));
-
+	err = i2c_master_probe(master_bus_handle, hdc_1080_address, 100);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "HDC1080 nenalezeno na %xx", hdc_1080_address);
+		return err;
+	} else {
+		ESP_LOGI(TAG, "HDC1080 nalezeno na %xx", hdc_1080_address);
+	}
 	return ESP_OK;
 }
 
@@ -62,6 +73,11 @@ uint16_t swap_uint16(uint16_t swap_num) {
 }
 
 esp_err_t hdc1080_read_both(float *temperature, float *humidity) {
+	if(!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_hdc1080))){
+		ESP_LOGE(TAG, "HDC1080 neni pripojen");
+		return ESP_ERR_NOT_FOUND;
+	}
+	
 	uint8_t reg = 0;
 	uint8_t data[4];
 
@@ -90,7 +106,15 @@ void hdc1080_write_register(reg_map reg_, uint16_t reg_value) {}
 esp_err_t hdc1080_measure(float *temp, float *hum) { return ESP_OK; }
 
 void hdc1080_init() {
-	my_i2c_config();
+	esp_err_t err;
+	err = my_i2c_config();
+	if (err) {
+		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+		return;
+	}
+	else{
+		xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+	}
 	uint16_t config = (1 << MODE) | (TempMR_14_bit << TRES) | (HumMR_14_bit << HRES);
 	uint8_t config_data[3] = {
 	    reg_Configuration,
