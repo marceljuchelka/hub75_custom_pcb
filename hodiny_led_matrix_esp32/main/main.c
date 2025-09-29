@@ -179,9 +179,12 @@ void vTaskTime_print(void *arg) {
 			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
 				float temp = 0, hum = 0;
 				float static last_hum = 0;
-				hdc1080_read_both(&temp, &hum);
+				esp_err_t res = hdc1080_read_both(&temp, &hum);
 				//				printf("teplota = %0.2f vlhkost = %0.2f\n", temp, hum);
-
+				if (res) {
+					
+					continue;
+				}
 				if (hum >= 99.9) {
 					hum = last_hum;
 				} else

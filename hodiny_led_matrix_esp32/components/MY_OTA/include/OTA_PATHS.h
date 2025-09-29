@@ -35,12 +35,12 @@
 
 /* CHIP DIR: v kazdem branchi nech napevno spravny retezec */
 #ifndef OTA_CHIP_DIR
-# define OTA_CHIP_DIR "esp32"   /* v esp32 branchi; v s3 branchi zmen na "esp32s3" */
+# define OTA_CHIP_DIR "esp32s3"   /* v esp32 branchi; v s3 branchi zmen na "esp32s3" */
 #endif
 
 /* nazvy souboru bez pripony a bez cesty */
 #ifndef OTA_FW_NAME
-# define OTA_FW_NAME "hodiny_esp32_test"
+# define OTA_FW_NAME "hodiny_esp32_s3_test"
 #endif
 #ifndef OTA_SPIFFS_NAME
 # define OTA_SPIFFS_NAME "spiffs"		//jmeno souboru 
