@@ -18,33 +18,26 @@
  */
 
 #include "hdc1080.h"
+#include "../../main/main.h"
 #include "driver/i2c_master.h"
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
 #include "freertos/event_groups.h"
+#include "freertos/task.h"
 #include <driver/i2c_types.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include "../../main/main.h"
 
 i2c_master_dev_handle_t hdc_1080_handle;
 i2c_master_bus_handle_t master_bus_handle;
 
 static char *TAG = "hdc1080";
-	
-/*konfigurace i2c na ESP  vcetne driveru*/
-esp_err_t my_i2c_config() {
+
+esp_err_t hdc1080_check(void) {
 	esp_err_t err;
-	
-	i2c_master_bus_config_t i2c__master_bus_conf = {
-	    .clk_source = I2C_CLK_SRC_DEFAULT, .sda_io_num = I2C_SDA_PIN, .scl_io_num = I2C_SCL_PIN, .i2c_port = I2C_MASTER_NUM, .flags.enable_internal_pullup = true, .glitch_ignore_cnt = 7};
-
-	ESP_ERROR_CHECK(i2c_new_master_bus(&i2c__master_bus_conf, &master_bus_handle));
-
 	i2c_device_config_t i2c_hdc1080_device_cfg = {
 	    .device_address = hdc_1080_address,
 	    .dev_addr_length = I2C_ADDR_BIT_LEN_7,
@@ -55,10 +48,23 @@ esp_err_t my_i2c_config() {
 	err = i2c_master_probe(master_bus_handle, hdc_1080_address, 100);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "HDC1080 nenalezeno na %xx", hdc_1080_address);
+		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
 		return err;
 	} else {
+		xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
 		ESP_LOGI(TAG, "HDC1080 nalezeno na %xx", hdc_1080_address);
 	}
+	return ESP_OK;
+}
+
+/*konfigurace i2c na ESP  vcetne driveru*/
+esp_err_t my_i2c_config() {
+
+	i2c_master_bus_config_t i2c__master_bus_conf = {
+	    .clk_source = I2C_CLK_SRC_DEFAULT, .sda_io_num = I2C_SDA_PIN, .scl_io_num = I2C_SCL_PIN, .i2c_port = I2C_MASTER_NUM, .flags.enable_internal_pullup = true, .glitch_ignore_cnt = 7};
+
+	ESP_ERROR_CHECK(i2c_new_master_bus(&i2c__master_bus_conf, &master_bus_handle));
+
 	return ESP_OK;
 }
 
@@ -73,11 +79,11 @@ uint16_t swap_uint16(uint16_t swap_num) {
 }
 
 esp_err_t hdc1080_read_both(float *temperature, float *humidity) {
-	if(!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_hdc1080))){
+	if (hdc1080_check() != ESP_OK) {
 		ESP_LOGE(TAG, "HDC1080 neni pripojen");
 		return ESP_ERR_NOT_FOUND;
 	}
-	
+
 	uint8_t reg = 0;
 	uint8_t data[4];
 
@@ -89,7 +95,7 @@ esp_err_t hdc1080_read_both(float *temperature, float *humidity) {
 	err = i2c_master_receive(hdc_1080_handle, &data[0], 4, 100 / portTICK_PERIOD_MS);
 	if (err != ESP_OK) return err;
 
-//	printf("RAW TEMP: 0x%02X%02X, RAW HUM: 0x%02X%02X\n", data[0], data[1], data[2], data[3]);
+	//	printf("RAW TEMP: 0x%02X%02X, RAW HUM: 0x%02X%02X\n", data[0], data[1], data[2], data[3]);
 
 	uint16_t raw_temp = (data[0] << 8) | data[1];
 	uint16_t raw_hum = (data[2] << 8) | data[3];
@@ -106,15 +112,10 @@ void hdc1080_write_register(reg_map reg_, uint16_t reg_value) {}
 esp_err_t hdc1080_measure(float *temp, float *hum) { return ESP_OK; }
 
 void hdc1080_init() {
-	esp_err_t err;
-	err = my_i2c_config();
-	if (err) {
-		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
-		return;
-	}
-	else{
-		xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
-	}
+	if(my_i2c_config() != ESP_OK) return;
+	if(hdc1080_check() != ESP_OK) return;
+	
+
 	uint16_t config = (1 << MODE) | (TempMR_14_bit << TRES) | (HumMR_14_bit << HRES);
 	uint8_t config_data[3] = {
 	    reg_Configuration,
