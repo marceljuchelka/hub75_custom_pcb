@@ -182,7 +182,7 @@ void vTaskTime_print(void *arg) {
 				esp_err_t res = hdc1080_read_both(&temp, &hum);
 				//				printf("teplota = %0.2f vlhkost = %0.2f\n", temp, hum);
 				if (res) {
-					
+
 					continue;
 				}
 				if (hum >= 99.9) {
@@ -262,14 +262,17 @@ void app_main(void) {
 
 	vTaskDelay(100);
 
-	//	func_stopky();
+	/* funkce stopek */
+	func_stopky();
+	
+	
 	max7219_display_clear();
 	max7219_str(0, 1, "wifi?");
 	max7219_send_display_buf();
 	vTaskDelay(100);
 
-//	max7219_display_clear();
-//	max7219_send_display_buf();
+	//	max7219_display_clear();
+	//	max7219_send_display_buf();
 	//	vTaskDelay(100);
 
 	/* wifi conect  */
@@ -349,14 +352,14 @@ void app_main(void) {
 		 * cekani na stisk tglacitek
 		 */
 		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_1_5s)) {
-			ESP_LOGE(TAG, "********  sw34_ON  *********");
+			ESP_LOGE(TAG, "********  SW1_ON  *********");
 			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_time_on));
 			xTaskCreate(vTaskRunOta, "run ota", 20000, NULL, 5, &ota_handle);
 		}
 
 		/* zjisteni OTP a poslani na displej   */
 		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_2_5s)) {
-			ESP_LOGE(TAG, "********  sw35_ON  *********");
+			ESP_LOGE(TAG, "********  SW2_ON  *********");
 			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_2_5s) | uxSetFlag(flag_time_on));
 			struct timeval tv_now;
 			gettimeofday(&tv_now, NULL); // Získání aktuálního času

@@ -27,8 +27,8 @@
 
 
 /*----------------- USTAWIENIA WIFi STA ----------------------------*/
-//#define DOM
-#define PRODUCE
+#define DOM
+//#define PRODUCE
 //#define TELEFON
 
 

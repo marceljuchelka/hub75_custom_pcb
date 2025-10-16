@@ -41,7 +41,7 @@ extern TaskHandle_t	ota_handle;
 
 
 
-#define TIMER_SET	GPIO_NUM_17		//propoj level 0 = spusteni stopek
+
 typedef struct{
 	int64_t 	start;
 	int64_t 	look;
@@ -51,8 +51,6 @@ typedef struct{
 	uint32_t	digit;
 }STOPKY_T;
 
-#define TIMER_BUTTON_1	GPIO_NUM_32
-#define TIMER_BUTTON_2	GPIO_NUM_33
 
 typedef enum {
 	stopky_reset,		//flag stopky jsou resetovany
