@@ -46,7 +46,7 @@ TaskHandle_t time_print;
 // const char builtime[] = ("time = " __TIME__);
 // const char verze[] = "V1.42"; // verze firmware
 //  KRATKA verze pro displej
-const char verze[] = "V1.54"; // menis rucne jen pri release
+const char verze[] = "P1.53"; // menis rucne jen pri release
 const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
 
