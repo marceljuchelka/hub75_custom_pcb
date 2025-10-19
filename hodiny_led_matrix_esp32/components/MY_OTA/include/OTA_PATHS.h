@@ -22,7 +22,7 @@
 #define OTA_ENV_TEST 1
 #define OTA_ENV_PROD 2
 #ifndef OTA_ENV
-# define OTA_ENV OTA_ENV_TEST	//vyber bud PROD nebo TEST
+# define OTA_ENV OTA_ENV_PROD	//vyber bud PROD nebo TEST
 #endif
 
 #if   OTA_ENV == OTA_ENV_TEST
@@ -40,7 +40,7 @@
 
 /* nazvy souboru bez pripony a bez cesty */
 #ifndef OTA_FW_NAME
-# define OTA_FW_NAME "hodiny_esp32_s3_test"
+# define OTA_FW_NAME "hodiny_esp32_s3_prod"
 #endif
 #ifndef OTA_SPIFFS_NAME
 # define OTA_SPIFFS_NAME "spiffs"		//jmeno souboru 
