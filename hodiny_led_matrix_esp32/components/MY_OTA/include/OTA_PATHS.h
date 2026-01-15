@@ -15,7 +15,7 @@
 #pragma once
 
 /* zaklad */
-#define OTA_BASE_URL "https://fota.vipro.cz"
+#define OTA_BASE_URL "https://esphodiny.eu"
 #define OTA_ROOT     "ota"
 
 /* ENV: test vs prod (default test, at si nikdy omylem netahas prod) */
