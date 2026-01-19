@@ -267,7 +267,7 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
 	memcpy(&wifi_config.sta.ssid, my_wifi_ssid, sizeof(my_wifi_ssid));
 	memcpy(&wifi_config.sta.password, my_wifi_password, sizeof(my_wifi_password));
 
-	ESP_LOGE(TAG, "STASSID %s  STAPASS  %s", wifi_config.sta.ssid, wifi_config.sta.password);
+	ESP_LOGI(TAG, "STASSID %s  STAPASS  %s", wifi_config.sta.ssid, wifi_config.sta.password);
 
 	esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
 

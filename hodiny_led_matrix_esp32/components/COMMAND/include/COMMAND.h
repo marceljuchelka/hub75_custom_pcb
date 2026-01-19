@@ -28,10 +28,11 @@
 #define SW_1	GPIO_NUM_34
 #define SW_2	GPIO_NUM_35
 
+#define WEB_BASE_URL "esphodiny.eu"
 #define MAX_RESPONS_BUFFER	100
 //#define NAME_DAY_SERVER "https://svatky.adresa.info/txt"
-#define NAME_DAY_SERVER "https://fota.vipro.cz/svatky.php"
-#define NAME_DAY_SERVER_DIAK "https://fota.vipro.cz/svatky_CS_SK.php"
+#define NAME_DAY_SERVER "https://" WEB_BASE_URL "/svatky.php"
+#define NAME_DAY_SERVER_DIAK "https://" WEB_BASE_URL "/svatky_CS_SK.php"
 
 extern char svatek[MAX_RESPONS_BUFFER];
 
