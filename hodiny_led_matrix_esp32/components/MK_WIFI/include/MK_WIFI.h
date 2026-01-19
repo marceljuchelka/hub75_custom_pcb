@@ -27,7 +27,7 @@
 
 
 /*----------------- USTAWIENIA WIFi STA ----------------------------*/
-#define DOM
+#define TEST
 //#define PRODUCE
 //#define TELEFON
 
@@ -37,7 +37,7 @@
 
 
 /*:::::::: doma ::::::::*/
-#ifdef DOM
+#ifdef TEST
 #define STA_SSID      	"JUMAR2"
 #define STA_PASS      	"Kejmil12345"
 #endif
