@@ -18,11 +18,29 @@
 
 #define data_test "test hodin"
 
+//
+//#define HTTPS_TEST_SERVER		"https://test.v108b.com/test.php"
+//#define ESP_VIPRO_REGISTRACE	"https://esp.vipro.cz/api/init" //vraci mi klic a CID
+//#define ESP_VIPRO_DATA			"https://esp.vipro.cz/api/data" //server pro data
+//#define ESP_VIPRO_OTP			"https://esp.vipro.cz/api/otp" //server pro data
 
-#define HTTPS_TEST_SERVER		"https://test.v108b.com/test.php"
-#define ESP_VIPRO_REGISTRACE	"https://esp.vipro.cz/api/init" //vraci mi klic a CID
-#define ESP_VIPRO_DATA			"https://esp.vipro.cz/api/data" //server pro data
-#define ESP_VIPRO_OTP			"https://esp.vipro.cz/api/otp" //server pro data
+/* vyber serveru */ 
+//#define vipro_cz 
+#define esphodiny_eu 
+
+
+#ifdef vipro_cz
+#define PANEL_BASE_URL "esp.vipro.cz" 
+#endif 
+
+#ifdef esphodiny_eu 
+#define PANEL_BASE_URL "panel.esphodiny.eu" 
+#endif 
+
+#define HTTPS_TEST_SERVER "https://test.v108b.com/test.php" 
+#define ESP_VIPRO_REGISTRACE "https://" PANEL_BASE_URL "/api/init" //vraci mi klic a CID 
+#define ESP_VIPRO_DATA "https://" PANEL_BASE_URL "/api/data" //server pro data 
+#define ESP_VIPRO_OTP "https://" PANEL_BASE_URL "/api/otp"
 
 
 
