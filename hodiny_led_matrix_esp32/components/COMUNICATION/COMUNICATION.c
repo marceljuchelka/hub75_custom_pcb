@@ -7,6 +7,7 @@
 #include "esp_mac.h"
 #include "mbedtls/md.h"
 #include "string.h"
+#include "time.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -205,7 +206,7 @@ void http_post(char *server, char *key, char *kid, char *data, char *response) {
 	    .event_handler = _http_event_handler_tag,
 	    .user_data = response,
 	    .keep_alive_enable = false,
-	    .timeout_ms = 5000,
+	    .timeout_ms = 15000,
 	};
 	esp_http_client_handle_t client;
 	client = esp_http_client_init(&config);
@@ -307,4 +308,26 @@ void vTaskCommunicationInit(void *ARG) {
 	flash_data_write(FLASH_DEVICE_KEY, device_config.device_key);
 	//	return ESP_OK;
 	vTaskDelete(NULL); // automatické ukončení tasku
+}
+
+
+
+SEND_DATA_T send_data;
+
+void vTaskSendDataToServer (void *arg){
+		char buffer[120];
+					while (true) {
+
+					struct timeval tv_now;
+					gettimeofday(&tv_now, NULL); // Získání aktuálního času
+
+					// Konverze času na mikrosekundy (sekundy * 1 000 000 + mikrosekundy)
+					sprintf(buffer, "teplota=%0.1f&vlhkost=%0.f&verze=%s&timestamp=%lli&devicename=%s", send_data.send_data_temp, send_data.send_data_hum, device_config.device_ver, tv_now.tv_sec, device_config.device_name);
+					//					printf("http send %s\n", buffer);
+					//					http_post(HTTPS_TEST_SERVER, KEY_TEST,device,buffer);
+					char response_data[MAX_HTTP_OUTPUT_BUFFER];
+					http_post(ESP_VIPRO_DATA, device_config.device_key, device_config.device_name, buffer, response_data);
+					//					printf("response_data = %s\n", response_data);
+					vTaskDelete(NULL);
+					}
 }

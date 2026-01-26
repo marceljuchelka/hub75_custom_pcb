@@ -65,7 +65,9 @@ extern REGISTRY_T	registry;
 typedef struct{
 	char device_name[9];
 	char device_key[65];
+	char device_ver[6];
 }DEV_CONFIG_T;
+
 extern DEV_CONFIG_T	device_config;	//promenna struktura nastaveni hodin v mk_wifi
 
 extern void vTaskScLine(void *arg);

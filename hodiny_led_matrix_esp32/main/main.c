@@ -192,16 +192,9 @@ void vTaskTime_print(void *arg) {
 
 				// misto & %26  misto =  %3D pridat timestamp
 				if (temp < 125.00) {
-					struct timeval tv_now;
-					gettimeofday(&tv_now, NULL); // Získání aktuálního času
-
-					// Konverze času na mikrosekundy (sekundy * 1 000 000 + mikrosekundy)
-					sprintf(buffer, "teplota=%0.1f&vlhkost=%0.f&verze=%s&timestamp=%lli&devicename=%s", temp, hum, verze, tv_now.tv_sec, device_config.device_name);
-					//					printf("http send %s\n", buffer);
-					//					http_post(HTTPS_TEST_SERVER, KEY_TEST,device,buffer);
-					char response_data[MAX_HTTP_OUTPUT_BUFFER];
-					http_post(ESP_VIPRO_DATA, device_config.device_key, device_config.device_name, buffer, response_data);
-					//					printf("response_data = %s\n", response_data);
+					send_data.send_data_hum = hum;
+					send_data.send_data_temp = temp;		
+					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
 					sprintf(buffer, "Tem:%0.1fC", temp);
 					max7219_str_roll(1, buffer, 1, 100, 4);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
@@ -236,6 +229,7 @@ void print_version(void) { printf("FW version: %s\n", APP_VERSION); }
 
 void app_main(void) {
 	const char *TAG = "main";
+	strcpy(device_config.device_ver, verze);
 
 	/*vytvoreni status handle  */
 	xEventStatusHandle = xEventGroupCreate();
@@ -257,7 +251,7 @@ void app_main(void) {
 
 	//	max7219_str_roll(1, (char*) builtime );
 	max7219_display_clear();
-	max7219_str(1, 1, (char *)verze);
+	max7219_str(1, 1, (char *)device_config.device_ver);
 	max7219_send_display_buf();
 
 	vTaskDelay(100);

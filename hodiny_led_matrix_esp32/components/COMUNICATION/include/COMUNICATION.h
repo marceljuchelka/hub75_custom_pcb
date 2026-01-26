@@ -43,6 +43,12 @@
 #define ESP_VIPRO_OTP "https://" PANEL_BASE_URL "/api/otp"
 
 
+typedef struct{
+	float send_data_temp;
+	float send_data_hum;
+} SEND_DATA_T;
+
+
 
 typedef enum {
 	init,
@@ -53,7 +59,8 @@ typedef enum {
 
 #define MAX_HTTP_OUTPUT_BUFFER 512 // nastavte podle potřeby
 extern char buffer_output[MAX_HTTP_OUTPUT_BUFFER];
-
+extern SEND_DATA_T send_data;
 extern void https_send_with_tag(char *message);
 extern void http_post (char *server, char *key, char *kid, char *data, char *response);
 extern void vTaskCommunicationInit(void *ARG);
+extern void vTaskSendDataToServer (void *arg);
