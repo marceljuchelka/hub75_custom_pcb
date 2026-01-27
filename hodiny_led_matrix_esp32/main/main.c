@@ -175,6 +175,7 @@ void vTaskTime_print(void *arg) {
 
 			if (timeinfo.tm_sec % 10 == 0) {
 			}
+			
 			/* poslani teploty a vlhkosti na displej v 30 sekunde   */
 			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
 				float temp = 0, hum = 0;
@@ -182,7 +183,6 @@ void vTaskTime_print(void *arg) {
 				esp_err_t res = hdc1080_read_both(&temp, &hum);
 				//				printf("teplota = %0.2f vlhkost = %0.2f\n", temp, hum);
 				if (res) {
-
 					continue;
 				}
 				if (hum >= 99.9) {
@@ -194,7 +194,7 @@ void vTaskTime_print(void *arg) {
 				if (temp < 125.00) {
 					send_data.send_data_hum = hum;
 					send_data.send_data_temp = temp;		
-					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
+//					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
 					sprintf(buffer, "Tem:%0.1fC", temp);
 					max7219_str_roll(1, buffer, 1, 100, 4);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
@@ -339,6 +339,8 @@ void app_main(void) {
 	    NULL,
 	    5,	   // priorita – vyšší než idle, ale nižší než logger
 	    NULL); // jádro 1 (nebo -1 pro libovolné)
+	    
+	xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
 
 	while (true) {
 
