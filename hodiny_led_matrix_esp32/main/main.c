@@ -183,8 +183,10 @@ void vTaskTime_print(void *arg) {
 				esp_err_t res = hdc1080_read_both(&temp, &hum);
 				//				printf("teplota = %0.2f vlhkost = %0.2f\n", temp, hum);
 				if (res) {
+					xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
 					continue;
 				}
+				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
 				if (hum >= 99.9) {
 					hum = last_hum;
 				} else

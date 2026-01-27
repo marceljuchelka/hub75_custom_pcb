@@ -5,7 +5,6 @@
  *      Author: marcel
  */
 
-
 #include "system_web.h"
 #include "esp_http_server.h"
 #include "esp_web_my.h"
@@ -24,7 +23,10 @@ extern const char builtime[];
 
 static esp_err_t version_handler(httpd_req_t *req) {
 	char json[192];
-	int len = snprintf(json, sizeof(json), "{\"fw\":\"%s\",\"build\":\"%s\",\"time\":\"%s\",\"branch\":\"%s\"}", verze, buildate, builtime, GIT_BRANCH);
+	int len =
+			snprintf(json, sizeof(json),
+					"{\"fw\":\"%s\",\"build\":\"%s\",\"time\":\"%s\",\"branch\":\"%s\"}",
+					verze, buildate, builtime, GIT_BRANCH);
 
 	httpd_resp_set_type(req, "application/json");
 	return httpd_resp_send(req, json, len);

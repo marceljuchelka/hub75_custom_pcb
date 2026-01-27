@@ -38,6 +38,7 @@ typedef union {
 
 
 typedef enum {
+	flag_i2c_bus_init,		//sbernice je nastavena
 	flag_hdc1080,			//je pripojen senzor hdc1080?
 	flag_wifi_on,			//pripojeni na wifi
 	flag_time_on,			//povoleni okazovat cas

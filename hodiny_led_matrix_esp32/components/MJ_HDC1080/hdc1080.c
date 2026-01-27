@@ -39,7 +39,7 @@ static char *TAG = "hdc1080";
 /*konfigurace i2c na ESP  vcetne driveru*/
 esp_err_t my_i2c_config() {
 	esp_err_t err;
-	
+	/* nastaveni sbernice i2c */
 	i2c_master_bus_config_t i2c__master_bus_conf = {
 	    .clk_source = I2C_CLK_SRC_DEFAULT, .sda_io_num = I2C_SDA_PIN, .scl_io_num = I2C_SCL_PIN, .i2c_port = I2C_MASTER_NUM, .flags.enable_internal_pullup = true, .glitch_ignore_cnt = 7};
 
