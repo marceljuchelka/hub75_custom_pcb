@@ -329,7 +329,7 @@ void vTaskCommunicationInit(void *ARG) {
 
 SEND_DATA_T send_data;
 
-#define BASE_MS   (1 * 60 * 1000)   // 5 minut
+#define BASE_MS   (5 * 60 * 1000)   // 5 minut
 #define JITTER_MS (3 * 60 * 1000)   // 0-3 minuty nahodne
 
 void vTaskSendDataToServer(void *arg) {
@@ -356,6 +356,6 @@ void vTaskSendDataToServer(void *arg) {
 		// nahodny delay 5-8 minut, aby se nezahltoval server
 		uint32_t delay_ms = BASE_MS + (esp_random() % JITTER_MS);
 		vTaskDelay(pdMS_TO_TICKS(delay_ms));
-		ESP_LOGI(TAG, "Odeslano timestamp=%lli",(long long) tv_now.tv_sec);
+		ESP_LOGI(TAG, "Odeslano %s",buffer);
 	}
 }

@@ -180,13 +180,17 @@ void vTaskTime_print(void *arg) {
 			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
 				float temp = 0, hum = 0;
 				float static last_hum = 0;
+
+				// kdyz senzor neni pritomen, zkus ho znovu najit a nakonfigurovat
+				if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_hdc1080))) {
+					hdc1080_init();
+				}
 				esp_err_t res = hdc1080_read_both(&temp, &hum);
-				//				printf("teplota = %0.2f vlhkost = %0.2f\n", temp, hum);
-				if (res) {
-					xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+				if (res != ESP_OK) {
+					// flag uz se ma shodit uvnitr driveru, tady jen preskoc
 					continue;
 				}
-				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+				
 				if (hum >= 99.9) {
 					hum = last_hum;
 				} else
