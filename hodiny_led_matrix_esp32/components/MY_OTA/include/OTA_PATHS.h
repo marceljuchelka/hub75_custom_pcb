@@ -12,11 +12,7 @@
  * Komentare cesky bez diakritiky.
  */
 
-
-
 #pragma once
-
-
 
 /* zaklad */
 #define WEB_BASE_URL "esphodiny.eu"		//web adresa umisteni slozek pro upgradovani a pro nacitani svatku 

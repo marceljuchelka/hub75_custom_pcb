@@ -5,8 +5,11 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "freertos/projdefs.h"
 #include "mbedtls/md.h"
 #include "string.h"
+#include "time.h"
+#include "esp_random.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -307,4 +310,37 @@ void vTaskCommunicationInit(void *ARG) {
 	flash_data_write(FLASH_DEVICE_KEY, device_config.device_key);
 	//	return ESP_OK;
 	vTaskDelete(NULL); // automatické ukončení tasku
+}
+
+SEND_DATA_T send_data;
+
+#define BASE_MS   (1 * 60 * 1000)   // 5 minut
+#define JITTER_MS (3 * 60 * 1000)   // 0-3 minuty nahodne
+
+void vTaskSendDataToServer(void *arg) {
+	char buffer[120];
+	char *TAG = "DATA_SEND";
+	while (true) {
+		struct timeval tv_now;
+		gettimeofday(&tv_now, NULL); // ziskani aktualniho casu
+		if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_hdc1080)) {
+			sprintf(buffer,
+					"teplota=%0.1f&vlhkost=%0.f&verze=%s&timestamp=%lli&devicename=%s",
+					send_data.send_data_temp, send_data.send_data_hum,
+					device_config.device_ver, (long long) tv_now.tv_sec,
+					device_config.device_name);
+		} else {
+			sprintf(buffer, "verze=%s&timestamp=%lli&devicename=%s&pripojeno=OK",
+					device_config.device_ver, (long long) tv_now.tv_sec,
+					device_config.device_name);
+		}
+		char response_data[MAX_HTTP_OUTPUT_BUFFER];
+		http_post(ESP_VIPRO_DATA, device_config.device_key,
+				device_config.device_name, buffer, response_data);
+
+		// nahodny delay 5-8 minut, aby se nezahltoval server
+		uint32_t delay_ms = BASE_MS + (esp_random() % JITTER_MS);
+		vTaskDelay(pdMS_TO_TICKS(delay_ms));
+		ESP_LOGI(TAG, "Odeslano %s",buffer);
+	}
 }
