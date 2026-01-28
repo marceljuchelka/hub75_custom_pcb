@@ -16,22 +16,16 @@
 #include "esp_netif_types.h"
 #include "nvs.h"
 
-
-
 #define NVS_NS   "storage"  // shodne s tim co pouzivas v my_nvs_init()
-
 
 /*----------------- USTAWIENIA SNTP ----------------------------*/
 
 #define USE_SNTP					1		// 0-do not use SNTP, 1-use SNTP
 
-
 /*----------------- USTAWIENIA WIFi STA ----------------------------*/
-#define PRODUCE
 //#define TEST
-//#define PRODUCE
+#define PRODUCE
 //#define TELEFON
-
 
 #define MAXIMUM_RETRY  			0		// 0-infinite, maksymalna ilość prób łączenia się STA do AP
 #define USE_STA_STATIC_IP		0		// 0-IP form DHCP, 1-Static IP
@@ -56,8 +50,6 @@
 #define STA_SSID      	"fraistechnology"
 #define STA_PASS      	"Nejlepsimotor."
 #endif
-
-
 
 #if USE_STA_STATIC_IP == 1
 

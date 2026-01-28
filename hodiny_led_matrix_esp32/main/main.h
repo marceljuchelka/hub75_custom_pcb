@@ -38,6 +38,7 @@ typedef union {
 
 
 typedef enum {
+	flag_i2c_bus_init,		//sbernice je nastavena
 	flag_hdc1080,			//je pripojen senzor hdc1080?
 	flag_wifi_on,			//pripojeni na wifi
 	flag_time_on,			//povoleni okazovat cas
@@ -65,7 +66,9 @@ extern REGISTRY_T	registry;
 typedef struct{
 	char device_name[9];
 	char device_key[65];
+	char device_ver[6];
 }DEV_CONFIG_T;
+
 extern DEV_CONFIG_T	device_config;	//promenna struktura nastaveni hodin v mk_wifi
 
 extern void vTaskScLine(void *arg);
