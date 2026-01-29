@@ -14,8 +14,6 @@
 
 #pragma once
 
-
-
 /* zaklad */
 #define WEB_BASE_URL "esphodiny.eu"		//web adresa umisteni slozek pro upgradovani a pro nacitani svatku 
 //#define OTA_BASE_URL "https://esphodiny.eu"

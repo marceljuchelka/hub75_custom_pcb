@@ -25,8 +25,6 @@
 #define SWAP_ENDIAN16(x) (((x) >> 8) | ((x) << 8))
 #define SWAP_ENDIAN32(x) (((x) >> 24) | (((x) & 0x00FF0000) >> 8) | (((x) & 0x0000FF00) << 8) | ((x) << 24))
 
-#define SW_1	GPIO_NUM_34
-#define SW_2	GPIO_NUM_35
 
 #define WEB_BASE_URL "esphodiny.eu"
 #define MAX_RESPONS_BUFFER	100

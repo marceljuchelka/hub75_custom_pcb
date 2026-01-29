@@ -16,33 +16,25 @@
 #include "esp_netif_types.h"
 #include "nvs.h"
 
-
-
 #define NVS_NS   "storage"  // shodne s tim co pouzivas v my_nvs_init()
-
 
 /*----------------- USTAWIENIA SNTP ----------------------------*/
 
 #define USE_SNTP					1		// 0-do not use SNTP, 1-use SNTP
 
-
 /*----------------- USTAWIENIA WIFi STA ----------------------------*/
-//#define DOM
+//#define TEST
 #define PRODUCE
 //#define TELEFON
-
 
 #define MAXIMUM_RETRY  			0		// 0-infinite, maksymalna ilość prób łączenia się STA do AP
 #define USE_STA_STATIC_IP		0		// 0-IP form DHCP, 1-Static IP
 
-
 /*:::::::: doma ::::::::*/
-#ifdef DOM
+#ifdef TEST
 #define STA_SSID      	"JUMAR2"
 #define STA_PASS      	"Kejmil12345"
 #endif
-
-
 
 /*:::::::: prace ::::::::*/
 #ifdef PRODUCE
@@ -55,8 +47,6 @@
 #define STA_SSID      	"fraistechnology"
 #define STA_PASS      	"Nejlepsimotor."
 #endif
-
-
 
 #if USE_STA_STATIC_IP == 1
 
@@ -119,35 +109,17 @@
 #define CZ_TIME_ZONE			"CET-1CEST,M3.5.0,M10.5.0/3"
 /*""""""""""" stałe na potrzeby obsługi czasu w RTOS - koniec """""""""""""""""""""""*/
 
-
-
-
-
-extern esp_netif_t * mk_netif_sta;
-extern esp_netif_t * mk_netif_ap;
-
-
+extern esp_netif_t *mk_netif_sta;
+extern esp_netif_t *mk_netif_ap;
 
 //'''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
 
-
-
-
-
-
-
-
-
-typedef void (*TSTA_GOT_IP_CB)( char * ip );
-typedef void (*TSTA_DISCONNECTED)( void );
-typedef void (*TAP_JOIN_CB)( char * mac );
-typedef void (*TAP_LEAVE_CB)( char * mac );
-
-
-
+typedef void (*TSTA_GOT_IP_CB)(char *ip);
+typedef void (*TSTA_DISCONNECTED)(void);
+typedef void (*TAP_JOIN_CB)(char *mac);
+typedef void (*TAP_LEAVE_CB)(char *mac);
 
 extern void wifi_init_sta(void);
-
 
 /*'''''''''''''''' dostępne funkcje ''''''''''''''''''''''''''''''*/
 

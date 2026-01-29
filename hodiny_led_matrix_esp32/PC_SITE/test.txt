@@ -1,2 +1,16 @@
 testovaci wf 1.53
 
+testovaci wf 1.52
+
+ahoj mam esp32 a v nem spiffs partition
+chtel bych konfiguraci zarizeni nastavovat pomoci config.ini
+posilam ti soubory kde uz mam namontovanou spiffs a potrebuji tam uidelat nejake upravy
+
+manipulace s config ini je v souborech config.c a .h
+ukladani hodnot do config.ini jednoduche, promenna hodnota klasicky
+
+
+1. kontola config.ini ve spiffs
+2. neni li config.ini vytvor ho s preddefinovanymi promennymi ktere jsou v config.h ve strukture REGISTRY_T
+
+je li config.ini tak nacti do promennych registry

@@ -36,95 +36,120 @@ i2c_master_bus_handle_t master_bus_handle;
 
 static char *TAG = "hdc1080";
 
-esp_err_t hdc1080_check(void) {
-	esp_err_t err;
-	i2c_device_config_t i2c_hdc1080_device_cfg = {
-	    .device_address = hdc_1080_address,
-	    .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-	    .scl_speed_hz = hdc_1080_freq_hz,
-	};
-
-	ESP_ERROR_CHECK(i2c_master_bus_add_device(master_bus_handle, &i2c_hdc1080_device_cfg, &hdc_1080_handle));
-	err = i2c_master_probe(master_bus_handle, hdc_1080_address, 100);
-	if (err != ESP_OK) {
-		ESP_LOGE(TAG, "HDC1080 nenalezeno na %xx", hdc_1080_address);
-		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
-		return err;
-	} else {
-		xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
-		ESP_LOGI(TAG, "HDC1080 nalezeno na %xx", hdc_1080_address);
-	}
-	return ESP_OK;
-}
-
 /*konfigurace i2c na ESP  vcetne driveru*/
-esp_err_t my_i2c_config() {
+esp_err_t my_i2c_config(void) {
+	esp_err_t err;
 
-	i2c_master_bus_config_t i2c__master_bus_conf = {
+	if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_i2c_bus_init)) {
+		return ESP_OK; // uz inicializovano
+	}
+
+	i2c_master_bus_config_t bus_cfg = {
 	    .clk_source = I2C_CLK_SRC_DEFAULT, .sda_io_num = I2C_SDA_PIN, .scl_io_num = I2C_SCL_PIN, .i2c_port = I2C_MASTER_NUM, .flags.enable_internal_pullup = true, .glitch_ignore_cnt = 7};
 
-	ESP_ERROR_CHECK(i2c_new_master_bus(&i2c__master_bus_conf, &master_bus_handle));
-
-	return ESP_OK;
-}
-
-uint16_t swap_uint16(uint16_t swap_num) {
-	uint8_t byte_A;
-	SWAP16 byte_swap;
-	byte_swap.BYTES2 = swap_num;
-	byte_A = byte_swap.MSB;
-	byte_swap.MSB = byte_swap.LSB;
-	byte_swap.LSB = byte_A;
-	return byte_swap.BYTES2;
-}
-
-esp_err_t hdc1080_read_both(float *temperature, float *humidity) {
-	if (hdc1080_check() != ESP_OK) {
-		ESP_LOGE(TAG, "HDC1080 neni pripojen");
-		return ESP_ERR_NOT_FOUND;
+	err = i2c_new_master_bus(&bus_cfg, &master_bus_handle);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "i2c bus init fail: %s", esp_err_to_name(err));
+		return err;
 	}
 
-	uint8_t reg = 0;
-	uint8_t data[4];
+	i2c_device_config_t dev_cfg = {.device_address = hdc_1080_address, .dev_addr_length = I2C_ADDR_BIT_LEN_7, .scl_speed_hz = hdc_1080_freq_hz};
 
-	esp_err_t err = i2c_master_transmit(hdc_1080_handle, &reg, 1, 100 / portTICK_PERIOD_MS);
-	if (err != ESP_OK) return err;
+	err = i2c_master_bus_add_device(master_bus_handle, &dev_cfg, &hdc_1080_handle);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "add device fail: %s", esp_err_to_name(err));
+		return err;
+	}
 
-	vTaskDelay(pdMS_TO_TICKS(20)); // Čekání na konverzi
-
-	err = i2c_master_receive(hdc_1080_handle, &data[0], 4, 100 / portTICK_PERIOD_MS);
-	if (err != ESP_OK) return err;
-
-	//	printf("RAW TEMP: 0x%02X%02X, RAW HUM: 0x%02X%02X\n", data[0], data[1], data[2], data[3]);
-
-	uint16_t raw_temp = (data[0] << 8) | data[1];
-	uint16_t raw_hum = (data[2] << 8) | data[3];
-
-	*temperature = ((float)raw_temp / 65536.0f) * 165.0f - 40.0f;
-	*humidity = ((float)raw_hum / 65536.0f) * 100.0f;
-
+	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_i2c_bus_init));
 	return ESP_OK;
 }
 
-/*zapis hodnot do registru programovani HDC1080*/
-void hdc1080_write_register(reg_map reg_, uint16_t reg_value) {}
+	uint16_t swap_uint16(uint16_t swap_num) {
+		uint8_t byte_A;
+		SWAP16 byte_swap;
+		byte_swap.BYTES2 = swap_num;
+		byte_A = byte_swap.MSB;
+		byte_swap.MSB = byte_swap.LSB;
+		byte_swap.LSB = byte_A;
+		return byte_swap.BYTES2;
+	}
 
-esp_err_t hdc1080_measure(float *temp, float *hum) { return ESP_OK; }
+	esp_err_t hdc1080_read_both(float *temperature, float *humidity) {
+		if (temperature == NULL || humidity == NULL) {
+		return ESP_ERR_INVALID_ARG;
+		}
 
-void hdc1080_init() {
-	if(my_i2c_config() != ESP_OK) return;
-	if(hdc1080_check() != ESP_OK) return;
-	
+		if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_hdc1080))) {
+		ESP_LOGE(TAG, "HDC1080 neni pripojen");
+		return ESP_ERR_NOT_FOUND;
+		}
 
-	uint16_t config = (1 << MODE) | (TempMR_14_bit << TRES) | (HumMR_14_bit << HRES);
-	uint8_t config_data[3] = {
-	    reg_Configuration,
-	    (config >> 8) & 0xFF, // MSB
-	    config & 0xFF	  // LSB
-	};
-	ESP_ERROR_CHECK(i2c_master_transmit(hdc_1080_handle, config_data, 3, 100 / portTICK_PERIOD_MS));
-}
+		uint8_t reg = 0;
+		uint8_t data[4];
 
-float hdc1080_read_hum() { return 0; };
+		esp_err_t err = i2c_master_transmit(hdc_1080_handle, &reg, 1, 100 / portTICK_PERIOD_MS);
+		if (err != ESP_OK) {
+			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+			return err;
+		}
+		vTaskDelay(pdMS_TO_TICKS(20)); // Čekání na konverzi
 
-float hdc1080_read_temp() { return 0; };
+		err = i2c_master_receive(hdc_1080_handle, &data[0], 4, 100 / portTICK_PERIOD_MS);
+		if (err != ESP_OK) {
+			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+			return err;
+			}
+
+		//	printf("RAW TEMP: 0x%02X%02X, RAW HUM: 0x%02X%02X\n", data[0], data[1], data[2], data[3]);
+
+		uint16_t raw_temp = (data[0] << 8) | data[1];
+		uint16_t raw_hum = (data[2] << 8) | data[3];
+
+		*temperature = ((float)raw_temp / 65536.0f) * 165.0f - 40.0f;
+		*humidity = ((float)raw_hum / 65536.0f) * 100.0f;
+
+		return ESP_OK;
+	}
+
+	/*zapis hodnot do registru programovani HDC1080*/
+	void hdc1080_write_register(reg_map reg_, uint16_t reg_value) {
+	}
+
+	esp_err_t hdc1080_measure(float *temp, float *hum) {
+		return ESP_OK;
+	}
+
+	void hdc1080_init(void) {
+		esp_err_t err;
+
+		if (my_i2c_config() != ESP_OK) {
+			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+			return;
+		}
+
+		err = i2c_master_probe(master_bus_handle, hdc_1080_address, 100);
+		if (err != ESP_OK) {
+			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+			ESP_LOGW(TAG, "HDC1080 neni pritomen");
+			return;
+		}
+
+		uint16_t config = (1U << MODE) | ((uint16_t)TempMR_14_bit << TRES) | ((uint16_t)HumMR_14_bit << HRES);
+
+		uint8_t cfg_data[3] = {reg_Configuration, (uint8_t)((config >> 8) & 0xFF), (uint8_t)(config & 0xFF)};
+
+		err = i2c_master_transmit(hdc_1080_handle, cfg_data, 3, 100 / portTICK_PERIOD_MS);
+		if (err != ESP_OK) {
+			xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+			ESP_LOGE(TAG, "HDC1080 config fail");
+			return;
+		}
+
+		xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_hdc1080));
+		ESP_LOGI(TAG, "HDC1080 OK");
+	}
+
+	float hdc1080_read_hum() { return 0; };
+
+	float hdc1080_read_temp() { return 0; };
