@@ -314,7 +314,7 @@ void vTaskCommunicationInit(void *ARG) {
 
 SEND_DATA_T send_data;
 
-#define BASE_MS   (1 * 60 * 1000)   // 5 minut
+#define BASE_MS   (5 * 60 * 1000)   // 5 minut
 #define JITTER_MS (3 * 60 * 1000)   // 0-3 minuty nahodne
 
 void vTaskSendDataToServer(void *arg) {
