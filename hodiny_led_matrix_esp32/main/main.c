@@ -32,6 +32,8 @@
 #include "hdc1080.h"
 #include "main.h"
 #include "time.h"
+#include "esp_app_desc.h"
+
 
 EventGroupHandle_t xEventStatusHandle; // promenna	handleru status eventu
 STATUS_BIT_T uxFlagStatus;	       // promenna flagu
@@ -46,11 +48,17 @@ TaskHandle_t time_print;
 // const char builtime[] = ("time = " __TIME__);
 // const char verze[] = "V1.42"; // verze firmware
 //  KRATKA verze pro displej
-const char verze[] = "E1.56"; // menis rucne jen pri release
+
 const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
 
 uint16_t wifi_error_counter;
+
+/* natazeni cisla verze z CmakeList.txt */
+const char *fw_version_get(void)
+{
+    return esp_app_get_description()->version;
+}
 
 void mk_got_ip_cb(char *ip);
 void mk_sta_disconnected_cb(void);
@@ -235,8 +243,8 @@ void print_version(void) { printf("FW version: %s\n", APP_VERSION); }
 
 void app_main(void) {
 	const char *TAG = "main";
-	strcpy(device_config.device_ver, verze);
-
+	strcpy(device_config.device_ver, fw_version_get());
+	
 	/*vytvoreni status handle  */
 	xEventStatusHandle = xEventGroupCreate();
 	if (xEventStatusHandle == NULL)
@@ -253,7 +261,7 @@ void app_main(void) {
 	max7219_init();
 
 	// vypsani verze do logu
-	ESP_LOGI(TAG, "build %s: %s | %s : %s", buildate, builtime, verze, GIT_BRANCH);
+	ESP_LOGI(TAG, "build %s: %s | %s : %s", buildate, builtime,  fw_version_get(), GIT_BRANCH);
 
 	//	max7219_str_roll(1, (char*) builtime );
 	max7219_display_clear();
@@ -347,6 +355,8 @@ void app_main(void) {
 	    NULL); // jádro 1 (nebo -1 pro libovolné)
 	    
 	xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
+	
+	ESP_LOGI("OTA", "fw name: %s", OTA_FW_NAME);
 
 	while (true) {
 

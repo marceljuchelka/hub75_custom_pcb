@@ -42,7 +42,7 @@
 
 /* nazvy souboru bez pripony a bez cesty */
 #ifndef OTA_FW_NAME
-# define OTA_FW_NAME "hodiny_esp32_prod"
+# define OTA_FW_NAME "hodiny_esp32_" OTA_ENV_DIR			
 #endif
 #ifndef OTA_SPIFFS_NAME
 # define OTA_SPIFFS_NAME "spiffs"		//jmeno souboru 
