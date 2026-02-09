@@ -31,24 +31,19 @@
 #define USE_STA_STATIC_IP		0		// 0-IP form DHCP, 1-Static IP
 
 
-/*:::::::: doma ::::::::*/
-#ifdef TEST
-#define STA_SSID      	"JUMAR2"
-#define STA_PASS      	"Kejmil12345"
-#endif
+/* WiFi profil se urcuje z CMake (compile definitions) */
 
-
-
-/*:::::::: prace ::::::::*/
-#ifdef PRODUCE
-#define STA_SSID      	"IOT"
-#define STA_PASS      	"12345678"					//"H.t96Zap01,23"
-#endif
-
-/*:::::::: telefon ::::::::*/
-#ifdef TELEFON
-#define STA_SSID      	"fraistechnology"
-#define STA_PASS      	"Nejlepsimotor."
+#if defined(WIFI_PROFILE_TEST)
+  #define STA_SSID  "JUMAR2"
+  #define STA_PASS  "Kejmil12345"
+#elif defined(WIFI_PROFILE_PROD)
+  #define STA_SSID  "IOT"
+  #define STA_PASS  "12345678"
+#elif defined(WIFI_PROFILE_PHONE)
+  #define STA_SSID  "fraistechnology"
+  #define STA_PASS  "Nejlepsimotor."
+#else
+  #error "Neni zvolen WIFI profil (WIFI_PROFILE_TEST/PROD/PHONE)"
 #endif
 
 #if USE_STA_STATIC_IP == 1
