@@ -7,6 +7,7 @@
 #include "esp_web_my.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "events_web.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -86,9 +87,9 @@ void web_server_start(void) {
 		httpd_register_uri_handler(server, &index_uri);
 
 		// ostatni stranky
-
 		register_system_web_handlers(server);
 		register_watch_setting_handlers(server);
+		register_events_web_handlers(server);
 		register_spiffs_handlers(server); // registruje spiffs editor - musi byt vzdy posledni
 		ESP_LOGI(TAG, "HTTP server started");
 

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Správa Eventů - Hodiny LED</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="header"></div>
+    
+    <script src="script.js"></script>
+    <script>
+        window.addEventListener("DOMContentLoaded", () => loadHeader());
+    </script>
+
+    <h1>📅 Správa Eventů</h1>
+    
+    <div id="message" class="message"></div>
+    
+    <div class="form-group">
+        <label for="eventDateDisplay">Datum:</label>
+        <div class="datepicker-wrapper">
+            <input type="hidden" id="eventDate">
+            <input type="text" id="eventDateDisplay" class="datepicker-input" placeholder="Klikni pro kalendář" readonly>
+            <div id="calendar" class="calendar" style="display: none;">
+                <div class="calendar-header">
+                    <button type="button" class="calendar-btn" id="prevMonth">◀</button>
+                    <span id="monthYear"></span>
+                    <button type="button" class="calendar-btn" id="nextMonth">▶</button>
+                </div>
+                <div class="calendar-weekdays">
+                    <div>Po</div>
+                    <div>Út</div>
+                    <div>St</div>
+                    <div>Čt</div>
+                    <div>Pá</div>
+                    <div>So</div>
+                    <div>Ne</div>
+                </div>
+                <div id="calendarDays" class="calendar-days"></div>
+            </div>
+        </div>
+        
+        <label for="eventText">Popis (max 50 znaků):</label>
+        <input type="text" id="eventText" placeholder="Např. Narozeniny, Výročí atd." maxlength="60">
+        <div class="char-count" id="charCount">0/50</div>
+        
+        <button id="addBtn">➕ Přidat event</button>
+    </div>
+    
+    <div class="events-container">
+        <h2>Stávající eventy:</h2>
+        <div id="eventsList" class="events-list">
+            <div class="loading">Načítám eventy...</div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>

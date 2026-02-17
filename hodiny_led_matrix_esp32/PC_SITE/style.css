@@ -89,3 +89,279 @@ button:hover {
 #uploadInput {
   display: none;
 }
+
+/* ========== EVENTS STYLES ========== */
+.events-container {
+  width: 80%;
+  max-width: 800px;
+  margin-top: 30px;
+}
+
+.events-container h2 {
+  font-size: 1.8em;
+  margin-bottom: 20px;
+  color: #00ff88;
+}
+
+.form-group {
+  background-color: #1f1f1f;
+  border: 1px solid #00ff88;
+  padding: 20px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #00ff88;
+  font-weight: bold;
+  font-size: 0.95em;
+}
+
+input[type="date"],
+input[type="text"] {
+  width: 100%;
+  padding: 10px;
+  background-color: #121212;
+  color: #00ff88;
+  border: 1px solid #00ff88;
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+  margin-bottom: 10px;
+  box-sizing: border-box;
+}
+
+input[type="date"]:focus,
+input[type="text"]:focus {
+  outline: none;
+  border-color: #00cc6e;
+  box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
+}
+
+/* ========== DATEPICKER STYLES ========== */
+.datepicker-wrapper {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.datepicker-input {
+  width: 100%;
+  padding: 10px;
+  background-color: #121212;
+  color: #00ff88;
+  border: 1px solid #00ff88;
+  border-radius: 4px;
+  font-family: 'Courier New', monospace;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.datepicker-input:hover {
+  border-color: #00cc6e;
+}
+
+.calendar {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background-color: #1f1f1f;
+  border: 2px solid #00ff88;
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 5px;
+  z-index: 1000;
+  width: 320px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  color: #00ff88;
+  font-weight: bold;
+}
+
+.calendar-btn {
+  background-color: #00ff88;
+  color: #121212;
+  border: none;
+  padding: 5px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 0.9em;
+  transition: background-color 0.2s;
+}
+
+.calendar-btn:hover {
+  background-color: #00cc6e;
+}
+
+#monthYear {
+  color: #00ff88;
+  font-size: 1.1em;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-bottom: 10px;
+  text-align: center;
+  color: #00cc6e;
+  font-weight: bold;
+  font-size: 0.85em;
+}
+
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.calendar-day {
+  padding: 8px;
+  text-align: center;
+  color: #00ff88;
+  border: 1px solid #333;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.9em;
+}
+
+.calendar-day:hover:not(.other-month) {
+  background-color: #00ff88;
+  color: #121212;
+  border-color: #00ff88;
+}
+
+.calendar-day.other-month {
+  color: #555;
+  cursor: default;
+}
+
+.calendar-day.today {
+  background-color: #00cc6e;
+  color: #121212;
+  border-color: #00ff88;
+  font-weight: bold;
+}
+
+.calendar-day.selected {
+  background-color: #00ff88;
+  color: #121212;
+  border-color: #00ff88;
+  font-weight: bold;
+}
+
+.char-count {
+  font-size: 0.85em;
+  color: #00ff88;
+  margin-bottom: 15px;
+}
+
+.char-count.warning {
+  color: #ffaa00;
+}
+
+.char-count.error {
+  color: #ff4444;
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.event-item {
+  background-color: #1f1f1f;
+  border-left: 3px solid #00ff88;
+  border: 1px solid #00ff88;
+  padding: 15px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.3s ease;
+}
+
+.event-item:hover {
+  border-color: #00cc6e;
+  box-shadow: 0 0 10px rgba(0, 255, 136, 0.2);
+}
+
+.event-info {
+  flex: 1;
+}
+
+.event-date {
+  color: #00cc6e;
+  font-weight: bold;
+  font-size: 0.95em;
+}
+
+.event-text {
+  color: #00ff88;
+  margin-top: 5px;
+  font-size: 0.9em;
+}
+
+.event-delete {
+  background-color: #ff4444;
+  color: #fff;
+  padding: 8px 12px;
+  margin-left: 10px;
+  font-size: 0.9em;
+}
+
+.event-delete:hover {
+  background-color: #cc3333;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #666;
+  background-color: #1f1f1f;
+  border: 1px dashed #00ff88;
+  border-radius: 4px;
+}
+
+.message {
+  padding: 12px;
+  margin-bottom: 15px;
+  border-radius: 4px;
+  display: none;
+  border: 1px solid;
+}
+
+.message.success {
+  background-color: #1f3f1f;
+  color: #00ff88;
+  border-color: #00ff88;
+  display: block;
+}
+
+.message.error {
+  background-color: #3f1f1f;
+  color: #ff4444;
+  border-color: #ff4444;
+  display: block;
+}
+
+.message.info {
+  background-color: #1f2f3f;
+  color: #00ccff;
+  border-color: #00ccff;
+  display: block;
+}
+
+.loading {
+  text-align: center;
+  color: #00ff88;
+  font-style: italic;
+}
