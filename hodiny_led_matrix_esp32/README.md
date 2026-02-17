@@ -46,3 +46,45 @@ Níže je stručný průchod tím, co se děje po startu zařízení (podle `app
    - V časech `:10` zobrazuje datum/jmeniny, v `:30` teplotu a vlhkost.
 
 Výsledkem je, že **čas se začne stabilně zobrazovat až po připojení k Wi-Fi a úspěšné SNTP synchronizaci**.
+
+## Eventy (narozeniny, vyroci, poznamky)
+
+Firmware umi pracovat s uzivatelskymi eventy, ktere se ukladaji do SPIFFS a zobrazuji na LED displeji.
+
+### Co umi webova sprava eventu
+
+- Pridat event: datum + text (napr. `Narozeniny mamka`).
+- Smazat event podle indexu (ve webu tlacitkem "Smazat").
+- Vypsat seznam eventu z ulozeneho souboru.
+
+### API endpointy
+
+- `GET /events.json` vrati JSON pole eventu.
+- `POST /events` prida event ve formatu:
+  - `{"date":"YYYY-MM-DD","text":"..."}`
+- `DELETE /events` maze event:
+  - podle `index`, nebo
+  - podle kombinace `date + text`.
+
+### Ukladani dat
+
+- Eventy jsou ulozeny v souboru:
+  - `/spiffs/events.json`
+- Pokud soubor chybi, API vraci prazdne pole a soubor se vytvori pri prvnim ulozeni eventu.
+
+### Limity a validace
+
+- `text` je trimovany (odstrani se mezery na zacatku/konci).
+- Prazdny text je zakazan.
+- Limit textu je 50 znaku.
+- Datum musi byt ve formatu `YYYY-MM-DD`.
+
+### Jak se eventy zobrazuji na displeji
+
+- V tasku zobrazeni casu (`vTaskTime_print`) se v case `:10` zobrazuje datum + svatek nebo event.
+- Zobrazeni se strida:
+  - suda minuta: svatek
+  - licha minuta: event (pokud pro dnes existuje)
+- Pri vice eventech ve stejnem dni se eventy rotuji postupne.
+- Pro porovnani "dnesniho" eventu se pouziva mesic+den (MM-DD), rok se ignoruje.
+- Maximalne se do cache nacita 8 dnesnich eventu (`EVENTS_MAX_TODAY`).
