@@ -24,10 +24,12 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include <stdbool.h>
+#include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <cJSON.h>
 
 #include "../../main/main.h"
 #include "../COMUNICATION/include/COMUNICATION.h"
@@ -49,6 +51,13 @@ TaskHandle_t ota_handle;
 STOPKY_T stopky;
 
 char svatek[MAX_RESPONS_BUFFER];
+
+#define EVENTS_FILE_PATH SPIFFS_BASE_PATH "/events.json"
+#define EVENTS_MAX_TODAY 8
+
+static char s_events_today[EVENTS_MAX_TODAY][MAX_RESPONS_BUFFER];
+static uint8_t s_events_today_count;
+static uint8_t s_events_today_index;
 
 void vTaskScLine(void *arg) {
 	while (1) {
@@ -196,7 +205,7 @@ void vTasklightReadOneShot(void *arg) {
 	ESP_ERROR_CHECK(adc_oneshot_new_unit(&init_config1, &adc1_handle)); // vytvoreni adc handleru
 
 	adc_oneshot_chan_cfg_t config = {
-	    .bitwidth = ADC_BITWIDTH_11, // nastaveni bitove sirky mereni
+	    .bitwidth = ADC_BITWIDTH_DEFAULT, // nastaveni bitove sirky mereni
 	    .atten = ADC_ATTEN_DB_2_5,	 // nastaveni zesileni vstupu cidla (ledky)
 	};
 	ESP_ERROR_CHECK(adc_oneshot_config_channel(adc1_handle, adc_channel_led_sensor, &config)); // nastaveni vstupu podle datasheetu
@@ -307,6 +316,108 @@ void vTaskSwitchControl(void *arg) {
 	}
 }
 
+static void trim_text(char *s) {
+	if (!s) return;
+
+	char *start = s;
+	while (*start && isspace((unsigned char)*start)) {
+		start++;
+	}
+
+	if (start != s) {
+		memmove(s, start, strlen(start) + 1);
+	}
+
+	size_t len = strlen(s);
+	while (len > 0 && isspace((unsigned char)s[len - 1])) {
+		s[--len] = '\0';
+	}
+}
+
+void events_refresh_today(void) {
+	s_events_today_count = 0;
+
+	FILE *f = fopen(EVENTS_FILE_PATH, "rb");
+	if (!f) {
+		ESP_LOGI("EVENTS", "events.json nenalezen, preskakuji");
+		return;
+	}
+
+	if (fseek(f, 0, SEEK_END) != 0) {
+		fclose(f);
+		return;
+	}
+	long sz = ftell(f);
+	if (sz <= 0 || sz > 16384) {
+		fclose(f);
+		return;
+	}
+	rewind(f);
+
+	char *json = malloc((size_t)sz + 1U);
+	if (!json) {
+		fclose(f);
+		return;
+	}
+	size_t rd = fread(json, 1, (size_t)sz, f);
+	fclose(f);
+	json[rd] = '\0';
+
+	cJSON *root = cJSON_Parse(json);
+	free(json);
+	if (!root || !cJSON_IsArray(root)) {
+		if (root) cJSON_Delete(root);
+		return;
+	}
+
+	time_t now;
+	time(&now);
+	struct tm tm_now;
+	localtime_r(&now, &tm_now);
+	const int target_mm = tm_now.tm_mon + 1;
+	const int target_dd = tm_now.tm_mday;
+
+	int count = cJSON_GetArraySize(root);
+	for (int i = 0; i < count && s_events_today_count < EVENTS_MAX_TODAY; ++i) {
+		cJSON *it = cJSON_GetArrayItem(root, i);
+		if (!cJSON_IsObject(it)) continue;
+
+		cJSON *date = cJSON_GetObjectItem(it, "date");
+		cJSON *text = cJSON_GetObjectItem(it, "text");
+		if (!cJSON_IsString(date) || !cJSON_IsString(text) || !date->valuestring || !text->valuestring) continue;
+		if (strlen(date->valuestring) != 10 || date->valuestring[4] != '-' || date->valuestring[7] != '-') continue;
+
+		int mm = atoi(date->valuestring + 5);
+		int dd = atoi(date->valuestring + 8);
+		// Eventy typu narozeniny: porovnavame jen mesic+den, rok ignorujeme.
+		if (mm != target_mm || dd != target_dd) continue;
+
+		strncpy(s_events_today[s_events_today_count], text->valuestring, MAX_RESPONS_BUFFER - 1);
+		s_events_today[s_events_today_count][MAX_RESPONS_BUFFER - 1] = '\0';
+		trim_text(s_events_today[s_events_today_count]);
+		if (s_events_today[s_events_today_count][0] == '\0') continue;
+		s_events_today_count++;
+	}
+
+	cJSON_Delete(root);
+	if (s_events_today_count == 0) {
+		s_events_today_index = 0;
+	} else if (s_events_today_index >= s_events_today_count) {
+		s_events_today_index = 0;
+	}
+	ESP_LOGI("EVENTS", "nacteno dnesnich eventu: %u", (unsigned)s_events_today_count);
+}
+
+bool events_get_next_text(char *out, size_t out_len) {
+	if (!out || out_len == 0 || s_events_today_count == 0) return false;
+
+	strncpy(out, s_events_today[s_events_today_index], out_len - 1);
+	out[out_len - 1] = '\0';
+
+	s_events_today_index = (uint8_t)((s_events_today_index + 1) % s_events_today_count);
+	return true;
+}
+
 /*
  * nacteni ceskych svatku
  * promenna svatek se nuluje a nacita se nova hodnota
@@ -329,13 +440,6 @@ void vTaskReadNameDay(void *arg) {
 		vTaskDelay(100);
 	}
 }
-
-
-
-
-
-
-
 
 /********* stopky   ***************
  * po spojeni TIMER_SET na 0
