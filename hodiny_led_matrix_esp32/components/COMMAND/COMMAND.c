@@ -271,8 +271,8 @@ void vTaskSwitchControl(void *arg) {
 	gpio_config_t pGPIOConfig = {
 	    .pin_bit_mask = ((1ULL << SW_1) | (1ULL << SW_2)),
 	    .mode = GPIO_MODE_INPUT,
-	    .pull_up_en = GPIO_PULLUP_ENABLE,
-	    .pull_down_en = GPIO_PULLDOWN_DISABLE,
+//	    .pull_up_en = GPIO_PULLUP_ENABLE,
+//	    .pull_down_en = GPIO_PULLDOWN_DISABLE,
 	    .intr_type = GPIO_INTR_NEGEDGE,
 	};
 	gpio_config(&pGPIOConfig);
@@ -459,7 +459,15 @@ void func_stopky() {
 	gpio_config(&config);
 	vTaskDelay(1);
 
-	if (gpio_get_level(TIMER_SET)) { // test na propoj
+	// Ochrana proti nahodnemu vstupu do rezimu stopek po bootu (plovouci vstup)
+	uint8_t low_samples = 0;
+	for (uint8_t i = 0; i < 30; ++i) {
+		if (!gpio_get_level(TIMER_SET)) {
+			low_samples++;
+		}
+		vTaskDelay(1);
+	}
+	if (low_samples < 27) { // stopky povol jen pri stabilne nizkem TIMER_SET
 		return;
 	}
 
@@ -491,31 +499,32 @@ void func_stopky() {
 
 		if ((!(gpio_get_level(TIMER_BUTTON_1)))) {
 			switch (status) {
-			case stopky_reset: // reset stopek
-				max7219_display_clear();
-				stopky.look = 0;
-				stopky_2_disp();
-				while (!(gpio_get_level(TIMER_BUTTON_1)))
-					;
-				status = stopky_start;
-				break;
-			case stopky_start: // start stopek
-				stopky.start = esp_timer_get_time() / 1000;
-				while (true) {
+				case stopky_reset: // reset stopek
+					max7219_display_clear();
+					stopky.look = 0;
+					stopky_2_disp();
+					while (!(gpio_get_level(TIMER_BUTTON_1)))
+						vTaskDelay(1);
+					status = stopky_start;
+					break;
+				case stopky_start: // start stopek
+					stopky.start = esp_timer_get_time() / 1000;
+					while (true) {
 					stopky.look = (esp_timer_get_time() / 1000) - stopky.start;
 					stopky.debounce_timeout = stopky.look;
 					stopky_2_disp(); // vypisuj hodnoty stopek
-					if (stopky.debounce_timeout > 1) {
-						if (gpio_get_level(TIMER_BUTTON_1)) break;
+						if (stopky.debounce_timeout > 1) {
+							if (gpio_get_level(TIMER_BUTTON_1)) break;
+						}
+						vTaskDelay(1);
 					}
-				}
-				status = stopky_reset; // pauza stopek
-				break;
-			case stopky_pause: // pauza stopek
-				while (!(gpio_get_level(TIMER_BUTTON_1)))
-					;
-				status = stopky_reset;
-				break;
+					status = stopky_reset; // pauza stopek
+					break;
+				case stopky_pause: // pauza stopek
+					while (!(gpio_get_level(TIMER_BUTTON_1)))
+						vTaskDelay(1);
+					status = stopky_reset;
+					break;
 			default:
 				break;
 			}
@@ -540,14 +549,15 @@ void func_stopky() {
 				//				while (!(gpio_get_level(TIMER_BUTTON_2)));				//cekej dokud je sw v 0
 				status = stopky_start;
 				break;
-			case stopky_start:				    // pri druhem stisku
-				stopky.start = esp_timer_get_time() / 1000; // yapise hodnotu do start
-				max7219_display_clear();		    // vymaze buffer
-				max7219_str(1, 1, "start");
-				max7219_send_display_buf(); // napise start
-				while (stopky.look < START_WAIT && (!(gpio_get_level(TIMER_BUTTON_2)))) {
-					stopky.look = esp_timer_get_time() / 1000 - stopky.start; // cekej START_WAIT (s) a dokud je v 0
-				}
+				case stopky_start:				    // pri druhem stisku
+					stopky.start = esp_timer_get_time() / 1000; // yapise hodnotu do start
+					max7219_display_clear();		    // vymaze buffer
+					max7219_str(1, 1, "start");
+					max7219_send_display_buf(); // napise start
+					while (stopky.look < START_WAIT && (!(gpio_get_level(TIMER_BUTTON_2)))) {
+						stopky.look = esp_timer_get_time() / 1000 - stopky.start; // cekej START_WAIT (s) a dokud je v 0
+						vTaskDelay(1);
+					}
 
 				if (stopky.look < START_WAIT) { // napise error kdyz je doba spusteni kratsi nez start_wait
 					max7219_str(1, 1, "error");
@@ -558,25 +568,26 @@ void func_stopky() {
 					max7219_display_clear(); // nuluje displej
 					stopky.look = 0;
 					stopky_2_disp();
-				}
-				while (!(gpio_get_level(TIMER_BUTTON_2)))
-					; // cekej dokud je v 0
+					}
+					while (!(gpio_get_level(TIMER_BUTTON_2)))
+						vTaskDelay(1); // cekej dokud je v 0
 
-				/* po pusteni switche spousti pocitani  */
-				stopky.start = esp_timer_get_time() / 1000; // zapis hodnotu start casu
-				while (true) {				    // cekej dokud je v H
+					/* po pusteni switche spousti pocitani  */
+					stopky.start = esp_timer_get_time() / 1000; // zapis hodnotu start casu
+					while (true) {				    // cekej dokud je v H
 					stopky.look = (esp_timer_get_time() / 1000) - stopky.start;
 					stopky.debounce_timeout = stopky.look;
 					stopky_2_disp(); // vypisuj hodnoty stopek
-					if (stopky.debounce_timeout > 1) {
-						if (!gpio_get_level(TIMER_BUTTON_2)) break;
+						if (stopky.debounce_timeout > 1) {
+							if (!gpio_get_level(TIMER_BUTTON_2)) break;
+						}
+						vTaskDelay(1);
 					}
-				}
-				vTaskDelay(1);
-				while (!(gpio_get_level(TIMER_BUTTON_2)))
-					; // cekej dokud je v 0
-				status = stopky_start;
-				break;
+					vTaskDelay(1);
+					while (!(gpio_get_level(TIMER_BUTTON_2)))
+						vTaskDelay(1); // cekej dokud je v 0
+					status = stopky_start;
+					break;
 
 			default:
 				break;

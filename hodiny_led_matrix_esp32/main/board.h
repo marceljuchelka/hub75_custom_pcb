@@ -32,10 +32,10 @@
 #define SW_1	GPIO_NUM_34
 #define SW_2	GPIO_NUM_35
 
-/* piny stopek (ESP32 v1: sdilene se SW piny) */
-#define TIMER_SET		SW_1
-#define TIMER_BUTTON_1	SW_1
-#define TIMER_BUTTON_2	SW_2
+/* piny stopek */
+#define TIMER_SET		GPIO_NUM_14					//propoj level 0 = spusteni stopek
+#define TIMER_BUTTON_1	GPIO_NUM_11
+#define TIMER_BUTTON_2	GPIO_NUM_12
 
 /* pin piezo  */
 

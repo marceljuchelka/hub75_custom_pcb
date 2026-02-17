@@ -280,7 +280,7 @@ void app_main(void) {
 	vTaskDelay(100);
 
 	/* funkce stopek */
-	func_stopky();
+	// func_stopky();
 	
 	
 	max7219_display_clear();

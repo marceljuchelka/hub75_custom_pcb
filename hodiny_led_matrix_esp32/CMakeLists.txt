@@ -5,8 +5,8 @@
 cmake_minimum_required(VERSION 3.5)
 
 # ====== RUCNE MENIS POUZE TADY ======
-set(FW_VERSION "1.57")     # zvysis pri releasu
-set(BUILD_FLAVOR "prod")   # test nebo prod
+set(FW_VERSION "1.58")     # zvysis pri releasu
+set(BUILD_FLAVOR "test")   # test nebo prod
 # ===================================
 
 # verze do ESP-IDF metadat (S3 branch ma prefix S napevno)
