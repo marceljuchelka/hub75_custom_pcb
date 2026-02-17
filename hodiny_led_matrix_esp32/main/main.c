@@ -90,6 +90,7 @@ void mk_got_ip_cb(char *ip) {
 		vTaskDelay(10);
 	}
 	ESP_LOGW(TAG, "synchro smtp OK");
+	events_refresh_today();
 	/* spusteni nacteni svatku  po startu*/
 	xTaskCreate(vTaskReadNameDay, "nacteni svatku", 4000, NULL, 1, NULL);
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_sntp_ok) | uxSetFlag(flag_time_on)); // nastavi flag na spustit ukazovani casu a nacten cas
@@ -132,7 +133,7 @@ void vTaskTime_print(void *arg) {
 	const char *TAG = "Time print";
 	time_t now;
 	uint8_t last_second = 0, last_day = 0;
-	char buffer[120];
+	char buffer[MAX_RESPONS_BUFFER + 32];
 	struct tm timeinfo;
 
 	while (1) {
@@ -168,7 +169,14 @@ void vTaskTime_print(void *arg) {
 			if (timeinfo.tm_sec == 10) { // ukaz datum
 				//				if (timeinfo.tm_hour >= 6 && timeinfo.tm_hour < 22) {}						//v noci neukazovat
 
-				sprintf(buffer, "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, svatek);
+					events_refresh_today();
+					char event_txt[MAX_RESPONS_BUFFER];
+				bool show_event = (timeinfo.tm_min % 2) && events_get_next_text(event_txt, sizeof(event_txt));
+				if (show_event) {
+					snprintf(buffer, sizeof(buffer), "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, event_txt);
+				} else {
+					snprintf(buffer, sizeof(buffer), "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, svatek);
+				}
 				//				ESP_LOGI(TAG, "datum: %s\n", buffer);
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 												    //				max7219_str_roll_date(1, buffer);
@@ -179,6 +187,7 @@ void vTaskTime_print(void *arg) {
 			if (timeinfo.tm_mday != last_day) {
 				last_day = timeinfo.tm_mday;
 				xTaskCreate(vTaskReadNameDay, "nacteni svatku", 4000, NULL, 1, NULL);
+				events_refresh_today();
 			}
 
 			if (timeinfo.tm_sec % 10 == 0) {
@@ -209,10 +218,10 @@ void vTaskTime_print(void *arg) {
 					send_data.send_data_hum = hum;
 					send_data.send_data_temp = temp;		
 //					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
-					sprintf(buffer, "Tem:%0.1fC", temp);
-					max7219_str_roll(1, buffer, 1, 100, 4);
+						snprintf(buffer, sizeof(buffer), "Tem:%0.1fC", temp);
+						max7219_str_roll(1, buffer, 1, 100, 4);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
-					sprintf(buffer, "Hum:%0.f%c", hum, '%');
+						snprintf(buffer, sizeof(buffer), "Hum:%0.f%c", hum, '%');
 					//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
 					max7219_str_roll(1, buffer, 1, 100, 4);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
@@ -305,6 +314,7 @@ void app_main(void) {
 
 	/* konfigurace – kontrola config.ini, vytvoreni/nacteni */
 	config_init();
+	events_refresh_today();
 
 	// >>> FS OTA: zpracuj flag nastaveny po FW OTA
 	uint8_t need = check_fs_ota_flag();

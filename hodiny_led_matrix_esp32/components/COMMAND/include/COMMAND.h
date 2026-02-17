@@ -5,6 +5,8 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <stdbool.h>
+#include <stddef.h>
 
 /* mereni ambientniho svetla   */
 
@@ -27,7 +29,7 @@
 
 
 #define WEB_BASE_URL "esphodiny.eu"
-#define MAX_RESPONS_BUFFER	100
+#define MAX_RESPONS_BUFFER	256
 //#define NAME_DAY_SERVER "https://svatky.adresa.info/txt"
 #define NAME_DAY_SERVER "https://" WEB_BASE_URL "/svatky.php"
 #define NAME_DAY_SERVER_DIAK "https://" WEB_BASE_URL "/svatky_CS_SK.php"
@@ -68,3 +70,5 @@ extern void flash_data_write(char *flash_name, char *data);
 extern  esp_err_t adc_cont_init(void);
 extern void vTaskLightReadContinual(void *arg);
 extern void spiffs_init(void);
+extern void events_refresh_today(void);
+extern bool events_get_next_text(char *out, size_t out_len);
