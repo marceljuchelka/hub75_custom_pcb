@@ -428,7 +428,10 @@ window.EventsManager = {
       return;
     }
 
+    // ✅ Inicializace datepickeru
     this.initDatepicker();
+
+    // ✅ Nastavit dnešní datum jako výchozí
     const today = new Date();
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -436,71 +439,108 @@ window.EventsManager = {
     eventDate.value = `${year}-${month}-${day}`;
     this.updateDateDisplay();
 
+    // Počítadlo znaků
     eventText.addEventListener('input', () => {
       const len = eventText.value.length;
       charCount.textContent = `${len}/50`;
-      if (len === 0) charCount.className = 'char-count';
-      else if (len > 50) charCount.className = 'char-count error';
-      else if (len >= 40) charCount.className = 'char-count warning';
-      else charCount.className = 'char-count';
+      
+      if (len === 0) {
+        charCount.className = 'char-count';
+      } else if (len > 50) {
+        charCount.className = 'char-count error';
+      } else if (len >= 40) {
+        charCount.className = 'char-count warning';
+      } else {
+        charCount.className = 'char-count';
+      }
     });
 
+    // Přidání eventu
     addBtn.addEventListener('click', async (e) => {
       e.preventDefault();
+      
       const date = eventDate.value;
       const text = eventText.value.trim();
-      if (!date || !text) { this.showMessage('Vyplň datum a popis', 'error'); return; }
-      if (text.length > 50) { this.showMessage('Text max 50 znaků', 'error'); return; }
+      
+      if (!date || !text) {
+        this.showMessage('Vyplň prosím datum a popis', 'error');
+        return;
+      }
+      
+      if (text.length > 50) {
+        this.showMessage('Text nesmí přesáhnout 50 znaků', 'error');
+        return;
+      }
+      
       addBtn.disabled = true;
+      
       try {
         const response = await fetch(api('/events'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ date, text })
         });
+        
         const result = await response.json();
+        
         if (result.ok) {
-          this.showMessage(`✓ Event přidán`, 'success');
+          this.showMessage(`✓ Event přidán (${result.chars} znaků)`, 'success');
           eventDate.value = '';
           eventText.value = '';
           charCount.textContent = '0/50';
           this.loadEvents();
         } else {
-          this.showMessage(`❌ ${result.error}`, 'error');
+          this.showMessage(`❌ Chyba: ${result.error}`, 'error');
         }
       } catch (error) {
-        this.showMessage('❌ Chyba', 'error');
+        this.showMessage('❌ Chyba při přidávání', 'error');
+        console.error(error);
       } finally {
         addBtn.disabled = false;
       }
     });
+
+    // Počáteční načtení
     this.loadEvents();
+    
+    // Automatické refreshování každých 5 sekund
     setInterval(() => this.loadEvents(), 5000);
   },
+
   showMessage: function(text, type = 'info') {
     const messageDiv = document.getElementById('message');
     if (!messageDiv) return;
+    
     messageDiv.textContent = text;
     messageDiv.className = 'message ' + type;
-    setTimeout(() => messageDiv.className = 'message', 4000);
+    setTimeout(() => {
+      messageDiv.className = 'message';
+    }, 4000);
   },
+
   loadEvents: async function() {
     try {
       const response = await fetch(api('/events.json'));
       const events = await response.json();
       this.renderEvents(events);
     } catch (error) {
+      console.error('Chyba při načítání:', error);
       const eventsList = document.getElementById('eventsList');
-      if (eventsList) eventsList.innerHTML = '<div class="empty-state">❌ Chyba</div>';
+      if (eventsList) {
+        eventsList.innerHTML = '<div class="empty-state">❌ Chyba při načítání eventů</div>';
+      }
     }
   },
+
   renderEvents: function(events) {
     const eventsList = document.getElementById('eventsList');
     if (!eventsList) return;
+
     if (!Array.isArray(events) || events.length === 0) {
       eventsList.innerHTML = '<div class="empty-state">📭 Zatím žádné eventy</div>';
       return;
     }
+    
     eventsList.innerHTML = events.map((event, index) => `
       <div class="event-item">
         <div class="event-info">
@@ -511,110 +551,182 @@ window.EventsManager = {
       </div>
     `).join('');
   },
+
   deleteEvent: async function(index) {
-    if (!confirm('Smazat?')) return;
+    if (!confirm('Opravdu chceš smazat tento event?')) return;
+    
     try {
       const response = await fetch(api('/events'), {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ index })
       });
+      
       const result = await response.json();
+      
       if (result.ok) {
-        this.showMessage('✓ Smazáno', 'success');
+        this.showMessage('✓ Event smazán', 'success');
         this.loadEvents();
       } else {
-        this.showMessage(`❌ ${result.error}`, 'error');
+        this.showMessage(`❌ Chyba: ${result.error}`, 'error');
       }
     } catch (error) {
-      this.showMessage('❌ Chyba', 'error');
+      this.showMessage('❌ Chyba při mazání', 'error');
+      console.error(error);
     }
   },
+
   formatDate: function(dateStr) {
     const date = new Date(dateStr + 'T00:00:00');
-    return date.toLocaleDateString('cs-CZ', {weekday: 'short', year: '2-digit', month: '2-digit', day: '2-digit'});
+    return date.toLocaleDateString('cs-CZ', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
   },
+
   escapeHtml: function(text) {
-    const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'};
+    const map = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    };
     return text.replace(/[&<>"']/g, m => map[m]);
   },
+
+  // ========== DATEPICKER METODY ==========
   initDatepicker: function() {
     const eventDateDisplay = document.getElementById('eventDateDisplay');
     const calendar = document.getElementById('calendar');
     const prevMonth = document.getElementById('prevMonth');
     const nextMonth = document.getElementById('nextMonth');
+
     if (!eventDateDisplay || !calendar) return;
+
     this.currentDate = new Date();
+    
+    // Klik na input → otevření kalendáře
     eventDateDisplay.addEventListener('click', () => {
       calendar.style.display = calendar.style.display === 'none' ? 'block' : 'none';
-      if (calendar.style.display === 'block') this.renderCalendar();
+      if (calendar.style.display === 'block') {
+        this.renderCalendar();
+      }
     });
+
+    // Navigace měsíců
     prevMonth.addEventListener('click', () => {
       this.currentDate.setMonth(this.currentDate.getMonth() - 1);
       this.renderCalendar();
     });
+
     nextMonth.addEventListener('click', () => {
       this.currentDate.setMonth(this.currentDate.getMonth() + 1);
       this.renderCalendar();
     });
+
+    // Zavření kalendáře kliknutím mimo
     document.addEventListener('click', (e) => {
       const datepickerWrapper = document.querySelector('.datepicker-wrapper');
-      if (datepickerWrapper && !datepickerWrapper.contains(e.target)) calendar.style.display = 'none';
+      if (datepickerWrapper && !datepickerWrapper.contains(e.target)) {
+        calendar.style.display = 'none';
+      }
     });
   },
+
   renderCalendar: function() {
     const monthYear = document.getElementById('monthYear');
     const calendarDays = document.getElementById('calendarDays');
     const eventDate = document.getElementById('eventDate');
+
     const year = this.currentDate.getFullYear();
     const month = this.currentDate.getMonth();
-    const monthNames = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosince'];
+
+    // Nastavit nadpis měsíce (bez roku — opakuje se každoročně)
+    const monthNames = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen',
+              'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosince'];
     monthYear.textContent = `${monthNames[month]}`;
+
+    // Zjistit první den měsíce a počet dní
     const firstDay = new Date(year, month, 1).getDay() - 1;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const daysInPrevMonth = new Date(year, month, 0).getDate();
+
     calendarDays.innerHTML = '';
+
+    // Dny z předchozího měsíce
     for (let i = firstDay - 1; i >= 0; i--) {
+      const day = daysInPrevMonth - i;
       const div = document.createElement('div');
       div.className = 'calendar-day other-month';
-      div.textContent = daysInPrevMonth - i;
+      div.textContent = day;
       calendarDays.appendChild(div);
     }
+
+    // Dny aktuálního měsíce
     const today = new Date();
     const selectedDate = eventDate.value ? new Date(eventDate.value + 'T00:00:00') : null;
+
     for (let day = 1; day <= daysInMonth; day++) {
       const div = document.createElement('div');
       const date = new Date(year, month, day);
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
       div.className = 'calendar-day';
       div.textContent = day;
-      if (date.toDateString() === today.toDateString()) div.classList.add('today');
-      if (selectedDate && date.toDateString() === selectedDate.toDateString()) div.classList.add('selected');
+
+      // Zvýraznit dnešek
+      if (date.toDateString() === today.toDateString()) {
+        div.classList.add('today');
+      }
+
+      // Zvýraznit vybrané datum
+      if (selectedDate && date.toDateString() === selectedDate.toDateString()) {
+        div.classList.add('selected');
+      }
+
+      // Klik na den
       div.addEventListener('click', () => {
         document.getElementById('eventDate').value = dateStr;
         this.updateDateDisplay();
         document.getElementById('calendar').style.display = 'none';
       });
+
       calendarDays.appendChild(div);
     }
+
+    // Dny z příštího měsíce
     const totalCells = calendarDays.children.length;
-    for (let day = 1; day <= 42 - totalCells; day++) {
+    const remainingCells = 42 - totalCells;
+    for (let day = 1; day <= remainingCells; day++) {
       const div = document.createElement('div');
       div.className = 'calendar-day other-month';
       div.textContent = day;
       calendarDays.appendChild(div);
     }
   },
+
   updateDateDisplay: function() {
     const eventDate = document.getElementById('eventDate');
     const eventDateDisplay = document.getElementById('eventDateDisplay');
-    if (!eventDate.value) { eventDateDisplay.value = ''; return; }
+
+    if (!eventDate.value) {
+      eventDateDisplay.value = '';
+      return;
+    }
+
     const date = new Date(eventDate.value + 'T00:00:00');
     // Zobrazit pouze den a měsíc — rok se vynechává
-    eventDateDisplay.value = date.toLocaleDateString('cs-CZ', {month: '2-digit', day: '2-digit'});
+    const options = { month: '2-digit', day: '2-digit' };
+    eventDateDisplay.value = date.toLocaleDateString('cs-CZ', options);
   }
 };
 
+// Spusť events manager když je stránka připravena
 document.addEventListener('DOMContentLoaded', () => {
-  if (document.getElementById('eventDate')) window.EventsManager.init();
+  if (document.getElementById('eventDate')) {
+    window.EventsManager.init();
+  }
 });
