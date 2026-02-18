@@ -239,7 +239,7 @@ static char *trim(char *s) {
 static bool should_skip_file(const char *path) {
 	const char *b = strrchr(path, '/');
 	b = b ? b + 1 : path;
-	return strcasecmp(b, "config.ini") == 0 || strcasecmp(b, "event.ini") == 0;
+	return strcasecmp(b, "config.ini") == 0 || strcasecmp(b, "event.ini") == 0 || strcasecmp(b, "events.json") == 0;
 }
 
 // stahne textovy soubor (files.txt) do RAM a vrati malloc buffer (nutne free)

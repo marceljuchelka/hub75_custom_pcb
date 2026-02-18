@@ -16,6 +16,7 @@
 
 static const char *TAG = "EVENTS_WEB";
 
+/* Odesle surovy JSON a volitelny HTTP status. */
 static esp_err_t send_json_raw(httpd_req_t *req, const char *status, const char *json) {
     if (status) {
         httpd_resp_set_status(req, status);
@@ -24,6 +25,7 @@ static esp_err_t send_json_raw(httpd_req_t *req, const char *status, const char 
     return httpd_resp_send(req, json, HTTPD_RESP_USE_STRLEN);
 }
 
+/* Serializuje cJSON objekt a odesle ho jako JSON odpoved. */
 static esp_err_t send_json_obj(httpd_req_t *req, const char *status, cJSON *obj) {
     char *json = cJSON_PrintUnformatted(obj);
     if (!json) {
@@ -34,6 +36,7 @@ static esp_err_t send_json_obj(httpd_req_t *req, const char *status, cJSON *obj)
     return r;
 }
 
+/* Vytvori standardni JSON chybu a odesle ji. */
 static esp_err_t send_error(httpd_req_t *req, const char *status, const char *msg) {
     cJSON *obj = cJSON_CreateObject();
     if (!obj) {
@@ -46,6 +49,7 @@ static esp_err_t send_error(httpd_req_t *req, const char *status, const char *ms
     return r;
 }
 
+/* Nacte cele telo HTTP pozadavku do bufferu s kontrolou velikosti. */
 static int read_body(httpd_req_t *req, char *buf, size_t buf_size) {
     if (!buf || buf_size == 0) return -1;
     size_t total = (size_t)req->content_len;
@@ -63,6 +67,7 @@ static int read_body(httpd_req_t *req, char *buf, size_t buf_size) {
     return (int)got;
 }
 
+/* Oreze uvodni a koncove ASCII mezery primo v retezci. */
 static void trim_ascii(char *s) {
     if (!s) return;
 
@@ -82,6 +87,7 @@ static void trim_ascii(char *s) {
     }
 }
 
+/* Spocita znaky UTF-8 a overi platnost UTF-8 sekvence. */
 static int utf8_count_chars(const char *s) {
     const unsigned char *p = (const unsigned char *)s;
     int count = 0;
@@ -119,17 +125,20 @@ static int utf8_count_chars(const char *s) {
     return count;
 }
 
+/* Vrati 1 pokud je rok prestupny, jinak 0. */
 static int is_leap_year(int y) {
     if ((y % 400) == 0) return 1;
     if ((y % 100) == 0) return 0;
     return (y % 4) == 0;
 }
 
+/* Parsuje 2 desetinne cislice, pri chybe vrati -1. */
 static int parse_2d(const char *s) {
     if (!isdigit((unsigned char)s[0]) || !isdigit((unsigned char)s[1])) return -1;
     return (s[0] - '0') * 10 + (s[1] - '0');
 }
 
+/* Parsuje 4 desetinne cislice, pri chybe vrati -1. */
 static int parse_4d(const char *s) {
     int v = 0;
     for (int i = 0; i < 4; ++i) {
@@ -139,6 +148,7 @@ static int parse_4d(const char *s) {
     return v;
 }
 
+/* Overi datum ve formatu YYYY-MM-DD vcetne rozsahu mesice a dne. */
 static int validate_date_ymd(const char *date) {
     if (!date || strlen(date) != 10) return 0;
     if (date[4] != '-' || date[7] != '-') return 0;
@@ -157,13 +167,15 @@ static int validate_date_ymd(const char *date) {
     return 1;
 }
 
+/* Vytvori prazdne JSON pole jako nahradni hodnotu pro eventy. */
 static cJSON *create_empty_events_array(void) {
-    /* Nezapisujeme soubor na GET; pouze vrátíme prázdné pole.
-       Soubor bude vytvořen až při uložení v POST handleru. */
+    /* Pri GET nezapisuje soubor; vrati jen prazdne pole.
+       Soubor vznikne pri prvnim uspesnem ulozeni v POST. */
     cJSON *arr = cJSON_CreateArray();
     return arr;
 }
 
+/* Nacte pole eventu ze SPIFFS, pri chybe vrati prazdne pole. */
 static cJSON *load_events_array(void) {
     FILE *f = fopen(EVENTS_FILE_PATH, "rb");
     if (!f) {
@@ -203,6 +215,7 @@ static cJSON *load_events_array(void) {
     return root;
 }
 
+/* Ulozi pole eventu do souboru ve SPIFFS. */
 static esp_err_t save_events_array(const cJSON *arr) {
     char *json = cJSON_PrintUnformatted((cJSON *)arr);
     if (!json) return ESP_FAIL;
@@ -221,6 +234,7 @@ static esp_err_t save_events_array(const cJSON *arr) {
     return (wr == len) ? ESP_OK : ESP_FAIL;
 }
 
+/* Obsluha GET /events.json, vraci pole eventu. */
 static esp_err_t events_get_handler(httpd_req_t *req) {
     cJSON *arr = load_events_array();
     if (!arr) {
@@ -232,6 +246,7 @@ static esp_err_t events_get_handler(httpd_req_t *req) {
     return r;
 }
 
+/* Obsluha POST /events, prida novy overeny event. */
 static esp_err_t events_post_handler(httpd_req_t *req) {
     char body[EVENTS_MAX_BODY_LEN + 1];
     if (read_body(req, body, sizeof(body)) < 0) {
@@ -314,6 +329,7 @@ static esp_err_t events_post_handler(httpd_req_t *req) {
     return r;
 }
 
+/* Smaze prvni event, ktery odpovida date+text, a vrati index. */
 static int remove_by_match(cJSON *arr, const char *date, const char *text) {
     int n = cJSON_GetArraySize(arr);
     for (int i = 0; i < n; ++i) {
@@ -330,6 +346,7 @@ static int remove_by_match(cJSON *arr, const char *date, const char *text) {
     return -1;
 }
 
+/* Obsluha DELETE /events podle indexu nebo podle date+text. */
 static esp_err_t events_delete_handler(httpd_req_t *req) {
     char body[EVENTS_MAX_BODY_LEN + 1];
     if (read_body(req, body, sizeof(body)) < 0) {
@@ -412,6 +429,7 @@ static esp_err_t events_delete_handler(httpd_req_t *req) {
     return r;
 }
 
+/* Zaregistruje vsechny HTTP cesty pro events API. */
 void register_events_web_handlers(httpd_handle_t server) {
     register_api(server, "/events.json", HTTP_GET, events_get_handler);
     register_api(server, "/events", HTTP_POST, events_post_handler);

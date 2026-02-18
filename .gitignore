@@ -7,3 +7,4 @@ hodiny_led_matrix_esp32/sdkconfig.old
 hodiny_led_matrix_esp32/.vscode/settings.json
 hodiny_led_matrix_esp32/spiffs/config.ini
 hodiny_led_matrix_esp32/sdkconfig
+hodiny_led_matrix_esp32/sdkconfig

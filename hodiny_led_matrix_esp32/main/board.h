@@ -24,7 +24,8 @@
 #define I2C_SDA_PIN        		21              /*!< gpio number for I2C master data  */
 #define I2C_MASTER_NUM 			I2C_NUM_0 				/*cislo portu i2c */
 
-/* piny ambient led */
+/* piny ambient led
+ * GPIO32 je vyhrazen pro ambient ADC (nepouzivat pro tlacitko stopek). */
 #define adc_channel_led_sensor	ADC_CHANNEL_4
 #define LED_SENSOR_GPIO			GPIO_NUM_32
 
@@ -32,10 +33,11 @@
 #define SW_1	GPIO_NUM_34
 #define SW_2	GPIO_NUM_35
 
-/* piny stopek */
-#define TIMER_SET		GPIO_NUM_14					//propoj level 0 = spusteni stopek
-#define TIMER_BUTTON_1	GPIO_NUM_11
-#define TIMER_BUTTON_2	GPIO_NUM_12
+/* piny stopek (funkcni pro ESP32 v teto verzi):
+ * TIMER_SET=GPIO17, BUTTON1=GPIO16, BUTTON2=GPIO33 */
+#define TIMER_SET		GPIO_NUM_17					//propoj level 0 = spusteni stopek
+#define TIMER_BUTTON_1	GPIO_NUM_16
+#define TIMER_BUTTON_2	GPIO_NUM_33
 
 /* pin piezo  */
 

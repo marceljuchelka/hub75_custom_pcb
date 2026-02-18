@@ -1,4 +1,5 @@
 favicon.ico
+events.html
 header.html
 index.html
 script.js
@@ -6,4 +7,3 @@ spiffs_browser.html
 style.css
 test.txt
 watch_setting.html
-test.txt
