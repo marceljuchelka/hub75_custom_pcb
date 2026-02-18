@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.5)
 
 # ====== RUCNE MENIS POUZE TADY ======
-set(FW_VERSION "1.58")     # zvysis pri releasu
+set(FW_VERSION "1.57")     # zvysis pri releasu
 set(BUILD_FLAVOR "test")   # test nebo prod
 # ===================================
 
@@ -38,7 +38,7 @@ endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
-project("hodiny_s3_${BUILD_FLAVOR}")
+project("hodiny_esp32_s3_${BUILD_FLAVOR}")
 
 # SPIFFS web
 spiffs_create_partition_image(spiffs ${CMAKE_SOURCE_DIR}/spiffs FLASH_IN_PROJECT)

@@ -425,20 +425,38 @@ bool events_get_next_text(char *out, size_t out_len) {
  * opakuje co sekundu dokud neni svatek nenulovy
  */
 void vTaskReadNameDay(void *arg) {
-	while (1) {
+	static bool task_running = false;
+	const char *TAG = "SVATEK";
+	const int max_retry = 10;
+	const TickType_t retry_delay = pdMS_TO_TICKS(5000);
+
+	if (task_running) {
+		ESP_LOGW(TAG, "task uz bezi, novy start preskakuji");
+		vTaskDelete(NULL);
+		return;
+	}
+	task_running = true;
+
+	for (int attempt = 1; attempt <= max_retry; ++attempt) {
 		char request_buf[MAX_RESPONS_BUFFER];
-		char response_buf[MAX_RESPONS_BUFFER];
+
 		memset(svatek, 0, sizeof(svatek));
 		memset(request_buf, 0, sizeof(request_buf));
-		memset(response_buf, 0, sizeof(response_buf));
-		sprintf(request_buf, NAME_DAY_SERVER_DIAK "?diak=yes");
+		snprintf(request_buf, sizeof(request_buf), NAME_DAY_SERVER_DIAK "?diak=yes");
 		http_post(request_buf, device_config.device_key, device_config.device_name, request_buf, svatek);
-		if (strlen(svatek) == 0)
-			ESP_LOGI("wifi_got_ip", "nenacten svatek");
-		else
+		if (strlen(svatek) > 0) {
+			task_running = false;
 			vTaskDelete(NULL);
-		vTaskDelay(100);
+			return;
+		}
+
+		ESP_LOGW(TAG, "nenacten svatek (%d/%d)", attempt, max_retry);
+		vTaskDelay(retry_delay);
 	}
+
+	ESP_LOGE(TAG, "svatek stale nedostupny, task konci");
+	task_running = false;
+	vTaskDelete(NULL);
 }
 
 /********* stopky   ***************
@@ -463,8 +481,8 @@ void func_stopky() {
 		return;
 	}
 
-	gpio_intr_disable(GPIO_NUM_34); // vypne preruseni
-	gpio_intr_disable(GPIO_NUM_35);
+	gpio_intr_disable(SW_1); // vypne preruseni
+	gpio_intr_disable(SW_2);
 
 	/* jsou li propojeny pokracuj   */
 
@@ -474,13 +492,13 @@ void func_stopky() {
 	while (1) {
 		vTaskDelay(1);
 		if (gpio_get_level(TIMER_SET)) {
-			gpio_intr_enable(GPIO_NUM_34); // vypne preruseni
-			gpio_intr_enable(GPIO_NUM_35);
+			gpio_intr_enable(SW_1); // zapne preruseni
+			gpio_intr_enable(SW_2);
 			return;
 		}
 		max7219_set_matrix(Intensity, 10);
 		/*               ***********   stopky rezim    *************
-		 * pro switch 34
+		 * pro TIMER_BUTTON_1
 		 * 1. stisknuti - reset
 		 * 2. stisknuti
 		 * - spusti stopky
@@ -522,7 +540,7 @@ void func_stopky() {
 		}
 
 		/*                     ********* pivo rezim  ************
-		 * pro switch 35  stisk L, pusteni H
+		 * pro TIMER_BUTTON_2  stisk L, pusteni H
 		 * 1. stisknuti - reset - napis start - po 1s nuly po dobu stisnuti ceka na start
 		 * 2. uvolneni - spusteni mereni
 		 * - spusti stopky

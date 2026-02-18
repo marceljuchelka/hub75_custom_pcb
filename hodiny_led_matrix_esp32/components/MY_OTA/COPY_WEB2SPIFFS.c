@@ -239,7 +239,7 @@ static char *trim(char *s) {
 static bool should_skip_file(const char *path) {
 	const char *b = strrchr(path, '/');
 	b = b ? b + 1 : path;
-	return strcasecmp(b, "config.ini") == 0 || strcasecmp(b, "event.ini") == 0;
+	return strcasecmp(b, "config.ini") == 0 || strcasecmp(b, "event.ini") == 0 || strcasecmp(b, "events.json") == 0;
 }
 
 // stahne textovy soubor (files.txt) do RAM a vrati malloc buffer (nutne free)
@@ -488,6 +488,8 @@ esp_err_t copy_files_from_list(const char *list_url, const char *base_url, const
 // --- FS OTA TASK ------------------------------------------------------------
 void vTaskFsUpdate(void *arg) {
 	const char *TAG = "FS_OTA_TASK";
+	ESP_LOGI(TAG, "FS OTA manifest URL: %s", OTA_FILES_URL);
+	ESP_LOGI(TAG, "FS OTA files base: %s", OTA_FILES_BASE_URL);
 
 	// spust kopirovani ze seznamu
 	esp_err_t r = copy_files_from_list(OTA_FILES_URL, // manifest: .../spiffs/files.txt
