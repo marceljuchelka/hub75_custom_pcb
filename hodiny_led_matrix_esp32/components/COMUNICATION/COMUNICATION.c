@@ -208,7 +208,7 @@ void http_post(char *server, char *key, char *kid, char *data, char *response) {
 	    .event_handler = _http_event_handler_tag,
 	    .user_data = response,
 	    .keep_alive_enable = false,
-	    .timeout_ms = 5000,
+	    .timeout_ms = 15000,
 	};
 	esp_http_client_handle_t client;
 	client = esp_http_client_init(&config);

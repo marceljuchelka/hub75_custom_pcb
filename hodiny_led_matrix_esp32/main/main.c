@@ -60,6 +60,23 @@ const char *fw_version_get(void)
     return esp_app_get_description()->version;
 }
 
+static bool svatek_text_valid(const char *txt) {
+	if (!txt) return false;
+	size_t len = strnlen(txt, MAX_RESPONS_BUFFER);
+	if (len == 0 || len >= (MAX_RESPONS_BUFFER - 1)) return false;
+	if (len > 48) return false; // svatek ma byt kratky text, ne HTML/chybovy dump
+
+	for (size_t i = 0; i < len; ++i) {
+		unsigned char c = (unsigned char)txt[i];
+		if (c == '<' || c == '>' || c == '{' || c == '}' || c == '[' || c == ']'
+			|| c == '/' || c == '\\' || c == '=' || c == '&') {
+			return false;
+		}
+		if (c < 32 && c != ' ') return false;
+	}
+	return true;
+}
+
 void mk_got_ip_cb(char *ip);
 void mk_sta_disconnected_cb(void);
 // void time_print();
@@ -92,7 +109,7 @@ void mk_got_ip_cb(char *ip) {
 	ESP_LOGW(TAG, "synchro smtp OK");
 	events_refresh_today();
 	/* spusteni nacteni svatku  po startu*/
-	xTaskCreate(vTaskReadNameDay, "nacteni svatku", 4000, NULL, 1, NULL);
+	xTaskCreate(vTaskReadNameDay, "nacteni svatku", 8192, NULL, 1, NULL);
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_sntp_ok) | uxSetFlag(flag_time_on)); // nastavi flag na spustit ukazovani casu a nacten cas
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first));			   // nastaveni informace, ze se ma ukazat cely cas napoprve
 
@@ -171,12 +188,14 @@ void vTaskTime_print(void *arg) {
 
 					events_refresh_today();
 					char event_txt[MAX_RESPONS_BUFFER];
-				bool show_event = (timeinfo.tm_min % 2) && events_get_next_text(event_txt, sizeof(event_txt));
-				if (show_event) {
-					snprintf(buffer, sizeof(buffer), "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, event_txt);
-				} else {
-					snprintf(buffer, sizeof(buffer), "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, svatek);
-				}
+					bool has_svatek = svatek_text_valid(svatek);
+					bool show_event = has_svatek && (timeinfo.tm_min % 2) && events_get_next_text(event_txt, sizeof(event_txt));
+					if (show_event) {
+						snprintf(buffer, sizeof(buffer), "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, event_txt);
+					} else {
+						const char *svatek_txt = has_svatek ? svatek : "svatek N/A";
+						snprintf(buffer, sizeof(buffer), "%02i.%02i. %s", timeinfo.tm_mday, timeinfo.tm_mon + 1, svatek_txt);
+					}
 				//				ESP_LOGI(TAG, "datum: %s\n", buffer);
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 												    //				max7219_str_roll_date(1, buffer);
@@ -186,7 +205,7 @@ void vTaskTime_print(void *arg) {
 			/* spusteni nacteni svatku  kazdy novy den*/
 			if (timeinfo.tm_mday != last_day) {
 				last_day = timeinfo.tm_mday;
-				xTaskCreate(vTaskReadNameDay, "nacteni svatku", 4000, NULL, 1, NULL);
+				xTaskCreate(vTaskReadNameDay, "nacteni svatku", 8192, NULL, 1, NULL);
 				events_refresh_today();
 			}
 
