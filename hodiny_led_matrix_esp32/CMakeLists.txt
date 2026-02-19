@@ -25,6 +25,17 @@ endif()
 add_compile_definitions(GIT_BRANCH="${GIT_BRANCH}")
 add_compile_definitions(BUILD_FLAVOR="${BUILD_FLAVOR}")
 
+# branch/target guard, aby se nikdy neprohodil chip
+if(GIT_BRANCH STREQUAL "hodiny_v1")
+  if(NOT IDF_TARGET STREQUAL "esp32")
+    message(FATAL_ERROR "Branch hodiny_v1 musi buildit pro esp32, ale IDF_TARGET='${IDF_TARGET}'")
+  endif()
+elseif(GIT_BRANCH STREQUAL "hodiny_v2")
+  if(NOT IDF_TARGET STREQUAL "esp32s3")
+    message(FATAL_ERROR "Branch hodiny_v2 musi buildit pro esp32s3, ale IDF_TARGET='${IDF_TARGET}'")
+  endif()
+endif()
+
 # prepinac test/prod
 if("${BUILD_FLAVOR}" STREQUAL "test")
   add_compile_definitions(OTA_ENV=OTA_ENV_TEST)
