@@ -6,7 +6,7 @@ cmake_minimum_required(VERSION 3.5)
 
 # ====== RUCNE MENIS POUZE TADY ======
 set(FW_VERSION "1.57")     # zvysis pri releasu
-set(BUILD_FLAVOR "test")   # test nebo prod
+set(BUILD_FLAVOR "prod")   # test nebo prod
 # ===================================
 
 # verze do ESP-IDF metadat (S3 branch ma prefix S napevno)
@@ -26,13 +26,33 @@ add_compile_definitions(GIT_BRANCH="${GIT_BRANCH}")
 add_compile_definitions(BUILD_FLAVOR="${BUILD_FLAVOR}")
 
 # branch/target guard, aby se nikdy neprohodil chip
+# IDF_TARGET nemusi byt v tomto bode jeste inicializovany, tak ber i sdkconfig.
+set(BRANCH_TARGET "")
+if(DEFINED CONFIG_IDF_TARGET AND NOT CONFIG_IDF_TARGET STREQUAL "")
+  set(BRANCH_TARGET "${CONFIG_IDF_TARGET}")
+elseif(DEFINED IDF_TARGET AND NOT IDF_TARGET STREQUAL "")
+  set(BRANCH_TARGET "${IDF_TARGET}")
+else()
+  if(DEFINED SDKCONFIG AND EXISTS "${SDKCONFIG}")
+    set(_sdkconfig_path "${SDKCONFIG}")
+  else()
+    set(_sdkconfig_path "${CMAKE_SOURCE_DIR}/sdkconfig")
+  endif()
+  if(EXISTS "${_sdkconfig_path}")
+    file(STRINGS "${_sdkconfig_path}" _idf_target_line REGEX "^CONFIG_IDF_TARGET=\"[^\"]+\"")
+    if(_idf_target_line)
+      string(REGEX REPLACE "^CONFIG_IDF_TARGET=\"([^\"]+)\"$" "\\1" BRANCH_TARGET "${_idf_target_line}")
+    endif()
+  endif()
+endif()
+
 if(GIT_BRANCH STREQUAL "hodiny_v1")
-  if(NOT IDF_TARGET STREQUAL "esp32")
-    message(FATAL_ERROR "Branch hodiny_v1 musi buildit pro esp32, ale IDF_TARGET='${IDF_TARGET}'")
+  if(NOT BRANCH_TARGET STREQUAL "esp32")
+    message(FATAL_ERROR "Branch hodiny_v1 musi buildit pro esp32, ale target='${BRANCH_TARGET}'")
   endif()
 elseif(GIT_BRANCH STREQUAL "hodiny_v2")
-  if(NOT IDF_TARGET STREQUAL "esp32s3")
-    message(FATAL_ERROR "Branch hodiny_v2 musi buildit pro esp32s3, ale IDF_TARGET='${IDF_TARGET}'")
+  if(NOT BRANCH_TARGET STREQUAL "esp32s3")
+    message(FATAL_ERROR "Branch hodiny_v2 musi buildit pro esp32s3, ale target='${BRANCH_TARGET}'")
   endif()
 endif()
 
