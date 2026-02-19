@@ -485,9 +485,11 @@ window.EventsManager = {
         
         if (result.ok) {
           this.showMessage(`✓ Event přidán (${result.chars} znaků)`, 'success');
-          eventDate.value = '';
           eventText.value = '';
           charCount.textContent = '0/50';
+          charCount.className = 'char-count';
+          eventText.focus();
+          this.updateDateDisplay();
           this.loadEvents();
         } else {
           this.showMessage(`❌ Chyba: ${result.error}`, 'error');
