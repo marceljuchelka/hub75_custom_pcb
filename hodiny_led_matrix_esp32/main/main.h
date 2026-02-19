@@ -10,6 +10,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "freertos/task.h"
 #include <stdint.h>
 #include "../components/CONFIG/include/CONFIG.h"
 
@@ -62,6 +63,7 @@ typedef enum {
 extern STATUS_BIT_T	uxFlagStatus;
 extern EventGroupHandle_t xEventStatusHandle;			//promenna	handleru status eventu
 extern REGISTRY_T	registry;
+extern TaskHandle_t sc_line_task;
 
 typedef struct{
 	char device_name[9];

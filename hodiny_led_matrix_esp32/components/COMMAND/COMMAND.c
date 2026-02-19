@@ -61,8 +61,20 @@ static uint8_t s_events_today_index;
 
 void vTaskScLine(void *arg) {
 	while (1) {
-		max7219_str_roll(1, "mobil start esp touch!", 1, 100, 4); // napise hlasku na diplej
+		if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
+			max7219_display_clear();
+			max7219_send_display_buf();
+			sc_line_task = NULL;
+			vTaskDelete(NULL);
+		}
+		max7219_str_roll(1, "mobil start esp config!", 1, 100, 4); // napise hlasku na diplej
 		for (uint8_t x = 1; x < 30; x++) {
+			if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
+				max7219_display_clear();
+				max7219_send_display_buf();
+				sc_line_task = NULL;
+				vTaskDelete(NULL);
+			}
 			max7219_display_pixel(x, 4, 1);
 			max7219_send_display_buf();
 			vTaskDelay(100);
