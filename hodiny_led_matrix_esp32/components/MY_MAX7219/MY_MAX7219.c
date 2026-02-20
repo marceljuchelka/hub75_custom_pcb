@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <time.h>
 #include "driver/spi_common.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -577,11 +578,14 @@ void max7219_str_utf8_roll(int16_t y, const char *str, uint16_t incoming, uint16
  */
 void max7219_str_roll_date(int16_t y, char *c) {
 	int16_t lenstring = 0L - ((strlen(c) * CHAR_OFFSET));			//pocet pixelu horizontalne k vykresleni
+	uint16_t stay = registry.scroll_speed;
+	if (stay < 50) stay = 50;
+	if (stay > 300) stay = 300;
 	for (int16_t pixel_x = 32; pixel_x > lenstring; pixel_x--) {
 		max7219_str(pixel_x, y, c);
 //		max7219_send_display_buf();
 		if (pixel_x > 0) 	vTaskDelay(2);
-		if (pixel_x == 0)	vTaskDelay(100);
+		if (pixel_x == 0)	vTaskDelay(stay);
 		if (pixel_x < 0)	vTaskDelay(3);
 		max7219_send_display_buf();
 		max7219_display_clear();
@@ -592,6 +596,9 @@ void max7219_str_roll_date(int16_t y, char *c) {
 void max7219_str_utf8_roll_date(int16_t y, const char *str) {
 	const char *p = str;
 	int16_t num_chars = 0;
+	uint16_t stay = registry.scroll_speed;
+	if (stay < 50) stay = 50;
+	if (stay > 300) stay = 300;
 
 	// Spočítej znaky
 	while (*p) {
@@ -614,7 +621,7 @@ void max7219_str_utf8_roll_date(int16_t y, const char *str) {
 		}
 
 		if (pixel_x > 0)      vTaskDelay(2);
-		else if (pixel_x == 0) vTaskDelay(100);
+		else if (pixel_x == 0) vTaskDelay(stay);
 		else                  vTaskDelay(3);
 
 		max7219_send_display_buf();
@@ -697,22 +704,44 @@ void max_7219_ful_time_show_anim(MY_TIME * time_anim){
 
 void max_7219_time_anim_vertical(uint8_t hh, uint8_t mm, uint8_t ss){
 	static MY_TIME last_time = {0};
-	if(ss %2) max7219_char(14, 1, ':');
-	else max7219_char(14, 1, ' ');
-	if(last_time.mm %10 != mm %10){
-		num_anim_ver(19 + 6, 1, mm %10);
+	bool night_quiet = is_night_quiet_active_now();
+	if (night_quiet) {
+		char hh_buf[3];
+		char mm_buf[3];
+		hh_buf[0] = (char)('0' + ((hh / 10) % 10));
+		hh_buf[1] = (char)('0' + (hh % 10));
+		hh_buf[2] = '\0';
+		mm_buf[0] = (char)('0' + ((mm / 10) % 10));
+		mm_buf[1] = (char)('0' + (mm % 10));
+		mm_buf[2] = '\0';
+		max7219_str(2, 1, hh_buf);
+		max7219_char(14, 1, ':');
+		max7219_str(19, 1, mm_buf);
+		for (uint8_t line = 0; line < 14; line++) max7219_display_pixel(line, 7, 0);
+	} else {
+		if(ss %2) max7219_char(14, 1, ':');
+		else max7219_char(14, 1, ' ');
+		if(last_time.mm %10 != mm %10){
+			num_anim_ver(19 + 6, 1, mm %10);
+		}
+		if(last_time.mm /10 != mm /10){
+			num_anim_ver(19, 1, mm / 10);
+		}
+		if(last_time.hh %10 != hh %10){
+			num_anim_ver(2 + 6, 1, hh %10);
+		}
+		if(last_time.hh /10 != hh /10){
+			num_anim_ver(2, 1, hh /10);
+		}
+		sec_bin_to_buf(ss);
 	}
-	if(last_time.mm /10 != mm /10){
-		num_anim_ver(19, 1, mm / 10);
+	if (!night_quiet && registry.show_ambient_bar) {
+		intensity_bin_to_buf();
+	} else {
+		for(uint8_t line_X = START_PIXEL; line_X < START_PIXEL + 16; line_X++) {
+			max7219_display_pixel(line_X, 7, 0);
+		}
 	}
-	if(last_time.hh %10 != hh %10){
-		num_anim_ver(2 + 6, 1, hh %10);
-	}
-	if(last_time.hh /10 != hh /10){
-		num_anim_ver(2, 1, hh /10);
-	}
-	sec_bin_to_buf(ss);
-	intensity_bin_to_buf();
 	max7219_send_display_buf();
 	last_time.hh = hh;
 	last_time.mm = mm;

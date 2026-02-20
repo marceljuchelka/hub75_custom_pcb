@@ -20,6 +20,15 @@ static const char *CONFIG_FILE = SPIFFS_BASE_PATH "/config.ini";
 static const REGISTRY_T default_registry = {
     .ambient_sensor_light = 5,
     .ambient_offset       = 0,
+    .time_24h             = 1,
+    .show_ambient_bar     = 1,
+    .scroll_speed         = 100,
+    .night_mode_enable    = 0,
+    .night_start_hh       = 22,
+    .night_start_mm       = 0,
+    .night_end_hh         = 6,
+    .night_end_mm         = 0,
+    .night_intensity      = 1,
 };
 
 /* === TRIM pomocne funkce === */
@@ -39,6 +48,15 @@ static void trim(char *s) {
 const cfg_desc_t g_cfg_descs[] = {
     /* key,                type,    offset,                                 min,  max, strlen_max */
     { "ambient_offset",    CFG_I8,  offsetof(REGISTRY_T, ambient_offset),   -15,   15, 0 },
+    { "time_24h",          CFG_BOOL,offsetof(REGISTRY_T, time_24h),          0,     1,  0 },
+    { "show_ambient_bar",  CFG_BOOL,offsetof(REGISTRY_T, show_ambient_bar),  0,     1,  0 },
+    { "scroll_speed",      CFG_U16, offsetof(REGISTRY_T, scroll_speed),      50,    300,0 },
+    { "night_mode_enable", CFG_BOOL,offsetof(REGISTRY_T, night_mode_enable), 0,     1,  0 },
+    { "night_start_hh",    CFG_U8,  offsetof(REGISTRY_T, night_start_hh),    0,     23, 0 },
+    { "night_start_mm",    CFG_U8,  offsetof(REGISTRY_T, night_start_mm),    0,     59, 0 },
+    { "night_end_hh",      CFG_U8,  offsetof(REGISTRY_T, night_end_hh),      0,     23, 0 },
+    { "night_end_mm",      CFG_U8,  offsetof(REGISTRY_T, night_end_mm),      0,     59, 0 },
+    { "night_intensity",   CFG_U8,  offsetof(REGISTRY_T, night_intensity),   0,     15, 0 },
     /* priklad do budoucna:
        { "display_brightness", CFG_U8, offsetof(REGISTRY_T, display_brightness), 0, 15, 0 },
        { "device_name",        CFG_STR, offsetof(REGISTRY_T, device_name),  0, 0,  8 },  // pro char[9]
@@ -178,8 +196,10 @@ esp_err_t config_load(void) {
 
 /* inicializace – kdyz failne load, vytvor default + uloz jen definovane klice */
 void config_init(void) {
+    // Vzdy zacni defaulty; load je pripadne prepise hodnotami z INI.
+    registry = default_registry;
+
     if (config_load() != ESP_OK) {
-        registry = default_registry;
         /* uloz jen polozky, ktere jsou v deskriptorech (tj. dnes jen ambient_offset) */
         if (config_save() == ESP_OK) {
             ESP_LOGW(TAG, "config.ini vytvoren s default hodnotami");

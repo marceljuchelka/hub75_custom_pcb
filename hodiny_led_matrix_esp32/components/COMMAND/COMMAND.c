@@ -59,6 +59,46 @@ static char s_events_today[EVENTS_MAX_TODAY][MAX_RESPONS_BUFFER];
 static uint8_t s_events_today_count;
 static uint8_t s_events_today_index;
 
+static bool is_in_night_window(int hour_now, int min_now, int start_hh, int start_mm, int end_hh, int end_mm) {
+	int now = hour_now * 60 + min_now;
+	int start = start_hh * 60 + start_mm;
+	int end = end_hh * 60 + end_mm;
+	if (start == end) return true;
+	if (start < end) return (now >= start && now < end);
+	return (now >= start || now < end); // pres pulnoc
+}
+
+static int calc_display_intensity(int base_intensity) {
+	int corrected = base_intensity + registry.ambient_offset;
+	if (corrected < 0) corrected = 0;
+	if (corrected > 15) corrected = 15;
+
+	if (registry.night_mode_enable) {
+		time_t now = 0;
+		struct tm tm_now = {0};
+		time(&now);
+		localtime_r(&now, &tm_now);
+		if (is_in_night_window(tm_now.tm_hour, tm_now.tm_min,
+		    registry.night_start_hh, registry.night_start_mm,
+		    registry.night_end_hh, registry.night_end_mm)) {
+			corrected = registry.night_intensity;
+		}
+	}
+
+	return corrected;
+}
+
+bool is_night_quiet_active_now(void) {
+	if (!registry.night_mode_enable) return false;
+	time_t now = 0;
+	struct tm tm_now = {0};
+	time(&now);
+	localtime_r(&now, &tm_now);
+	return is_in_night_window(tm_now.tm_hour, tm_now.tm_min,
+	    registry.night_start_hh, registry.night_start_mm,
+	    registry.night_end_hh, registry.night_end_mm);
+}
+
 void vTaskScLine(void *arg) {
 	while (1) {
 		if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
@@ -187,12 +227,9 @@ void vTaskLightReadContinual(void *arg) {
 			registry.ambient_sensor_light = (uint8_t)last_ambient;
 			ESP_LOGI(TAG, "last_ambient = %d  \tasl = %d\n", last_ambient, registry.ambient_sensor_light);
 
-			// Nastavte intenzitu displeje
-			int corrected_intensity = last_ambient + registry.ambient_offset;
-			if (corrected_intensity < 0) corrected_intensity = 0;
-			if (corrected_intensity > 15) corrected_intensity = 15;
-
-			max7219_intensity_set((uint8_t)corrected_intensity);
+				// Nastavte intenzitu displeje
+				int corrected_intensity = calc_display_intensity(last_ambient);
+				max7219_intensity_set((uint8_t)corrected_intensity);
 
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
@@ -254,12 +291,9 @@ void vTasklightReadOneShot(void *arg) {
 				last_ambient = MAX_INTENSITY;
 			}
 
-			// Nastavte intenzitu displeje
-			int corrected_intensity = last_ambient + registry.ambient_offset;
-			if (corrected_intensity < 0) corrected_intensity = 0;
-			if (corrected_intensity > 15) corrected_intensity = 15;
-
-			max7219_intensity_set((uint8_t)corrected_intensity);
+				// Nastavte intenzitu displeje
+				int corrected_intensity = calc_display_intensity(last_ambient);
+				max7219_intensity_set((uint8_t)corrected_intensity);
 			registry.ambient_sensor_light = (uint8_t)last_ambient;
 			//			max7219_intensity_set(last_ambient);
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);

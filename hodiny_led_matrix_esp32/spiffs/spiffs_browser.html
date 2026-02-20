@@ -7,34 +7,29 @@
   <script src="script.js"></script>
   <title>Spravce SPIFFS</title>
 </head>
-
-<!-- spustime header + seznam souboru -->
-
-<body onload="loadHeader('header'); spiffsList()">
+<body class="spiffs-page" onload="loadHeader('header'); spiffsList()">
   <div id="header"></div>
 
-  <div class="log" id="log">Spravce SPIFFS pripraven.</div>
+  <main class="spiffs-container">
+    <div class="log" id="log">Spravce SPIFFS pripraven.</div>
 
-  <label for="uploadInput" class="upload-label">📤 Vybrat a nahrat soubor</label>
-  <input type="file" id="uploadInput" onchange="spiffsUploadFromInput('uploadInput')"><!-- volame globalni helper -->
+    <label for="uploadInput" class="upload-label">Vybrat a nahrat soubor</label>
+    <input type="file" id="uploadInput" onchange="spiffsUploadFromInput('uploadInput')">
 
-  <h3>📄 Soubory:</h3>
-  <div id="fileList" class="log"></div>
+    <h3>Soubory</h3>
+    <div id="fileList" class="log"></div>
 
-  <h3>📖 Nahled:</h3>
-  <pre id="viewer"
-    style="background:#1f1f1f; padding:10px; border:1px solid #00ff88; color:#00ff88; width:80%; max-width:800px;"></pre>
+    <h3>Nahled</h3>
+    <pre id="viewer" class="spiffs-viewer"></pre>
 
-  <!-- ✏️ Editor panel (skryty, zobrazi se pri Edit) -->
-  <div id="editorPanel"
-    style="display:none; margin-top:12px; padding:10px; border:1px solid #00ff88; width:80%; max-width:800px;">
-    <h3>Edit: <span id="editorFilename"></span></h3>
-    <textarea id="editorTextarea" style="width:100%; height:260px; font-family:monospace;"></textarea>
-    <div style="margin-top:8px;">
-      <button onclick="spiffsSaveEdit()">💾 Ulozit</button>
-      <button onclick="spiffsCancelEdit()">✖ Zrusit</button>
+    <div id="editorPanel" class="spiffs-editor" style="display:none;">
+      <h3>Edit: <span id="editorFilename"></span></h3>
+      <textarea id="editorTextarea"></textarea>
+      <div class="spiffs-editor-actions">
+        <button onclick="spiffsSaveEdit()">Ulozit</button>
+        <button onclick="spiffsCancelEdit()">Zrusit</button>
+      </div>
     </div>
-  </div>
+  </main>
 </body>
-
 </html>

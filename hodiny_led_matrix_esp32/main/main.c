@@ -183,13 +183,23 @@ void vTaskTime_print(void *arg) {
 		/* odesli na displej pouze pri zmene sekundy  */
 		if (last_second != timeinfo.tm_sec) {
 			last_second = timeinfo.tm_sec;
+			bool night_quiet = is_night_quiet_active_now();
+			int display_hour = timeinfo.tm_hour;
+			if (!registry.time_24h) {
+				display_hour = timeinfo.tm_hour % 12;
+				if (display_hour == 0) display_hour = 12;
+			}
 			//			max_7219_time_show(timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);  // ukaz hodiny
 			if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_time_first)) {
-				MY_TIME my_timenow = {.hh = timeinfo.tm_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
-				max_7219_ful_time_show_anim(&my_timenow);
+				if (night_quiet) {
+					max_7219_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+				} else {
+					MY_TIME my_timenow = {.hh = (uint8_t)display_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
+					max_7219_ful_time_show_anim(&my_timenow);
+				}
 				xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_first));
 			} else
-				max_7219_time_anim_vertical(timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
+				max_7219_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
 
 			if ((timeinfo.tm_sec == 0) && (timeinfo.tm_min % 30 == 0)) { // nacitani SNTP co 30 minut
 				mk_sntp_init(NULL);
@@ -203,7 +213,7 @@ void vTaskTime_print(void *arg) {
 			}
 
 			/* poslani datumu na displej v 10 sekunde   */
-			if (timeinfo.tm_sec == 10) { // ukaz datum
+			if (!night_quiet && timeinfo.tm_sec == 10) { // ukaz datum
 				//				if (timeinfo.tm_hour >= 6 && timeinfo.tm_hour < 22) {}						//v noci neukazovat
 
 					events_refresh_today();
@@ -233,7 +243,7 @@ void vTaskTime_print(void *arg) {
 			}
 			
 			/* poslani teploty a vlhkosti na displej v 30 sekunde   */
-			if (timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
+			if (!night_quiet && timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
 				float temp = 0, hum = 0;
 				float static last_hum = 0;
 
@@ -258,11 +268,11 @@ void vTaskTime_print(void *arg) {
 					send_data.send_data_temp = temp;		
 //					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
 						snprintf(buffer, sizeof(buffer), "Tem:%0.1fC", temp);
-						max7219_str_roll(1, buffer, 1, 100, 4);
+							max7219_str_roll(1, buffer, 1, registry.scroll_speed, 4);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
 						snprintf(buffer, sizeof(buffer), "Hum:%0.f%c", hum, '%');
 					//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
-					max7219_str_roll(1, buffer, 1, 100, 4);
+						max7219_str_roll(1, buffer, 1, registry.scroll_speed, 4);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 				}
 			}
