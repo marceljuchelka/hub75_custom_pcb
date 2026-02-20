@@ -443,14 +443,14 @@ static void sc_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
 		esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &my_flash_data) ;
 		if (err != ESP_OK) {
 			ESP_LOGE(TAG,"Error (%s) opening NVS handle!\n", esp_err_to_name(err));
-		} else {
-		    ESP_LOGI(TAG,NVS_NS" OK\n");
-		    nvs_set_str(my_flash_data, "WIFI_SSID", (char*)&ssid);				//prepsani permanentni pameti wifi ssid a psw
-		    nvs_set_str(my_flash_data, "WIFI_PASS", (char*)&password);
-		    nvs_commit(my_flash_data);											//zapis do flash
-			nvs_close(my_flash_data);
-			esp_restart();
-		}
+			} else {
+			    ESP_LOGI(TAG,NVS_NS" OK\n");
+			    nvs_set_str(my_flash_data, "WIFI_SSID", (char*)&ssid);				//prepsani permanentni pameti wifi ssid a psw
+			    nvs_set_str(my_flash_data, "WIFI_PASS", (char*)&password);
+			    nvs_commit(my_flash_data);											//zapis do flash
+				nvs_close(my_flash_data);
+				// Nerestartuj hned. Restart prijde az po SC_EVENT_SEND_ACK_DONE (potvrzeni aplikace).
+			}
 
 
 		ESP_ERROR_CHECK(esp_wifi_disconnect());
@@ -476,27 +476,80 @@ void smartconfig_task(void * parm)
 
 	static const char *TAG = "smartconfig";
     EventBits_t uxBits;
+    bool connected = false;
+    TickType_t connected_since = 0;
+    bool done_ack = false;
+    bool wifi_ok_shown = false;
 
-    ESP_ERROR_CHECK( esp_event_handler_register(SC_EVENT, ESP_EVENT_ANY_ID, &sc_event_handler, NULL) );	//registrace smartconfig handler
+	    xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_smartconfig_on));
+	    ESP_ERROR_CHECK( esp_event_handler_register(SC_EVENT, ESP_EVENT_ANY_ID, &sc_event_handler, NULL) );	//registrace smartconfig handler
 
-    ESP_ERROR_CHECK( esp_smartconfig_set_type(SC_TYPE_ESPTOUCH) );
-    smartconfig_start_config_t cfg = SMARTCONFIG_START_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK( esp_smartconfig_start(&cfg) );
-    while (1) {
-        uxBits = xEventGroupWaitBits(s_wifi_event_group, CONNECTED_BIT | ESPTOUCH_DONE_BIT, true, false, portMAX_DELAY);	//ceka na uspesne pripojeni prez smartconfig 10s
-        if(uxBits & CONNECTED_BIT) {
-            ESP_LOGI(TAG, "WiFi Connected to ap");
-        }
-        if(uxBits & ESPTOUCH_DONE_BIT) {
-            ESP_LOGI(TAG, "smartconfig over");
-        }
-        ESP_ERROR_CHECK(esp_smartconfig_stop());
-        ESP_ERROR_CHECK( esp_event_handler_unregister(SC_EVENT, ESP_EVENT_ANY_ID, &sc_event_handler) );	//smartconfig
-		esp_wifi_connect();
-        ESP_LOGI(TAG, "konec");
+			    ESP_ERROR_CHECK( esp_smartconfig_set_type(SC_TYPE_ESPTOUCH) );
+			    smartconfig_start_config_t cfg = SMARTCONFIG_START_CONFIG_DEFAULT();
+			    ESP_ERROR_CHECK( esp_smartconfig_start(&cfg) );
+		    while (1) {
+		        uxBits = xEventGroupWaitBits(s_wifi_event_group, CONNECTED_BIT | ESPTOUCH_DONE_BIT, true, false, pdMS_TO_TICKS(500));
+		        if(uxBits & CONNECTED_BIT) {
+		            if (!connected) {
+		            	ESP_LOGI(TAG, "WiFi Connected to ap");
+		            	connected = true;
+		            	connected_since = xTaskGetTickCount();
 
-        vTaskDelete(NULL);
-    }
+		            	// Zastav SC animaci a nech na displeji jen finalni stav.
+		            	if (sc_line_task != NULL) {
+		            		vTaskDelete(sc_line_task);
+		            		sc_line_task = NULL;
+		            	}
+		            	max7219_display_clear();
+		            	max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+		            	wifi_ok_shown = true;
+		            }
+		        }
+		        if(uxBits & ESPTOUCH_DONE_BIT) {
+		            done_ack = true;
+		            ESP_LOGI(TAG, "smartconfig over (ACK)");
+		            break;
+		        }
+
+		        // Fallback: nektere app nevrati SEND_ACK_DONE, i kdyz je WiFi uz pripojena.
+		        if (connected && (xTaskGetTickCount() - connected_since) > pdMS_TO_TICKS(8000)) {
+		        	ESP_LOGW(TAG, "ACK timeout, pokracuji po WiFi pripojeni");
+		        	break;
+		        }
+		    }
+
+				    ESP_ERROR_CHECK(esp_smartconfig_stop());
+				    ESP_ERROR_CHECK( esp_event_handler_unregister(SC_EVENT, ESP_EVENT_ANY_ID, &sc_event_handler) );	//smartconfig
+					if (!connected) {
+						esp_wifi_connect();
+				    	EventBits_t conn_bits = xEventGroupWaitBits(s_wifi_event_group, CONNECTED_BIT, pdFALSE, pdFALSE, pdMS_TO_TICKS(10000));
+				    	if (conn_bits & CONNECTED_BIT) {
+				    		if (sc_line_task != NULL) {
+				    			vTaskDelete(sc_line_task);
+				    			sc_line_task = NULL;
+				    		}
+				    		max7219_display_clear();
+				    		max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+				    		wifi_ok_shown = true;
+				    	} else {
+				    		ESP_LOGW(TAG, "WiFi not connected before restart");
+				    	}
+					}
+				    if (connected && !wifi_ok_shown) {
+				    	max7219_display_clear();
+				    	max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+				    	wifi_ok_shown = true;
+				    }
+				    if (wifi_ok_shown) {
+				    	vTaskDelay(pdMS_TO_TICKS(2000));
+				    }
+			    if (done_ack) {
+			    	ESP_LOGI(TAG, "konec, restart po ACK");
+			    } else {
+			    	ESP_LOGI(TAG, "konec, restart po timeout ACK");
+		    }
+		    esp_restart();
+		    vTaskDelete(NULL);
 }
 
 

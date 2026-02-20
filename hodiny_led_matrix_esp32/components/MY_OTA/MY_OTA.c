@@ -64,6 +64,7 @@ uint8_t check_fs_ota_flag(void) {
 
 void custom_ota_update(void) {
 	const char *TAG = "CUSTOM_OTA";
+	ESP_LOGI(TAG, "FW OTA URL: %s", OTA_FW_URL);
 
 	esp_http_client_config_t config = {
 	    .url = OTA_FW_URL,

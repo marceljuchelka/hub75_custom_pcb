@@ -40,6 +40,7 @@ STATUS_BIT_T uxFlagStatus;	       // promenna flagu
 REGISTRY_T registry;
 
 TaskHandle_t time_print;
+TaskHandle_t sc_line_task = NULL;
 
 // TaskHandle_t	render_display;
 
@@ -84,6 +85,14 @@ void mk_sta_disconnected_cb(void);
 /* wifi callbacky   */
 void mk_got_ip_cb(char *ip) {
 	const char *TAG = "CB WIFI pripojeno";
+
+	// Pokud bezime ve SmartConfig flow, nechceme rozjizdet bezny rezim hodin.
+	// Jen zalogujeme IP a pockame na dokonceni SmartConfig tasku (WIFI CONNECTED + restart).
+	if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on)) {
+		ESP_LOGI(TAG, "SmartConfig mode: got IP %s", ip ? ip : "");
+		return;
+	}
+
 	esp_netif_ip_info_t ip_info;
 	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
 	printf("[STA] IP: " IPSTR "\n", IP2STR(&ip_info.ip));
@@ -122,6 +131,12 @@ void mk_got_ip_cb(char *ip) {
 void mk_sta_disconnected_cb(void) {
 
 	const char *TAG = "CB WIFI odpojeno";
+
+	// Behem SmartConfig flow ignoruj standardni disconnect obsluhu.
+	if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on)) {
+		return;
+	}
+
 	ESP_LOGE(TAG, "STA Disconnect %d\n", wifi_error_counter);
 
 	max7219_display_pixel(31, 7, 1);
@@ -134,9 +149,14 @@ void mk_sta_disconnected_cb(void) {
 	}
 
 	if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_switch_2_5s)) {
-		xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_on) | uxSetFlag(flag_switch_2_5s)); // zastavi vykreslovani casu
-		xTaskCreate(vTaskScLine, "SC line", 2000, NULL, 1, NULL);					 // spusti vykreslovani carky
-		xTaskCreate(smartconfig_task, "smartconfig_task", 4096, NULL, 3, NULL);				 // spusti smartconfig
+		// Prechod do SmartConfig rezimu: zastav bezny beh hodin.
+		xEventGroupClearBits(xEventStatusHandle,
+		    uxSetFlag(flag_wifi_on) | uxSetFlag(flag_sntp_ok) | uxSetFlag(flag_time_on) | uxSetFlag(flag_switch_2_5s));
+		if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
+			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_smartconfig_on));
+			xTaskCreate(vTaskScLine, "SC line", 2000, NULL, 1, &sc_line_task);					 // spusti vykreslovani carky
+			xTaskCreate(smartconfig_task, "smartconfig_task", 4096, NULL, 3, NULL);				 // spusti smartconfig
+		}
 	}
 }
 
