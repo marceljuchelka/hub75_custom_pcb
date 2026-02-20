@@ -7,22 +7,88 @@
   <script src="script.js"></script>
   <title>Nastaveni hodin</title>
 </head>
-
-<!-- pri otevreni: nacti header a nastav slider podle aktualniho offsetu -->
-<body onload="loadHeader('header'); initWatchSetting()">
+<body class="watch-settings-page" onload="loadHeader('header'); initWatchSetting()">
   <div id="header"></div>
 
-  <h2>Nastaveni hodin</h2>
+  <main class="ws-container">
+    <h2 class="ws-page-title">Nastaveni hodin</h2>
 
-  <p>Aktualni ambient intenzita senzoru: <span id="ambient-value">?</span></p>
-  <h3>🛠️ Kalibrace podsviceni</h3>
-  <input type="range" id="calibrationSlider" min="-15" max="15" value="0"
-         oninput="handleSliderChange(this.value)">
-  <span id="calibrationLabel">0</span>
+    <section class="ws-card">
+      <h3>Kalibrace podsviceni</h3>
+      <p>Aktualni ambient intenzita senzoru: <strong id="ambient-value">?</strong></p>
+      <div class="ws-range-row">
+        <input type="range" id="calibrationSlider" min="-15" max="15" value="0" oninput="handleSliderChange(this.value)">
+        <span id="calibrationLabel" class="ws-value-pill">0</span>
+      </div>
+    </section>
 
+    <section class="ws-card">
+      <h3>Cas a displej</h3>
+      <label class="ws-check"><input type="checkbox" id="time24h"> 24h format</label>
+      <label class="ws-check"><input type="checkbox" id="showAmbientBar"> Zobrazit ambient intenzitu</label>
+      <label for="scrollSpeed">Rychlost textu (50-300)</label>
+      <div class="ws-range-row">
+        <input type="range" id="scrollSpeed" min="50" max="300" value="100">
+        <span id="scrollSpeedLabel" class="ws-value-pill">100</span>
+      </div>
+    </section>
 
-<button id="btn-save-config" onclick="saveAllToConfig()">💾 Ulozit do config.ini</button>
-<span id="save-config-msg" style="margin-left:8px;"></span>
+    <section class="ws-card">
+      <h3>Nocni rezim</h3>
+      <label class="ws-check"><input type="checkbox" id="nightEnable"> Zapnout nocni rezim</label>
 
+      <div class="ws-time-grid">
+        <div class="ws-time-item">
+          <label for="nightStart">Zacatek</label>
+          <div class="ws-hhmm">
+            <input type="number" id="nightStart" min="0" max="23" value="22">
+            <span>:</span>
+            <input type="number" id="nightStartMin" min="0" max="59" value="0">
+          </div>
+        </div>
+        <div class="ws-time-item">
+          <label for="nightEnd">Konec</label>
+          <div class="ws-hhmm">
+            <input type="number" id="nightEnd" min="0" max="23" value="6">
+            <span>:</span>
+            <input type="number" id="nightEndMin" min="0" max="59" value="0">
+          </div>
+        </div>
+      </div>
+
+      <label for="nightIntensity">Nocni jas (0-15)</label>
+      <div class="ws-range-row">
+        <input type="range" id="nightIntensity" min="0" max="15" value="1">
+        <span id="nightIntensityLabel" class="ws-value-pill">1</span>
+      </div>
+
+      <button class="ws-btn ws-btn-primary" id="btn-save-config" onclick="saveAllToConfig()">Ulozit do hodin</button>
+      <span id="save-config-msg" class="ws-msg"></span>
+    </section>
+
+    <section class="ws-card">
+      <h3>WiFi nastaveni</h3>
+      <button class="ws-btn ws-btn-secondary" onclick="scanWifiNetworks()">Nacist site</button>
+
+      <label for="wifiSsidSelect">SSID ze seznamu</label>
+      <select id="wifiSsidSelect" onchange="onWifiSsidSelected(this.value)">
+        <option value="">-- vyber sit --</option>
+      </select>
+
+      <label for="wifiSsidManual">Nebo zadej SSID rucne</label>
+      <input type="text" id="wifiSsidManual" maxlength="32" placeholder="Nazev site">
+
+      <label for="wifiPassInput">Heslo</label>
+      <div class="ws-pass-row">
+        <input type="password" id="wifiPassInput" maxlength="63" placeholder="Heslo k WiFi">
+        <label class="ws-pass-toggle">
+          <input type="checkbox" id="wifiPassToggle" onchange="toggleWifiPasswordVisibility(this.checked)"> zobrazit
+        </label>
+      </div>
+
+      <button class="ws-btn ws-btn-primary" onclick="applyWifiSettings()">Ulozit WiFi a restart</button>
+      <span id="wifi-save-msg" class="ws-msg"></span>
+    </section>
+  </main>
 </body>
 </html>

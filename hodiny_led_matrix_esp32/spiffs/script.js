@@ -194,13 +194,15 @@ window.spiffsList = async function () {
       const div = document.createElement("div");
       div.className = "file-entry";
       const editBtn = isEditableName(f)
-        ? `<button onclick="spiffsEdit('${f}')">✏️</button>`
+        ? `<button class="file-action-btn" onclick="spiffsEdit('${f}')">✏️</button>`
         : ``; // jen pro textove soubory
       div.innerHTML = `
-        <b>${f}</b>
-        <button onclick="spiffsView('${f}')">📄</button>
-        ${editBtn}
-        <button onclick="spiffsDelete('${f}')">🗑️</button>`;
+        <b class="file-name">${f}</b>
+        <div class="file-actions">
+          <button class="file-action-btn" onclick="spiffsView('${f}')">📄</button>
+          ${editBtn}
+          <button class="file-action-btn file-action-danger" onclick="spiffsDelete('${f}')">🗑️</button>
+        </div>`;
       container.appendChild(div);
     });
   } catch (e) {
@@ -731,3 +733,179 @@ document.addEventListener('DOMContentLoaded', () => {
     window.EventsManager.init();
   }
 });
+
+// =========================
+// Watch setting override (clock + display MVP)
+// =========================
+
+let _ambientSaveTimerV2 = null;
+let _clockSettingsSaveTimerV2 = null;
+
+function scheduleClockSettingsPatchV2(patch, delay = 300) {
+  clearTimeout(_clockSettingsSaveTimerV2);
+  _clockSettingsSaveTimerV2 = setTimeout(() => {
+    apiPostJSON("/clock/settings", patch).catch(err => console.warn("clock settings update fail:", err));
+  }, delay);
+}
+
+function bindClockSettingsControlsV2() {
+  const time24h = document.getElementById("time24h");
+  const showAmbientBar = document.getElementById("showAmbientBar");
+  const scrollSpeed = document.getElementById("scrollSpeed");
+  const scrollSpeedLabel = document.getElementById("scrollSpeedLabel");
+  const nightEnable = document.getElementById("nightEnable");
+  const nightStart = document.getElementById("nightStart");
+  const nightStartMin = document.getElementById("nightStartMin");
+  const nightEnd = document.getElementById("nightEnd");
+  const nightEndMin = document.getElementById("nightEndMin");
+  const nightIntensity = document.getElementById("nightIntensity");
+  const nightIntensityLabel = document.getElementById("nightIntensityLabel");
+
+  if (time24h) time24h.addEventListener("change", () => scheduleClockSettingsPatchV2({ time_24h: !!time24h.checked }));
+  if (showAmbientBar) showAmbientBar.addEventListener("change", () => scheduleClockSettingsPatchV2({ show_ambient_bar: !!showAmbientBar.checked }));
+
+  if (scrollSpeed && scrollSpeedLabel) {
+    scrollSpeed.addEventListener("input", () => { scrollSpeedLabel.textContent = String(scrollSpeed.value); });
+    scrollSpeed.addEventListener("change", () => scheduleClockSettingsPatchV2({ scroll_speed: parseInt(scrollSpeed.value, 10) }));
+  }
+
+  if (nightEnable) nightEnable.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_mode_enable: !!nightEnable.checked }));
+  if (nightStart) nightStart.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_start_hh: parseInt(nightStart.value, 10) }));
+  if (nightStartMin) nightStartMin.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_start_mm: parseInt(nightStartMin.value, 10) }));
+  if (nightEnd) nightEnd.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_end_hh: parseInt(nightEnd.value, 10) }));
+  if (nightEndMin) nightEndMin.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_end_mm: parseInt(nightEndMin.value, 10) }));
+
+  if (nightIntensity && nightIntensityLabel) {
+    nightIntensity.addEventListener("input", () => { nightIntensityLabel.textContent = String(nightIntensity.value); });
+    nightIntensity.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_intensity: parseInt(nightIntensity.value, 10) }));
+  }
+}
+
+function applyClockSettingsToUiV2(data) {
+  const time24h = document.getElementById("time24h");
+  const showAmbientBar = document.getElementById("showAmbientBar");
+  const scrollSpeed = document.getElementById("scrollSpeed");
+  const scrollSpeedLabel = document.getElementById("scrollSpeedLabel");
+  const nightEnable = document.getElementById("nightEnable");
+  const nightStart = document.getElementById("nightStart");
+  const nightStartMin = document.getElementById("nightStartMin");
+  const nightEnd = document.getElementById("nightEnd");
+  const nightEndMin = document.getElementById("nightEndMin");
+  const nightIntensity = document.getElementById("nightIntensity");
+  const nightIntensityLabel = document.getElementById("nightIntensityLabel");
+
+  if (time24h && data.time_24h != null) time24h.checked = !!data.time_24h;
+  if (showAmbientBar && data.show_ambient_bar != null) showAmbientBar.checked = !!data.show_ambient_bar;
+  if (scrollSpeed && data.scroll_speed != null) {
+    scrollSpeed.value = String(data.scroll_speed);
+    if (scrollSpeedLabel) scrollSpeedLabel.textContent = String(data.scroll_speed);
+  }
+  if (nightEnable && data.night_mode_enable != null) nightEnable.checked = !!data.night_mode_enable;
+  if (nightStart && data.night_start_hh != null) nightStart.value = String(data.night_start_hh);
+  if (nightStartMin && data.night_start_mm != null) nightStartMin.value = String(data.night_start_mm);
+  if (nightEnd && data.night_end_hh != null) nightEnd.value = String(data.night_end_hh);
+  if (nightEndMin && data.night_end_mm != null) nightEndMin.value = String(data.night_end_mm);
+  if (nightIntensity && data.night_intensity != null) {
+    nightIntensity.value = String(data.night_intensity);
+    if (nightIntensityLabel) nightIntensityLabel.textContent = String(data.night_intensity);
+  }
+}
+
+window.initWatchSetting = async function () {
+  try {
+    const data = await apiGetJSON("/clock/settings");
+    const v = parseInt((data && data.ambient_offset != null) ? data.ambient_offset : 0, 10);
+    const slider = document.getElementById("calibrationSlider");
+    const label = document.getElementById("calibrationLabel");
+    if (slider) slider.value = v;
+    if (label) label.textContent = v;
+
+    applyClockSettingsToUiV2(data);
+    bindClockSettingsControlsV2();
+  } catch (e) {
+    console.warn("nelze nacist /clock/settings:", e);
+  }
+};
+
+window.handleSliderChange = function (value) {
+  const label = document.getElementById("calibrationLabel");
+  if (label) label.textContent = value;
+
+  clearTimeout(_ambientSaveTimerV2);
+  _ambientSaveTimerV2 = setTimeout(() => {
+    const v = parseInt(value, 10);
+    apiPostJSON("/set_ambient_offset", { offset: v })
+      .then(() => apiPostJSON("/clock/settings", { ambient_offset: v }))
+      .catch(err => console.warn("Kalibrace selhala:", err));
+  }, 400);
+};
+
+window.saveAllToConfig = async function () {
+  const msg = document.getElementById("save-config-msg");
+  try {
+    await apiPostJSON("/clock/settings/save", {});
+    if (msg) { msg.textContent = "OK ulozeno"; setTimeout(() => msg.textContent = "", 1500); }
+  } catch (e) {
+    console.warn("config save fail:", e);
+    if (msg) { msg.textContent = "chyba ulozeni"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};
+
+window.scanWifiNetworks = async function () {
+  const sel = document.getElementById("wifiSsidSelect");
+  const msg = document.getElementById("wifi-save-msg");
+  try {
+    if (sel) sel.innerHTML = '<option value="">-- nacitam --</option>';
+    const data = await apiGetJSON("/wifi/scan");
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- vyber sit --</option>';
+    const nets = (data && Array.isArray(data.networks)) ? data.networks : [];
+    nets.forEach((n) => {
+      if (!n || !n.ssid) return;
+      const o = document.createElement("option");
+      o.value = n.ssid;
+      o.textContent = `${n.ssid} (${n.rssi} dBm)`;
+      sel.appendChild(o);
+    });
+    if (msg) { msg.textContent = `nalezeno siti: ${nets.length}`; setTimeout(() => msg.textContent = "", 2000); }
+  } catch (e) {
+    console.warn("wifi scan fail:", e);
+    if (msg) { msg.textContent = "scan selhal"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};
+
+window.onWifiSsidSelected = function (ssid) {
+  const manual = document.getElementById("wifiSsidManual");
+  if (manual) manual.value = ssid || "";
+};
+
+window.toggleWifiPasswordVisibility = function (visible) {
+  const pass = document.getElementById("wifiPassInput");
+  if (!pass) return;
+  pass.type = visible ? "text" : "password";
+};
+
+window.applyWifiSettings = async function () {
+  const sel = document.getElementById("wifiSsidSelect");
+  const manual = document.getElementById("wifiSsidManual");
+  const pass = document.getElementById("wifiPassInput");
+  const msg = document.getElementById("wifi-save-msg");
+
+  const ssidManual = manual && manual.value ? manual.value.trim() : "";
+  const ssidSelect = sel && sel.value ? sel.value.trim() : "";
+  const ssid = ssidManual || ssidSelect;
+  const password = pass && pass.value ? pass.value : "";
+
+  if (!ssid) {
+    if (msg) { msg.textContent = "zadej nebo vyber SSID"; setTimeout(() => msg.textContent = "", 2500); }
+    return;
+  }
+
+  try {
+    await apiPostJSON("/wifi/settings", { ssid, password });
+    if (msg) msg.textContent = "ulozeno, restart...";
+  } catch (e) {
+    console.warn("wifi save fail:", e);
+    if (msg) { msg.textContent = "ulozeni selhalo"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};

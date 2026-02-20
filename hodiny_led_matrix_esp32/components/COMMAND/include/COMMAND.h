@@ -72,3 +72,4 @@ extern void vTaskLightReadContinual(void *arg);
 extern void spiffs_init(void);
 extern void events_refresh_today(void);
 extern bool events_get_next_text(char *out, size_t out_len);
+extern bool is_night_quiet_active_now(void);

@@ -9,12 +9,20 @@
 
 #define SPIFFS_BASE_PATH "/spiffs"
 
-/* tvuj registry – zatim pouzivame jen ambient_offset,
-   ostatni promenne muzes mit ve strukture klidne dal,
-   ale do INI se zapisuji jen ty, co popises v tabulce g_cfg_descs */
+/* tvuj registry
+   runtime + perzistence dle g_cfg_descs */
 typedef struct {
     uint8_t ambient_sensor_light;  // runtime hodnota (nebudeme ji ted perzistovat)
-    int8_t  ambient_offset;        // JEDINA perzistovana polozka pro zacatek
+    int8_t  ambient_offset;
+    uint8_t time_24h;
+    uint8_t show_ambient_bar;
+    uint16_t scroll_speed;
+    uint8_t night_mode_enable;
+    uint8_t night_start_hh;
+    uint8_t night_start_mm;
+    uint8_t night_end_hh;
+    uint8_t night_end_mm;
+    uint8_t night_intensity;
 } REGISTRY_T;
 
 /* typy podporovane v INI (pro dalsi promenny do budoucna) */

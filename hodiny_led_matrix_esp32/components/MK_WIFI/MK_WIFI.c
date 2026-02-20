@@ -255,7 +255,14 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
     if( wifi_mode == WIFI_MODE_STA || wifi_mode == WIFI_MODE_APSTA ) {
 
     	mk_netif_sta = esp_netif_create_default_wifi_sta();
-//        esp_netif_set_hostname(mk_netif_sta, "hodiny");
+	esp_err_t hn_err = esp_netif_set_hostname(mk_netif_sta, "hodiny-v2");
+	if (hn_err == ESP_OK) {
+		const char *hn = NULL;
+		esp_netif_get_hostname(mk_netif_sta, &hn);
+		ESP_LOGI(TAG, "STA hostname set: %s", hn ? hn : "(null)");
+	} else {
+		ESP_LOGW(TAG, "STA hostname set failed: %s", esp_err_to_name(hn_err));
+	}
     	esp_event_handler_instance_register(IP_EVENT,
 									IP_EVENT_STA_GOT_IP,
 									&wifi_event_handler,

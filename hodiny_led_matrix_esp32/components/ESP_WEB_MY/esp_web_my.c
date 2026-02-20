@@ -7,6 +7,7 @@
 #include "esp_web_my.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_err.h"
 #include "events_web.h"
 #include <stdio.h>
 #include <string.h>
@@ -38,11 +39,18 @@ static esp_err_t cors_wrapper(httpd_req_t *req) {
 void register_api(httpd_handle_t server, const char *uri, httpd_method_t method, api_handler_t fn) {
 	static route_ctx_t ctxs[32]; // jednoduchy pool; uprav velikost dle potreby
 	static size_t used = 0;
+	if (used >= (sizeof(ctxs) / sizeof(ctxs[0]))) {
+		ESP_LOGE(TAG, "Route ctx pool full, cannot register %s (method=%d)", uri, method);
+		return;
+	}
 	route_ctx_t *ctx = &ctxs[used++];
 	ctx->fn = fn;
 
 	httpd_uri_t u = {.uri = uri, .method = method, .handler = cors_wrapper, .user_ctx = ctx};
-	httpd_register_uri_handler(server, &u);
+	esp_err_t err = httpd_register_uri_handler(server, &u);
+	if (err != ESP_OK) {
+		ESP_LOGE(TAG, "Failed to register URI %s (method=%d): %s", uri, method, esp_err_to_name(err));
+	}
 }
 
 // zavolej pri startu serveru, jednou registruje univerzalni OPTIONS
@@ -71,7 +79,7 @@ void web_server_start(void) {
 	httpd_handle_t server = NULL;
 	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 	config.uri_match_fn = httpd_uri_match_wildcard;
-	config.max_uri_handlers = 16;
+	config.max_uri_handlers = 32;
 	config.stack_size = 8192;
 	// dulezite proti zablokovani accept()
 	config.lru_purge_enable = true; // vyhodi nejstarsi spojeni kdyz dochazi sloty

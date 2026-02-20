@@ -1,122 +1,256 @@
 /*
  * watch_setting.c
  *
- *  Created on: 3. 8. 2025
- *      Author: marcel
+ * User settings API (clock + display).
  */
 
 #include "watch_setting.h"
-#include "../../main/main.h"
-#include "../MY_MAX7219/include/MY_MAX7219.h"
-#include "esp_http_server.h"
-#include "esp_log.h"
-#include "system_web.h"
-#include <stdint.h>
 
-#include "watch_setting.h"
+#include "../../main/main.h"
+#include "../CONFIG/include/CONFIG.h"
+#include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "esp_system.h"
 #include "esp_log.h"
 #include "esp_web_my.h"
+#include "system_web.h"
+#include "esp_wifi.h"
+#include "nvs.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
 #include <cJSON.h>
-#include "../CONFIG/include/CONFIG.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <time.h>
+#include <stdlib.h>
+#include <string.h>
 
 static const char *TAG = "WATCH_SETTING";
+#define NVS_NS "storage"
 
-#define intensity_lo -15
-#define intensity_hi 15
+#define INTENSITY_LO -15
+#define INTENSITY_HI 15
 
-// helper na omezovani hodnoty do rozsahu
 static inline int clamp_int(int v, int lo, int hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
 }
 
+static bool is_in_night_window(int hour_now, int min_now, int start_hh, int start_mm, int end_hh, int end_mm) {
+    int now = hour_now * 60 + min_now;
+    int start = start_hh * 60 + start_mm;
+    int end = end_hh * 60 + end_mm;
+    if (start == end) return true;
+    if (start < end) return (now >= start && now < end);
+    return (now >= start || now < end); // cross-midnight
+}
 
-// Handler pro získání ambient hodnoty
-// Handler pro ziskani ambient hodnoty + offsetu
+static void apply_current_intensity(void) {
+    time_t now = 0;
+    struct tm tm_now = {0};
+    time(&now);
+    localtime_r(&now, &tm_now);
+
+    int corrected = registry.ambient_sensor_light + registry.ambient_offset;
+    corrected = clamp_int(corrected, 0, INTENSITY_HI); // MAX7219 0..15
+
+    if (registry.night_mode_enable &&
+        is_in_night_window(tm_now.tm_hour, tm_now.tm_min,
+                           registry.night_start_hh, registry.night_start_mm,
+                           registry.night_end_hh, registry.night_end_mm)) {
+        corrected = clamp_int(registry.night_intensity, 0, INTENSITY_HI);
+    }
+
+    max7219_intensity_set((uint8_t)corrected);
+}
+
+static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJSON **out_root) {
+    size_t to_read = req->content_len;
+    if (to_read >= buf_size) to_read = buf_size - 1;
+
+    size_t got = 0;
+    while (got < to_read) {
+        int r = httpd_req_recv(req, buf + got, to_read - got);
+        if (r <= 0) return ESP_FAIL;
+        got += (size_t)r;
+    }
+    buf[got] = '\0';
+
+    cJSON *root = cJSON_Parse(buf);
+    if (!root || !cJSON_IsObject(root)) {
+        if (root) cJSON_Delete(root);
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_sendstr(req, "invalid json");
+        return ESP_FAIL;
+    }
+    *out_root = root;
+    return ESP_OK;
+}
+
+static esp_err_t send_clock_settings_json(httpd_req_t *req) {
+    char json[256];
+    int n = snprintf(json,
+                     sizeof(json),
+                     "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"scroll_speed\":%u,"
+                     "\"night_mode_enable\":%s,\"night_start_hh\":%u,\"night_start_mm\":%u,"
+                     "\"night_end_hh\":%u,\"night_end_mm\":%u,"
+                     "\"night_intensity\":%u,\"ambient_offset\":%d}",
+                     registry.time_24h ? "true" : "false",
+                     registry.show_ambient_bar ? "true" : "false",
+                     (unsigned)registry.scroll_speed,
+                     registry.night_mode_enable ? "true" : "false",
+                     (unsigned)registry.night_start_hh,
+                     (unsigned)registry.night_start_mm,
+                     (unsigned)registry.night_end_hh,
+                     (unsigned)registry.night_end_mm,
+                     (unsigned)registry.night_intensity,
+                     (int)registry.ambient_offset);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_send(req, json, n);
+    return ESP_OK;
+}
+
+static bool json_get_bool01(cJSON *root, const char *key, uint8_t *out, bool *changed) {
+    cJSON *it = cJSON_GetObjectItem(root, key);
+    if (!it) return true;
+    if (cJSON_IsBool(it)) {
+        *out = cJSON_IsTrue(it) ? 1 : 0;
+        *changed = true;
+        return true;
+    }
+    if (cJSON_IsNumber(it) && (it->valueint == 0 || it->valueint == 1)) {
+        *out = (uint8_t)it->valueint;
+        *changed = true;
+        return true;
+    }
+    return false;
+}
+
+static bool json_get_int_range(cJSON *root, const char *key, int *out, int lo, int hi, bool *changed) {
+    cJSON *it = cJSON_GetObjectItem(root, key);
+    if (!it) return true;
+    if (!cJSON_IsNumber(it)) return false;
+    int v = it->valueint;
+    if (v < lo || v > hi) return false;
+    *out = v;
+    *changed = true;
+    return true;
+}
+
+// GET /ambient.json
 static esp_err_t ambient_light_handler(httpd_req_t *req) {
     char json[128];
 
     uint8_t amb = registry.ambient_sensor_light;
     int off = registry.ambient_offset;
-
-    // jednoduchy clamp do 0..15, stejne jako pri nastavovani
     int intensity = amb + off;
-    intensity = clamp_int(intensity, intensity_lo, intensity_hi);
+    intensity = clamp_int(intensity, INTENSITY_LO, INTENSITY_HI);
 
-
-    // ted vracime i ambient_offset (na to ceka initWatchSetting())
-    snprintf(json, sizeof(json),
+    snprintf(json,
+             sizeof(json),
              "{\"ambient_sensor_light\": %u, \"ambient_offset\": %d, \"intensity\": %d}",
-             (unsigned)amb, off, intensity);
+             (unsigned)amb,
+             off,
+             intensity);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, json, HTTPD_RESP_USE_STRLEN);
     return ESP_OK;
 }
 
-// Handler pro nastaveni offsetu ambient intenzity
-
-
-// POST /set_ambient_offset  body: {"offset": <int>}
-static esp_err_t set_ambient_offset_handler(httpd_req_t *req)
-{
-    // precti cele telo (pozor: httpd_req_recv muze vracet po castech)
-    char buf[128]; // staci; {"offset":-15} ma par bajtu
-    size_t to_read = req->content_len;
-    if (to_read >= sizeof(buf)) to_read = sizeof(buf) - 1;
-
-    size_t got = 0;
-    while (got < to_read) {
-        int r = httpd_req_recv(req, buf + got, to_read - got);
-        if (r <= 0) {
-            // timeout nebo chyba; client zavrel spojeni
-            return ESP_FAIL;
-        }
-	got += (size_t)r;
-    }
-    buf[got] = '\0';
-
-    // parse JSON
-    cJSON *root = cJSON_Parse(buf);
-    if (!root) {
-	httpd_resp_set_status(req, "400 Bad Request");
-	httpd_resp_sendstr(req, "invalid json");
-	return ESP_OK;
-    }
+// POST /set_ambient_offset body: {"offset": <int>}
+static esp_err_t set_ambient_offset_handler(httpd_req_t *req) {
+    char buf[128];
+    cJSON *root = NULL;
+    if (read_json_body(req, buf, sizeof(buf), &root) != ESP_OK) return ESP_OK;
 
     cJSON *offset = cJSON_GetObjectItem(root, "offset");
     if (!offset || !cJSON_IsNumber(offset)) {
-	cJSON_Delete(root);
-	httpd_resp_set_status(req, "400 Bad Request");
-	httpd_resp_sendstr(req, "missing offset");
-	return ESP_OK;
+        cJSON_Delete(root);
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_sendstr(req, "missing offset");
+        return ESP_OK;
     }
 
-    // uloz a prepocti intenzitu
-    int new_off = clamp_int(offset->valueint, intensity_lo, intensity_hi); // slider mas -15..15
-    registry.ambient_offset = new_off;
+    int new_off = clamp_int(offset->valueint, INTENSITY_LO, INTENSITY_HI);
+    registry.ambient_offset = (int8_t)new_off;
+    apply_current_intensity();
 
     int corrected = registry.ambient_sensor_light + registry.ambient_offset;
-    corrected = clamp_int(corrected, 0, intensity_hi); // MAX7219 0..15
-    max7219_intensity_set((uint8_t)corrected);
-
-    ESP_LOGI(TAG, "Nastaven ambient_offset: %d, intensity: %d", registry.ambient_offset, corrected);
+    corrected = clamp_int(corrected, 0, INTENSITY_HI);
+    ESP_LOGI(TAG, "Ambient offset=%d intensity=%d", registry.ambient_offset, corrected);
 
     cJSON_Delete(root);
-
-    // vrat JSON odpoved (lepsi pro FE nez plain "OK")
     httpd_resp_set_type(req, "application/json");
-    // pokud mas univerzalni add_cors(), uz se o hlavicky stara
     char resp[96];
-    int n = snprintf(resp, sizeof(resp), "{\"ok\":true,\"ambient_offset\":%d,\"intensity\":%d}", registry.ambient_offset, corrected);
+    int n = snprintf(resp,
+                     sizeof(resp),
+                     "{\"ok\":true,\"ambient_offset\":%d,\"intensity\":%d}",
+                     registry.ambient_offset,
+                     corrected);
     httpd_resp_send(req, resp, n);
     return ESP_OK;
 }
 
-// --- ulozit vsechny popisane polozky do config.ini ---
-static esp_err_t config_save_handler(httpd_req_t *req)
-{
+// GET /clock/settings
+static esp_err_t clock_settings_get_handler(httpd_req_t *req) { return send_clock_settings_json(req); }
+
+// POST /clock/settings (partial update + validation)
+static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
+    char buf[512];
+    cJSON *root = NULL;
+    if (read_json_body(req, buf, sizeof(buf), &root) != ESP_OK) return ESP_OK;
+
+    bool changed = false;
+    uint8_t bval = 0;
+    int ival = 0;
+
+    if (!json_get_bool01(root, "time_24h", &bval, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "time_24h")) registry.time_24h = bval;
+
+    if (!json_get_bool01(root, "show_ambient_bar", &bval, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "show_ambient_bar")) registry.show_ambient_bar = bval;
+
+    if (!json_get_int_range(root, "scroll_speed", &ival, 50, 300, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "scroll_speed")) registry.scroll_speed = (uint16_t)ival;
+
+    if (!json_get_bool01(root, "night_mode_enable", &bval, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "night_mode_enable")) registry.night_mode_enable = bval;
+
+    if (!json_get_int_range(root, "night_start_hh", &ival, 0, 23, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "night_start_hh")) registry.night_start_hh = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "night_start_mm", &ival, 0, 59, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "night_start_mm")) registry.night_start_mm = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "night_end_hh", &ival, 0, 23, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "night_end_hh")) registry.night_end_hh = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "night_end_mm", &ival, 0, 59, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "night_end_mm")) registry.night_end_mm = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "night_intensity", &ival, 0, 15, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "night_intensity")) registry.night_intensity = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "ambient_offset", &ival, INTENSITY_LO, INTENSITY_HI, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "ambient_offset")) registry.ambient_offset = (int8_t)ival;
+
+    apply_current_intensity();
+    cJSON_Delete(root);
+    return send_clock_settings_json(req);
+
+bad_request:
+    cJSON_Delete(root);
+    httpd_resp_set_status(req, "400 Bad Request");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid value or range\"}");
+    return ESP_OK;
+}
+
+// POST /config/save and /clock/settings/save
+static esp_err_t config_save_handler(httpd_req_t *req) {
     esp_err_t r = config_save();
     if (r != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save failed");
@@ -125,10 +259,136 @@ static esp_err_t config_save_handler(httpd_req_t *req)
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
-void register_watch_setting_handlers(httpd_handle_t server) {
-    register_api(server, "/ambient.json",        HTTP_GET,  ambient_light_handler);
-    register_api(server, "/set_ambient_offset",  HTTP_POST, set_ambient_offset_handler);
-    register_api(server, "/config/save", HTTP_POST, config_save_handler);
-    // preflight OPTIONS je globalni; lokalni OPTIONS uz neni treba
+static void delayed_restart_task(void *arg) {
+    vTaskDelay(pdMS_TO_TICKS(800));
+    esp_restart();
 }
 
+// GET /wifi/scan
+static esp_err_t wifi_scan_handler(httpd_req_t *req) {
+    wifi_scan_config_t scan_cfg = {
+        .ssid = 0,
+        .bssid = 0,
+        .channel = 0,
+        .show_hidden = 0,
+        .scan_type = WIFI_SCAN_TYPE_ACTIVE,
+        .scan_time.active.min = 120,
+        .scan_time.active.max = 150,
+    };
+
+    esp_err_t err = esp_wifi_scan_start(&scan_cfg, true);
+    if (err != ESP_OK) {
+        httpd_resp_set_status(req, "500 Internal Server Error");
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"scan failed\"}");
+        return ESP_OK;
+    }
+
+    uint16_t ap_num = 0;
+    esp_wifi_scan_get_ap_num(&ap_num);
+    if (ap_num > 20) ap_num = 20;
+
+    wifi_ap_record_t ap_records[20];
+    memset(ap_records, 0, sizeof(ap_records));
+    if (ap_num > 0) {
+        err = esp_wifi_scan_get_ap_records(&ap_num, ap_records);
+        if (err != ESP_OK) {
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            httpd_resp_set_type(req, "application/json");
+            httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"scan records failed\"}");
+            return ESP_OK;
+        }
+    }
+
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_CreateArray();
+    if (!root || !arr) {
+        if (root) cJSON_Delete(root);
+        if (arr) cJSON_Delete(arr);
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json oom");
+    }
+    cJSON_AddBoolToObject(root, "ok", true);
+    cJSON_AddItemToObject(root, "networks", arr);
+
+    for (uint16_t i = 0; i < ap_num; ++i) {
+        if (ap_records[i].ssid[0] == '\0') continue;
+        cJSON *it = cJSON_CreateObject();
+        if (!it) continue;
+        cJSON_AddStringToObject(it, "ssid", (const char *)ap_records[i].ssid);
+        cJSON_AddNumberToObject(it, "rssi", ap_records[i].rssi);
+        cJSON_AddNumberToObject(it, "channel", ap_records[i].primary);
+        cJSON_AddItemToArray(arr, it);
+    }
+
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json encode");
+
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t send_err = httpd_resp_sendstr(req, json);
+    free(json);
+    return send_err;
+}
+
+// POST /wifi/settings { "ssid":"...", "password":"..." }
+static esp_err_t wifi_settings_post_handler(httpd_req_t *req) {
+    char buf[256];
+    cJSON *root = NULL;
+    if (read_json_body(req, buf, sizeof(buf), &root) != ESP_OK) return ESP_OK;
+
+    cJSON *ssid_j = cJSON_GetObjectItem(root, "ssid");
+    cJSON *pass_j = cJSON_GetObjectItem(root, "password");
+    if (!cJSON_IsString(ssid_j) || !ssid_j->valuestring) {
+        cJSON_Delete(root);
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"ssid required\"}");
+        return ESP_OK;
+    }
+    const char *ssid = ssid_j->valuestring;
+    const char *pass = (cJSON_IsString(pass_j) && pass_j->valuestring) ? pass_j->valuestring : "";
+
+    size_t ssid_len = strlen(ssid);
+    size_t pass_len = strlen(pass);
+    if (ssid_len == 0 || ssid_len > 32 || pass_len > 63) {
+        cJSON_Delete(root);
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid ssid/password length\"}");
+        return ESP_OK;
+    }
+
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "nvs open failed");
+    }
+    err = nvs_set_str(h, "WIFI_SSID", ssid);
+    if (err == ESP_OK) err = nvs_set_str(h, "WIFI_PASS", pass);
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    cJSON_Delete(root);
+
+    if (err != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "nvs save failed");
+    }
+
+    ESP_LOGI(TAG, "WiFi updated, restart scheduled");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"ok\":true,\"restart\":true}");
+    xTaskCreate(delayed_restart_task, "wifi_rst", 2048, NULL, 1, NULL);
+    return ESP_OK;
+}
+
+void register_watch_setting_handlers(httpd_handle_t server) {
+    register_api(server, "/ambient.json", HTTP_GET, ambient_light_handler);
+    register_api(server, "/set_ambient_offset", HTTP_POST, set_ambient_offset_handler);
+    register_api(server, "/config/save", HTTP_POST, config_save_handler);
+
+    register_api(server, "/clock/settings", HTTP_GET, clock_settings_get_handler);
+    register_api(server, "/clock/settings", HTTP_POST, clock_settings_post_handler);
+    register_api(server, "/clock/settings/save", HTTP_POST, config_save_handler);
+    register_api(server, "/wifi/scan", HTTP_GET, wifi_scan_handler);
+    register_api(server, "/wifi/settings", HTTP_POST, wifi_settings_post_handler);
+}
