@@ -523,6 +523,14 @@ input[type="text"]:focus {
   font-size: 1rem;
 }
 
+.watch-settings-page .ws-msg-inline {
+  min-height: 0;
+  margin-top: 8px;
+  margin-bottom: 0;
+  font-size: 0.92rem;
+  opacity: 0.9;
+}
+
 @media (min-width: 700px) {
   .watch-settings-page {
     padding: 20px 22px 28px;

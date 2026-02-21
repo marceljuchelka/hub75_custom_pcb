@@ -29,6 +29,8 @@ static const REGISTRY_T default_registry = {
     .night_end_hh         = 6,
     .night_end_mm         = 0,
     .night_intensity      = 1,
+    .dst_mode             = DST_MODE_EU,
+    .tz_rule              = TZ_RULE_EU,
 };
 
 /* === TRIM pomocne funkce === */
@@ -57,6 +59,8 @@ const cfg_desc_t g_cfg_descs[] = {
     { "night_end_hh",      CFG_U8,  offsetof(REGISTRY_T, night_end_hh),      0,     23, 0 },
     { "night_end_mm",      CFG_U8,  offsetof(REGISTRY_T, night_end_mm),      0,     59, 0 },
     { "night_intensity",   CFG_U8,  offsetof(REGISTRY_T, night_intensity),   0,     15, 0 },
+    { "dst_mode",          CFG_U8,  offsetof(REGISTRY_T, dst_mode),           DST_MODE_OFF, DST_MODE_CUSTOM, 0 },
+    { "tz_rule",           CFG_STR, offsetof(REGISTRY_T, tz_rule),            0,     0,  TZ_RULE_MAX_LEN },
     /* priklad do budoucna:
        { "display_brightness", CFG_U8, offsetof(REGISTRY_T, display_brightness), 0, 15, 0 },
        { "device_name",        CFG_STR, offsetof(REGISTRY_T, device_name),  0, 0,  8 },  // pro char[9]

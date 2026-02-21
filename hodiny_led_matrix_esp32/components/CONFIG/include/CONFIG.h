@@ -8,6 +8,14 @@
 #include "esp_err.h"
 
 #define SPIFFS_BASE_PATH "/spiffs"
+#define TZ_RULE_MAX_LEN 63
+
+#define DST_MODE_OFF    0
+#define DST_MODE_EU     1
+#define DST_MODE_CUSTOM 2
+
+#define TZ_RULE_STD "CET-1"
+#define TZ_RULE_EU  "CET-1CEST,M3.5.0/2,M10.5.0/3"
 
 /* tvuj registry
    runtime + perzistence dle g_cfg_descs */
@@ -23,6 +31,8 @@ typedef struct {
     uint8_t night_end_hh;
     uint8_t night_end_mm;
     uint8_t night_intensity;
+    uint8_t dst_mode;
+    char tz_rule[TZ_RULE_MAX_LEN + 1];
 } REGISTRY_T;
 
 /* typy podporovane v INI (pro dalsi promenny do budoucna) */

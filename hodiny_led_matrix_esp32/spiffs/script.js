@@ -741,6 +741,104 @@ document.addEventListener('DOMContentLoaded', () => {
 let _ambientSaveTimerV2 = null;
 let _clockSettingsSaveTimerV2 = null;
 
+function getLastSundayOfMonth(year, monthIndex) {
+  const d = new Date(year, monthIndex + 1, 0); // posledni den mesice
+  const day = d.getDay(); // 0=Ne..6=So
+  d.setDate(d.getDate() - day); // posun na posledni nedeli
+  return d;
+}
+
+function formatDateCzShort(d) {
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
+
+function formatHm(hour, min) {
+  return `${String(hour).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
+
+function getNthWeekdayOfMonth(year, monthIndex, week, weekday) {
+  if (week === 5) {
+    const d = new Date(year, monthIndex + 1, 0); // posledni den mesice
+    const delta = (d.getDay() - weekday + 7) % 7;
+    d.setDate(d.getDate() - delta);
+    return d;
+  }
+  const first = new Date(year, monthIndex, 1);
+  const offset = (weekday - first.getDay() + 7) % 7;
+  const day = 1 + offset + (week - 1) * 7;
+  const d = new Date(year, monthIndex, day);
+  if (d.getMonth() !== monthIndex) return null;
+  return d;
+}
+
+function parsePosixMRule(ruleText) {
+  const m = /^M(\d{1,2})\.(\d)\.(\d)(?:\/(\d{1,2})(?::(\d{1,2}))?)?$/.exec(String(ruleText || "").trim());
+  if (!m) return null;
+  const month = parseInt(m[1], 10);
+  const week = parseInt(m[2], 10);
+  const weekday = parseInt(m[3], 10);
+  const hour = (m[4] != null) ? parseInt(m[4], 10) : 2;
+  const min = (m[5] != null) ? parseInt(m[5], 10) : 0;
+
+  if (month < 1 || month > 12) return null;
+  if (week < 1 || week > 5) return null;
+  if (weekday < 0 || weekday > 6) return null;
+  if (hour < 0 || hour > 23) return null;
+  if (min < 0 || min > 59) return null;
+  return { month, week, weekday, hour, min };
+}
+
+function parseCustomDstTransitions(tzRule, year) {
+  const parts = String(tzRule || "").split(",");
+  if (parts.length < 3) return null;
+
+  const startRule = parsePosixMRule(parts[parts.length - 2]);
+  const endRule = parsePosixMRule(parts[parts.length - 1]);
+  if (!startRule || !endRule) return null;
+
+  const startDate = getNthWeekdayOfMonth(year, startRule.month - 1, startRule.week, startRule.weekday);
+  const endDate = getNthWeekdayOfMonth(year, endRule.month - 1, endRule.week, endRule.weekday);
+  if (!startDate || !endDate) return null;
+
+  return {
+    startDate,
+    startHour: startRule.hour,
+    startMin: startRule.min,
+    endDate,
+    endHour: endRule.hour,
+    endMin: endRule.min
+  };
+}
+
+function buildDstHintByMode(mode, tzRule) {
+  if (mode === 0) {
+    return "Rezim bez zmeny casu: letni/zimni prechod je vypnuty.";
+  }
+  if (mode === 2) {
+    const year = new Date().getFullYear();
+    const parsed = parseCustomDstTransitions(tzRule, year);
+    if (!parsed) {
+      return "Vlastni pravidlo: nelze spocitat datum (podporeno M...,..., napr. CET-1CEST,M3.5.0/2,M10.5.0/3).";
+    }
+    return `Vlastni ${year}: letni cas ${formatDateCzShort(parsed.startDate)} ve ${formatHm(parsed.startHour, parsed.startMin)}, zimni cas ${formatDateCzShort(parsed.endDate)} ve ${formatHm(parsed.endHour, parsed.endMin)}.`;
+  }
+
+  const year = new Date().getFullYear();
+  const start = getLastSundayOfMonth(year, 2);   // brezen
+  const end = getLastSundayOfMonth(year, 9);     // rijen
+  return `EU ${year}: letni cas ${formatDateCzShort(start)} ve 02:00, zimni cas ${formatDateCzShort(end)} ve 03:00.`;
+}
+
+function updateDstHintText(dstModeEl, tzRuleEl, dstHintEl) {
+  if (!dstModeEl || !dstHintEl) return;
+  const mode = parseInt(dstModeEl.value || "1", 10);
+  const rule = tzRuleEl ? String(tzRuleEl.value || "") : "";
+  dstHintEl.textContent = buildDstHintByMode(mode, rule);
+}
+
 function scheduleClockSettingsPatchV2(patch, delay = 300) {
   clearTimeout(_clockSettingsSaveTimerV2);
   _clockSettingsSaveTimerV2 = setTimeout(() => {
@@ -760,6 +858,9 @@ function bindClockSettingsControlsV2() {
   const nightEndMin = document.getElementById("nightEndMin");
   const nightIntensity = document.getElementById("nightIntensity");
   const nightIntensityLabel = document.getElementById("nightIntensityLabel");
+  const dstMode = document.getElementById("dstMode");
+  const tzRule = document.getElementById("tzRule");
+  const dstHint = document.getElementById("dstHint");
 
   if (time24h) time24h.addEventListener("change", () => scheduleClockSettingsPatchV2({ time_24h: !!time24h.checked }));
   if (showAmbientBar) showAmbientBar.addEventListener("change", () => scheduleClockSettingsPatchV2({ show_ambient_bar: !!showAmbientBar.checked }));
@@ -779,6 +880,26 @@ function bindClockSettingsControlsV2() {
     nightIntensity.addEventListener("input", () => { nightIntensityLabel.textContent = String(nightIntensity.value); });
     nightIntensity.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_intensity: parseInt(nightIntensity.value, 10) }));
   }
+
+  if (dstMode) {
+    dstMode.addEventListener("change", () => {
+      const mode = parseInt(dstMode.value, 10);
+      if (tzRule) tzRule.disabled = (mode !== 2);
+      updateDstHintText(dstMode, tzRule, dstHint);
+      scheduleClockSettingsPatchV2({ dst_mode: mode });
+    });
+  }
+  if (tzRule) {
+    tzRule.addEventListener("input", () => {
+      updateDstHintText(dstMode, tzRule, dstHint);
+    });
+    tzRule.addEventListener("change", () => {
+      const value = String(tzRule.value || "").trim();
+      if (!value) return;
+      updateDstHintText(dstMode, tzRule, dstHint);
+      scheduleClockSettingsPatchV2({ tz_rule: value }, 100);
+    });
+  }
 }
 
 function applyClockSettingsToUiV2(data) {
@@ -793,6 +914,9 @@ function applyClockSettingsToUiV2(data) {
   const nightEndMin = document.getElementById("nightEndMin");
   const nightIntensity = document.getElementById("nightIntensity");
   const nightIntensityLabel = document.getElementById("nightIntensityLabel");
+  const dstMode = document.getElementById("dstMode");
+  const tzRule = document.getElementById("tzRule");
+  const dstHint = document.getElementById("dstHint");
 
   if (time24h && data.time_24h != null) time24h.checked = !!data.time_24h;
   if (showAmbientBar && data.show_ambient_bar != null) showAmbientBar.checked = !!data.show_ambient_bar;
@@ -809,6 +933,16 @@ function applyClockSettingsToUiV2(data) {
     nightIntensity.value = String(data.night_intensity);
     if (nightIntensityLabel) nightIntensityLabel.textContent = String(data.night_intensity);
   }
+  if (dstMode && data.dst_mode != null) {
+    dstMode.value = String(data.dst_mode);
+  }
+  if (tzRule && data.tz_rule != null) {
+    tzRule.value = String(data.tz_rule || "");
+  }
+  if (tzRule && dstMode) {
+    tzRule.disabled = (parseInt(dstMode.value || "1", 10) !== 2);
+  }
+  updateDstHintText(dstMode, tzRule, dstHint);
 }
 
 window.initWatchSetting = async function () {
