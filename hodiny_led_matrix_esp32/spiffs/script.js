@@ -583,7 +583,6 @@ window.EventsManager = {
   formatDate: function(dateStr) {
     const date = new Date(dateStr + 'T00:00:00');
     return date.toLocaleDateString('cs-CZ', {
-      weekday: 'long',
       month: 'long',
       day: 'numeric'
     });
