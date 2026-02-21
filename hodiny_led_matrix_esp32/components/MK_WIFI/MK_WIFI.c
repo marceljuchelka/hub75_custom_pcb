@@ -45,6 +45,7 @@
 #include "esp_log.h"
 
 #include <time.h>
+#include <ctype.h>
 #include "lwip/apps/sntp.h"
 #include "esp_mac.h"
 #include <sys/time.h>
@@ -116,7 +117,37 @@ uint8_t get_sta_ip_state( void ) {
 
 #if USE_SNTP == 1
 
+static bool mk_tz_rule_is_safe(const char *s) {
+	if (!s) return false;
+	size_t len = strnlen(s, TZ_RULE_MAX_LEN + 2);
+	if (len == 0 || len > TZ_RULE_MAX_LEN) return false;
+	for (size_t i = 0; i < len; ++i) {
+		unsigned char c = (unsigned char)s[i];
+		if (isalnum(c)) continue;
+		if (c == '+' || c == '-' || c == ',' || c == '.' || c == '/' || c == ':' || c == '_') continue;
+		return false;
+	}
+	return true;
+}
+
 /* inicjalizacja SNTP ze sterefą czasową dla Polski, i synchronizacja czasu co godzinę */
+const char *mk_get_active_tz_rule(void) {
+	if (registry.dst_mode == DST_MODE_OFF) {
+		return TZ_RULE_STD;
+	}
+	if (registry.dst_mode == DST_MODE_CUSTOM && mk_tz_rule_is_safe(registry.tz_rule)) {
+		return registry.tz_rule;
+	}
+	return TZ_RULE_EU;
+}
+
+void mk_apply_timezone_from_registry(void) {
+	const char *tz = mk_get_active_tz_rule();
+	setenv("TZ", tz, 1);
+	tzset();
+	ESP_LOGI(TAG, "Time zone set: %s", tz);
+}
+
 void mk_sntp_init( char * sntp_srv ) {
 
 	sntp_stop();
@@ -129,8 +160,7 @@ void mk_sntp_init( char * sntp_srv ) {
 
     sntp_init();
 
-	setenv("TZ", CZ_TIME_ZONE, 1);
-	tzset();
+	mk_apply_timezone_from_registry();
 }
 
 

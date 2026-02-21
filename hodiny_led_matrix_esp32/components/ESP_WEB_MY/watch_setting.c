@@ -25,9 +25,12 @@
 #include <time.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 static const char *TAG = "WATCH_SETTING";
 #define NVS_NS "storage"
+extern void mk_apply_timezone_from_registry(void);
+static bool is_valid_tz_rule(const char *s);
 
 #define INTENSITY_LO -15
 #define INTENSITY_HI 15
@@ -90,13 +93,15 @@ static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJ
 }
 
 static esp_err_t send_clock_settings_json(httpd_req_t *req) {
-    char json[256];
+    char json[512];
+    const char *tz_rule_out = is_valid_tz_rule(registry.tz_rule) ? registry.tz_rule : TZ_RULE_EU;
     int n = snprintf(json,
                      sizeof(json),
                      "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"scroll_speed\":%u,"
                      "\"night_mode_enable\":%s,\"night_start_hh\":%u,\"night_start_mm\":%u,"
                      "\"night_end_hh\":%u,\"night_end_mm\":%u,"
-                     "\"night_intensity\":%u,\"ambient_offset\":%d}",
+                     "\"night_intensity\":%u,\"ambient_offset\":%d,"
+                     "\"dst_mode\":%u,\"tz_rule\":\"%s\"}",
                      registry.time_24h ? "true" : "false",
                      registry.show_ambient_bar ? "true" : "false",
                      (unsigned)registry.scroll_speed,
@@ -106,7 +111,9 @@ static esp_err_t send_clock_settings_json(httpd_req_t *req) {
                      (unsigned)registry.night_end_hh,
                      (unsigned)registry.night_end_mm,
                      (unsigned)registry.night_intensity,
-                     (int)registry.ambient_offset);
+                     (int)registry.ambient_offset,
+                     (unsigned)registry.dst_mode,
+                     tz_rule_out);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, json, n);
     return ESP_OK;
@@ -136,6 +143,32 @@ static bool json_get_int_range(cJSON *root, const char *key, int *out, int lo, i
     if (v < lo || v > hi) return false;
     *out = v;
     *changed = true;
+    return true;
+}
+
+static bool json_get_string(cJSON *root, const char *key, char *out, size_t out_size, bool *changed) {
+    cJSON *it = cJSON_GetObjectItem(root, key);
+    if (!it) return true;
+    if (!cJSON_IsString(it) || !it->valuestring) return false;
+    size_t len = strnlen(it->valuestring, out_size);
+    if (len >= out_size) return false;
+    memcpy(out, it->valuestring, len);
+    out[len] = '\0';
+    *changed = true;
+    return true;
+}
+
+static bool is_valid_tz_rule(const char *s) {
+    if (!s) return false;
+    size_t len = strnlen(s, TZ_RULE_MAX_LEN + 2);
+    if (len == 0 || len > TZ_RULE_MAX_LEN) return false;
+
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)s[i];
+        if (isalnum(c)) continue;
+        if (c == '+' || c == '-' || c == ',' || c == '.' || c == '/' || c == ':' || c == '_') continue;
+        return false;
+    }
     return true;
 }
 
@@ -237,7 +270,21 @@ static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
     if (!json_get_int_range(root, "ambient_offset", &ival, INTENSITY_LO, INTENSITY_HI, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "ambient_offset")) registry.ambient_offset = (int8_t)ival;
 
+    if (!json_get_int_range(root, "dst_mode", &ival, DST_MODE_OFF, DST_MODE_CUSTOM, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "dst_mode")) registry.dst_mode = (uint8_t)ival;
+
+    char tz_rule[TZ_RULE_MAX_LEN + 1] = {0};
+    bool tz_changed = false;
+    if (!json_get_string(root, "tz_rule", tz_rule, sizeof(tz_rule), &tz_changed)) goto bad_request;
+    if (tz_changed) {
+        if (!is_valid_tz_rule(tz_rule)) goto bad_request;
+        strncpy(registry.tz_rule, tz_rule, sizeof(registry.tz_rule) - 1);
+        registry.tz_rule[sizeof(registry.tz_rule) - 1] = '\0';
+    }
+    if (registry.dst_mode == DST_MODE_CUSTOM && !is_valid_tz_rule(registry.tz_rule)) goto bad_request;
+
     apply_current_intensity();
+    mk_apply_timezone_from_registry();
     cJSON_Delete(root);
     return send_clock_settings_json(req);
 

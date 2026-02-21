@@ -31,6 +31,17 @@
         <input type="range" id="scrollSpeed" min="50" max="300" value="100">
         <span id="scrollSpeedLabel" class="ws-value-pill">100</span>
       </div>
+
+      <label for="dstMode">Letni/zimni cas</label>
+      <select id="dstMode">
+        <option value="1">EU automaticky</option>
+        <option value="0">Bez zmeny casu</option>
+        <option value="2">Vlastni pravidlo (pokrocile)</option>
+      </select>
+
+      <label for="tzRule">Vlastni TZ pravidlo (POSIX)</label>
+      <input type="text" id="tzRule" maxlength="63" placeholder="napr. CET-1CEST,M3.5.0/2,M10.5.0/3">
+      <p id="dstHint" class="ws-msg ws-msg-inline">EU: letni cas zacina posledni nedeli v breznu ve 02:00, zimni cas posledni nedeli v rijnu ve 03:00.</p>
     </section>
 
     <section class="ws-card">

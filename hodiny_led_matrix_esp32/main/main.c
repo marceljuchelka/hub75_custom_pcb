@@ -361,8 +361,9 @@ void app_main(void) {
 	 ***********************************************	*/
 	spiffs_init();
 
-	/* konfigurace – kontrola config.ini, vytvoreni/nacteni */
+	/* konfigurace - kontrola config.ini, vytvoreni/nacteni */
 	config_init();
+	mk_apply_timezone_from_registry();
 	events_refresh_today();
 
 	// >>> FS OTA: zpracuj flag nastaveny po FW OTA

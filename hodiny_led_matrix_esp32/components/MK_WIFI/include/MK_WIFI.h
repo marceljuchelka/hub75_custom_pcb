@@ -169,7 +169,9 @@ extern void smartconfig_task(void * parm);
 
 #if USE_SNTP == 1
 	/* inicjalizacja SNTP ze sterefą czasową dla Polski, i synchronizacja czasu co godzinę */
-	extern void mk_sntp_init( char * sntp_srv );
+		extern void mk_sntp_init( char * sntp_srv );
+		extern const char *mk_get_active_tz_rule(void);
+		extern void mk_apply_timezone_from_registry(void);
 #endif
 
 
