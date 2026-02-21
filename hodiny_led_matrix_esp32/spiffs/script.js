@@ -583,7 +583,6 @@ window.EventsManager = {
     const date = new Date(dateStr + 'T00:00:00');
     return date.toLocaleDateString('cs-CZ', {
       weekday: 'long',
-      year: 'numeric',
       month: 'long',
       day: 'numeric'
     });
@@ -653,7 +652,8 @@ window.EventsManager = {
     monthYear.textContent = `${monthNames[month]}`;
 
     // Zjistit první den měsíce a počet dní
-    const firstDay = new Date(year, month, 1).getDay() - 1;
+    // JS: 0=Ne..6=So, UI: 0=Po..6=Ne
+    const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const daysInPrevMonth = new Date(year, month, 0).getDate();
 

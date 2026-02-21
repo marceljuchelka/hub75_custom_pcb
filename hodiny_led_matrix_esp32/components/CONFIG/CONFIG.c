@@ -123,6 +123,7 @@ esp_err_t config_load(void) {
     }
 
     char line[256];
+    int loaded_keys = 0;
     while (fgets(line, sizeof(line), f)) {
         trim(line);
         if (line[0] == '\0' || line[0] == ';' || line[0] == '#') continue;
@@ -187,9 +188,14 @@ esp_err_t config_load(void) {
         default:
             break;
         }
+        loaded_keys++;
     }
 
     fclose(f);
+    if (loaded_keys == 0) {
+        ESP_LOGW(TAG, "config.ini je prazdny nebo bez znamych klicu");
+        return ESP_FAIL;
+    }
     ESP_LOGI(TAG, "config.ini nacten");
     return ESP_OK;
 }
