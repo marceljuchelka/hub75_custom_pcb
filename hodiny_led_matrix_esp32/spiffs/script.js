@@ -955,8 +955,25 @@ window.initWatchSetting = async function () {
 
     applyClockSettingsToUiV2(data);
     bindClockSettingsControlsV2();
+    loadCurrentWifiInfo();
   } catch (e) {
     console.warn("nelze nacist /clock/settings:", e);
+  }
+};
+
+window.loadCurrentWifiInfo = async function () {
+  const el = document.getElementById("wifi-current-ssid");
+  if (!el) return;
+  try {
+    const data = await apiGetJSON("/wifi/current");
+    if (data && data.connected && data.ssid) {
+      el.textContent = data.ssid;
+    } else {
+      el.textContent = "(nepripojeno)";
+    }
+  } catch (e) {
+    console.warn("wifi current fail:", e);
+    el.textContent = "(nedostupne)";
   }
 };
 

@@ -377,6 +377,33 @@ static esp_err_t wifi_scan_handler(httpd_req_t *req) {
     return send_err;
 }
 
+// GET /wifi/current
+static esp_err_t wifi_current_handler(httpd_req_t *req) {
+    wifi_ap_record_t ap_info = {0};
+    esp_err_t err = esp_wifi_sta_get_ap_info(&ap_info);
+
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json oom");
+
+    cJSON_AddBoolToObject(root, "ok", true);
+    if (err == ESP_OK && ap_info.ssid[0] != '\0') {
+        cJSON_AddBoolToObject(root, "connected", true);
+        cJSON_AddStringToObject(root, "ssid", (const char *)ap_info.ssid);
+    } else {
+        cJSON_AddBoolToObject(root, "connected", false);
+        cJSON_AddStringToObject(root, "ssid", "");
+    }
+
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json encode");
+
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t send_err = httpd_resp_sendstr(req, json);
+    free(json);
+    return send_err;
+}
+
 // POST /wifi/settings { "ssid":"...", "password":"..." }
 static esp_err_t wifi_settings_post_handler(httpd_req_t *req) {
     char buf[256];
@@ -437,5 +464,6 @@ void register_watch_setting_handlers(httpd_handle_t server) {
     register_api(server, "/clock/settings", HTTP_POST, clock_settings_post_handler);
     register_api(server, "/clock/settings/save", HTTP_POST, config_save_handler);
     register_api(server, "/wifi/scan", HTTP_GET, wifi_scan_handler);
+    register_api(server, "/wifi/current", HTTP_GET, wifi_current_handler);
     register_api(server, "/wifi/settings", HTTP_POST, wifi_settings_post_handler);
 }

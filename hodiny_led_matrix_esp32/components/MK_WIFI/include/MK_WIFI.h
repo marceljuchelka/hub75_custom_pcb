@@ -14,7 +14,9 @@
 
 #include "esp_wifi_types.h"
 #include "esp_netif_types.h"
+#include "esp_err.h"
 #include "nvs.h"
+#include <stddef.h>
 
 #define NVS_NS   "storage"  // shodne s tim co pouzivas v my_nvs_init()
 
@@ -143,6 +145,7 @@ extern uint8_t get_sta_ip_state( void );
  */
 extern uint8_t mk_wifi_scan( uint8_t * assid );
 extern void smartconfig_task(void * parm);
+extern esp_err_t mk_wifi_get_connected_ssid(char *out, size_t out_len);
 
 
 #if USE_SNTP == 1
