@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.5)
 
 # ====== RUCNE MENIS POUZE TADY ======
-set(FW_VERSION "1.58.3")   # zvysis pri releasu
+set(FW_VERSION "1.58")     # zvysis pri releasu
 set(BUILD_FLAVOR "test")   # test nebo prod
 # ===================================
 
