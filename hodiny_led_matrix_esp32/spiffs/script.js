@@ -968,7 +968,8 @@ window.loadCurrentWifiInfo = async function () {
   try {
     const data = await apiGetJSON("/wifi/current");
     if (data && data.connected && data.ssid) {
-      el.textContent = data.ssid;
+      const ip = (data.ip || "").trim();
+      el.textContent = ip ? `${data.ssid} (IP: ${ip})` : data.ssid;
     } else {
       el.textContent = "(nepripojeno)";
     }
