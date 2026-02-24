@@ -282,10 +282,16 @@ void vTaskTime_print(void *arg) {
 }
 
 void print_my_ip_on_display(void) {
-	char buf[25];
+	char buf[80];
+	char ssid[33];
+	if (mk_wifi_get_connected_ssid(ssid, sizeof(ssid)) == ESP_OK && ssid[0] != '\0') {
+		snprintf(buf, sizeof(buf), "WiFi: %s", ssid);
+		max7219_str_roll(1, buf, 3, 3, 3);
+	}
+
 	esp_netif_ip_info_t ip_info;
 	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
-	sprintf(buf, "IP: " IPSTR, IP2STR(&ip_info.ip));
+	snprintf(buf, sizeof(buf), "IP: " IPSTR, IP2STR(&ip_info.ip));
 	max7219_str_roll(1, buf, 3, 3, 3);
 }
 

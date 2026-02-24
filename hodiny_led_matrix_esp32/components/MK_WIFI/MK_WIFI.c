@@ -393,6 +393,22 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
  *	mk_wifi_scan( (uint8_t*)"MirMUR" );
  *
  */
+esp_err_t mk_wifi_get_connected_ssid(char *out, size_t out_len) {
+	if (!out || out_len == 0) {
+		return ESP_ERR_INVALID_ARG;
+	}
+
+	wifi_ap_record_t ap_info = {0};
+	esp_err_t err = esp_wifi_sta_get_ap_info(&ap_info);
+	if (err != ESP_OK) {
+		out[0] = '\0';
+		return err;
+	}
+
+	snprintf(out, out_len, "%s", (const char *)ap_info.ssid);
+	return ESP_OK;
+}
+
 uint8_t mk_wifi_scan( uint8_t * assid ) {
 
     esp_event_loop_create_default();
