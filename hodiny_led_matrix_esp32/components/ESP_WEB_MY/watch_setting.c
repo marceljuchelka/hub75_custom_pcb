@@ -8,11 +8,13 @@
 
 #include "../../main/main.h"
 #include "../CONFIG/include/CONFIG.h"
+#include "../MK_WIFI/include/MK_WIFI.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
 #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_web_my.h"
 #include "system_web.h"
+#include "esp_netif.h"
 #include "esp_wifi.h"
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
@@ -381,6 +383,16 @@ static esp_err_t wifi_scan_handler(httpd_req_t *req) {
 static esp_err_t wifi_current_handler(httpd_req_t *req) {
     wifi_ap_record_t ap_info = {0};
     esp_err_t err = esp_wifi_sta_get_ap_info(&ap_info);
+    char ip_buf[20] = "";
+    bool ip_ok = false;
+
+    if (mk_netif_sta) {
+        esp_netif_ip_info_t ip_info = {0};
+        if (esp_netif_get_ip_info(mk_netif_sta, &ip_info) == ESP_OK && ip_info.ip.addr != 0) {
+            snprintf(ip_buf, sizeof(ip_buf), IPSTR, IP2STR(&ip_info.ip));
+            ip_ok = true;
+        }
+    }
 
     cJSON *root = cJSON_CreateObject();
     if (!root) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json oom");
@@ -389,9 +401,11 @@ static esp_err_t wifi_current_handler(httpd_req_t *req) {
     if (err == ESP_OK && ap_info.ssid[0] != '\0') {
         cJSON_AddBoolToObject(root, "connected", true);
         cJSON_AddStringToObject(root, "ssid", (const char *)ap_info.ssid);
+        cJSON_AddStringToObject(root, "ip", ip_ok ? ip_buf : "");
     } else {
         cJSON_AddBoolToObject(root, "connected", false);
         cJSON_AddStringToObject(root, "ssid", "");
+        cJSON_AddStringToObject(root, "ip", "");
     }
 
     char *json = cJSON_PrintUnformatted(root);
