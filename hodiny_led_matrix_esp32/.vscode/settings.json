@@ -15,5 +15,5 @@
   "idf.espIdfPathWin": "v:\\elektronika\\eclipse\\esp-idf-v5.3.3\\v5.3.4\\esp-idf",
   "idf.toolsPathWin": "C:\\Users\\marcel\\.espressif",
   "idf.pythonInstallPath": "C:\\Users\\marcel\\.espressif\\tools\\idf-python\\3.11.2\\python.exe",
-  "idf.flashType": "JTAG"
+  "idf.flashType": "UART"
 }
