@@ -43,6 +43,8 @@
 
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_app_desc.h"
+#include "mdns.h"
 
 #include <time.h>
 #include <ctype.h>
@@ -94,6 +96,50 @@ static const int CONNECTED_BIT = BIT0;
 
 
 static uint8_t wifi_connected;
+static bool mdns_started = false;
+
+static void build_sta_hostname_v1(char *out, size_t out_len) {
+	const char *prefix = "hodiny-v1-";
+	const char *ver = esp_app_get_description()->version;
+	size_t pos = 0;
+
+	if (!out || out_len == 0) return;
+	out[0] = '\0';
+
+	for (size_t i = 0; prefix[i] != '\0' && pos + 1 < out_len; ++i) {
+		out[pos++] = prefix[i];
+	}
+
+	if (!ver || ver[0] == '\0') ver = "dev";
+	for (size_t i = 0; ver[i] != '\0' && pos + 1 < out_len; ++i) {
+		unsigned char c = (unsigned char)ver[i];
+		if (isalnum(c) || c == '-') {
+			out[pos++] = (char)tolower(c);
+		}
+	}
+
+	if (pos > 0 && out[pos - 1] == '-') pos--;
+	out[pos] = '\0';
+}
+
+static void start_mdns_local_name(void) {
+	if (mdns_started) return;
+
+	esp_err_t err = mdns_init();
+	if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+		ESP_LOGW(TAG, "mDNS init failed: %s", esp_err_to_name(err));
+		return;
+	}
+
+	err = mdns_hostname_set("hodiny");
+	if (err == ESP_OK) {
+		mdns_instance_name_set("Hodiny LED Matrix");
+		mdns_started = true;
+		ESP_LOGI(TAG, "mDNS ready: http://hodiny.local");
+	} else {
+		ESP_LOGW(TAG, "mDNS hostname set failed: %s", esp_err_to_name(err));
+	}
+}
 
 /*  val=1 STA IP ON, val=0 STA IP OFF  */
 static void set_sta_ip_state( int8_t val ) {
@@ -216,6 +262,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
 		xEventGroupSetBits(s_wifi_event_group, WIFI_CONNECTED_BIT);
 
 		set_sta_ip_state(1);
+		start_mdns_local_name();
 
 #if USE_SNTP == 1
 		mk_sntp_init(NULL);
@@ -285,7 +332,9 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
     if( wifi_mode == WIFI_MODE_STA || wifi_mode == WIFI_MODE_APSTA ) {
 
     	mk_netif_sta = esp_netif_create_default_wifi_sta();
-	esp_err_t hn_err = esp_netif_set_hostname(mk_netif_sta, "hodiny-v2");
+	char sta_hostname[32];
+	build_sta_hostname_v1(sta_hostname, sizeof(sta_hostname));
+	esp_err_t hn_err = esp_netif_set_hostname(mk_netif_sta, sta_hostname);
 	if (hn_err == ESP_OK) {
 		const char *hn = NULL;
 		esp_netif_get_hostname(mk_netif_sta, &hn);
