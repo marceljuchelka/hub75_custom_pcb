@@ -1,0 +1,563 @@
+#include "ALARM.h"
+
+#include "COMMAND.h"
+#include "alarm_types.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "CONFIG.h"
+
+#include <cJSON.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define ALARMS_FILE_PATH SPIFFS_BASE_PATH "/alarms.json"
+#define MELODIES_FILE_PATH SPIFFS_BASE_PATH "/melodies.json"
+
+static const char *TAG = "ALARM";
+
+static alarm_item_t s_alarms[ALARM_MAX_ITEMS];
+static melody_item_t s_melodies[MELODY_MAX_ITEMS];
+static uint8_t s_alarm_count;
+static uint8_t s_melody_count;
+static uint8_t s_alarm_volume_pct = 10;
+static uint32_t s_last_fired_minute[ALARM_MAX_ITEMS];
+static SemaphoreHandle_t s_alarm_mutex;
+
+static int find_alarm_idx_by_id(int id) {
+    for (uint8_t i = 0; i < s_alarm_count; ++i) {
+        if (s_alarms[i].id == id) return (int)i;
+    }
+    return -1;
+}
+
+static int find_melody_idx_by_id(int id) {
+    for (uint8_t i = 0; i < s_melody_count; ++i) {
+        if (s_melodies[i].id == id) return (int)i;
+    }
+    return -1;
+}
+
+static int next_alarm_id(void) {
+    int max_id = 0;
+    for (uint8_t i = 0; i < s_alarm_count; ++i) {
+        if (s_alarms[i].id > max_id) max_id = s_alarms[i].id;
+    }
+    return max_id + 1;
+}
+
+static int next_melody_id(void) {
+    int max_id = 0;
+    for (uint8_t i = 0; i < s_melody_count; ++i) {
+        if (s_melodies[i].id > max_id) max_id = s_melodies[i].id;
+    }
+    return max_id + 1;
+}
+
+static esp_err_t save_alarms_file(void) {
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_CreateArray();
+    if (!root || !arr) {
+        if (root) cJSON_Delete(root);
+        if (arr) cJSON_Delete(arr);
+        return ESP_ERR_NO_MEM;
+    }
+
+    cJSON_AddItemToObject(root, "alarms", arr);
+    cJSON_AddNumberToObject(root, "volume_pct", s_alarm_volume_pct);
+    for (uint8_t i = 0; i < s_alarm_count; ++i) {
+        cJSON *it = cJSON_CreateObject();
+        if (!it) continue;
+        cJSON_AddNumberToObject(it, "id", s_alarms[i].id);
+        cJSON_AddBoolToObject(it, "enabled", s_alarms[i].enabled);
+        cJSON_AddNumberToObject(it, "hh", s_alarms[i].hh);
+        cJSON_AddNumberToObject(it, "mm", s_alarms[i].mm);
+        cJSON_AddNumberToObject(it, "repeat_mask", s_alarms[i].repeat_mask);
+        cJSON_AddNumberToObject(it, "melody_id", s_alarms[i].melody_id);
+        cJSON_AddStringToObject(it, "label", s_alarms[i].label);
+        cJSON_AddItemToArray(arr, it);
+    }
+
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+
+    FILE *f = fopen(ALARMS_FILE_PATH, "w");
+    if (!f) {
+        free(json);
+        return ESP_FAIL;
+    }
+    fwrite(json, 1, strlen(json), f);
+    fclose(f);
+    free(json);
+    return ESP_OK;
+}
+
+static esp_err_t save_melodies_file(void) {
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_CreateArray();
+    if (!root || !arr) {
+        if (root) cJSON_Delete(root);
+        if (arr) cJSON_Delete(arr);
+        return ESP_ERR_NO_MEM;
+    }
+
+    cJSON_AddItemToObject(root, "melodies", arr);
+    for (uint8_t i = 0; i < s_melody_count; ++i) {
+        cJSON *it = cJSON_CreateObject();
+        if (!it) continue;
+        cJSON_AddNumberToObject(it, "id", s_melodies[i].id);
+        cJSON_AddStringToObject(it, "name", s_melodies[i].name);
+        cJSON_AddStringToObject(it, "pattern", s_melodies[i].pattern);
+        cJSON_AddItemToArray(arr, it);
+    }
+
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+
+    FILE *f = fopen(MELODIES_FILE_PATH, "w");
+    if (!f) {
+        free(json);
+        return ESP_FAIL;
+    }
+    fwrite(json, 1, strlen(json), f);
+    fclose(f);
+    free(json);
+    return ESP_OK;
+}
+
+static void ensure_default_melody(void) {
+    if (s_melody_count > 0) return;
+    s_melody_count = 1;
+    s_melodies[0].id = 1;
+    snprintf(s_melodies[0].name, sizeof(s_melodies[0].name), "Default");
+    snprintf(s_melodies[0].pattern, sizeof(s_melodies[0].pattern), "2200:250,0:120,2200:250,0:120,2200:350");
+}
+
+static void load_alarms_from_fs(void) {
+    s_alarm_count = 0;
+    s_alarm_volume_pct = 10;
+    FILE *f = fopen(ALARMS_FILE_PATH, "r");
+    if (!f) {
+        ESP_LOGI(TAG, "alarms.json not found, creating default");
+        save_alarms_file();
+        return;
+    }
+
+    fseek(f, 0, SEEK_END);
+    long len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (len <= 0 || len > 8192) {
+        fclose(f);
+        return;
+    }
+
+    char *buf = malloc((size_t)len + 1);
+    if (!buf) {
+        fclose(f);
+        return;
+    }
+    fread(buf, 1, (size_t)len, f);
+    fclose(f);
+    buf[len] = '\0';
+
+    cJSON *root = cJSON_Parse(buf);
+    free(buf);
+    if (!root) return;
+    cJSON *arr = cJSON_GetObjectItem(root, "alarms");
+    cJSON *vol = cJSON_GetObjectItem(root, "volume_pct");
+    if (cJSON_IsNumber(vol)) {
+        int v = vol->valueint;
+        if (v < 0) v = 0;
+        if (v > 100) v = 100;
+        s_alarm_volume_pct = (uint8_t)v;
+    }
+    if (!cJSON_IsArray(arr)) {
+        cJSON_Delete(root);
+        return;
+    }
+
+    cJSON *it = NULL;
+    cJSON_ArrayForEach(it, arr) {
+        if (s_alarm_count >= ALARM_MAX_ITEMS) break;
+        cJSON *id = cJSON_GetObjectItem(it, "id");
+        cJSON *enabled = cJSON_GetObjectItem(it, "enabled");
+        cJSON *hh = cJSON_GetObjectItem(it, "hh");
+        cJSON *mm = cJSON_GetObjectItem(it, "mm");
+        cJSON *repeat = cJSON_GetObjectItem(it, "repeat_mask");
+        cJSON *melody = cJSON_GetObjectItem(it, "melody_id");
+        cJSON *label = cJSON_GetObjectItem(it, "label");
+        if (!cJSON_IsNumber(id) || !cJSON_IsBool(enabled) || !cJSON_IsNumber(hh) || !cJSON_IsNumber(mm) ||
+            !cJSON_IsNumber(repeat) || !cJSON_IsNumber(melody)) {
+            continue;
+        }
+        alarm_item_t *a = &s_alarms[s_alarm_count++];
+        a->id = id->valueint;
+        a->enabled = cJSON_IsTrue(enabled);
+        a->hh = (uint8_t)hh->valueint;
+        a->mm = (uint8_t)mm->valueint;
+        a->repeat_mask = (uint8_t)repeat->valueint;
+        a->melody_id = melody->valueint;
+        snprintf(a->label, sizeof(a->label), "%s", cJSON_IsString(label) && label->valuestring ? label->valuestring : "");
+    }
+    cJSON_Delete(root);
+}
+
+static void load_melodies_from_fs(void) {
+    s_melody_count = 0;
+    FILE *f = fopen(MELODIES_FILE_PATH, "r");
+    if (!f) {
+        ensure_default_melody();
+        save_melodies_file();
+        return;
+    }
+
+    fseek(f, 0, SEEK_END);
+    long len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (len <= 0 || len > 16384) {
+        fclose(f);
+        ensure_default_melody();
+        return;
+    }
+
+    char *buf = malloc((size_t)len + 1);
+    if (!buf) {
+        fclose(f);
+        ensure_default_melody();
+        return;
+    }
+    fread(buf, 1, (size_t)len, f);
+    fclose(f);
+    buf[len] = '\0';
+
+    cJSON *root = cJSON_Parse(buf);
+    free(buf);
+    if (!root) {
+        ensure_default_melody();
+        return;
+    }
+    cJSON *arr = cJSON_GetObjectItem(root, "melodies");
+    if (!cJSON_IsArray(arr)) {
+        cJSON_Delete(root);
+        ensure_default_melody();
+        return;
+    }
+
+    cJSON *it = NULL;
+    cJSON_ArrayForEach(it, arr) {
+        if (s_melody_count >= MELODY_MAX_ITEMS) break;
+        cJSON *id = cJSON_GetObjectItem(it, "id");
+        cJSON *name = cJSON_GetObjectItem(it, "name");
+        cJSON *pattern = cJSON_GetObjectItem(it, "pattern");
+        if (!cJSON_IsNumber(id) || !cJSON_IsString(name) || !cJSON_IsString(pattern)) continue;
+        melody_item_t *m = &s_melodies[s_melody_count++];
+        m->id = id->valueint;
+        snprintf(m->name, sizeof(m->name), "%s", name->valuestring);
+        snprintf(m->pattern, sizeof(m->pattern), "%s", pattern->valuestring);
+    }
+    cJSON_Delete(root);
+    ensure_default_melody();
+}
+
+static void alarm_scheduler_task(void *arg) {
+    (void)arg;
+    while (1) {
+        time_t now = 0;
+        struct tm tm_now = {0};
+        time(&now);
+        localtime_r(&now, &tm_now);
+
+        if (tm_now.tm_year >= (2024 - 1900)) {
+            uint32_t minute_key = (uint32_t)(now / 60);
+            uint8_t wday_bit = (uint8_t)(1U << (tm_now.tm_wday & 0x07));
+
+            xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+            for (uint8_t i = 0; i < s_alarm_count; ++i) {
+                alarm_item_t *a = &s_alarms[i];
+                if (!a->enabled) continue;
+                if ((a->repeat_mask & wday_bit) == 0) continue;
+                if (a->hh != (uint8_t)tm_now.tm_hour || a->mm != (uint8_t)tm_now.tm_min) continue;
+                if (s_last_fired_minute[i] == minute_key) continue;
+
+                s_last_fired_minute[i] = minute_key;
+                int melody_id = a->melody_id;
+                xSemaphoreGive(s_alarm_mutex);
+
+                ESP_LOGI(TAG, "Alarm triggered: id=%d melody=%d", a->id, melody_id);
+                alarm_test_melody(melody_id);
+
+                xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+            }
+            xSemaphoreGive(s_alarm_mutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
+
+esp_err_t alarm_init(void) {
+    if (!s_alarm_mutex) {
+        s_alarm_mutex = xSemaphoreCreateMutex();
+        if (!s_alarm_mutex) return ESP_ERR_NO_MEM;
+    }
+    memset(s_last_fired_minute, 0, sizeof(s_last_fired_minute));
+    piezo_sound_init();
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    load_melodies_from_fs();
+    load_alarms_from_fs();
+    xSemaphoreGive(s_alarm_mutex);
+
+    static bool scheduler_started = false;
+    if (!scheduler_started) {
+        xTaskCreate(alarm_scheduler_task, "alarm_sched", 4096, NULL, 2, NULL);
+        scheduler_started = true;
+    }
+    return ESP_OK;
+}
+
+esp_err_t alarm_get_alarms_json(char *out, size_t out_len) {
+    if (!out || out_len == 0) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_CreateArray();
+    if (!root || !arr) {
+        if (root) cJSON_Delete(root);
+        if (arr) cJSON_Delete(arr);
+        return ESP_ERR_NO_MEM;
+    }
+    cJSON_AddBoolToObject(root, "ok", true);
+    cJSON_AddItemToObject(root, "alarms", arr);
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    for (uint8_t i = 0; i < s_alarm_count; ++i) {
+        cJSON *it = cJSON_CreateObject();
+        if (!it) continue;
+        cJSON_AddNumberToObject(it, "id", s_alarms[i].id);
+        cJSON_AddBoolToObject(it, "enabled", s_alarms[i].enabled);
+        cJSON_AddNumberToObject(it, "hh", s_alarms[i].hh);
+        cJSON_AddNumberToObject(it, "mm", s_alarms[i].mm);
+        cJSON_AddNumberToObject(it, "repeat_mask", s_alarms[i].repeat_mask);
+        cJSON_AddNumberToObject(it, "melody_id", s_alarms[i].melody_id);
+        cJSON_AddStringToObject(it, "label", s_alarms[i].label);
+        cJSON_AddItemToArray(arr, it);
+    }
+    xSemaphoreGive(s_alarm_mutex);
+
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+    snprintf(out, out_len, "%s", json);
+    free(json);
+    return ESP_OK;
+}
+
+esp_err_t alarm_get_melodies_json(char *out, size_t out_len) {
+    if (!out || out_len == 0) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_CreateObject();
+    cJSON *arr = cJSON_CreateArray();
+    if (!root || !arr) {
+        if (root) cJSON_Delete(root);
+        if (arr) cJSON_Delete(arr);
+        return ESP_ERR_NO_MEM;
+    }
+    cJSON_AddBoolToObject(root, "ok", true);
+    cJSON_AddItemToObject(root, "melodies", arr);
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    for (uint8_t i = 0; i < s_melody_count; ++i) {
+        cJSON *it = cJSON_CreateObject();
+        if (!it) continue;
+        cJSON_AddNumberToObject(it, "id", s_melodies[i].id);
+        cJSON_AddStringToObject(it, "name", s_melodies[i].name);
+        cJSON_AddStringToObject(it, "pattern", s_melodies[i].pattern);
+        cJSON_AddItemToArray(arr, it);
+    }
+    xSemaphoreGive(s_alarm_mutex);
+
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!json) return ESP_ERR_NO_MEM;
+    snprintf(out, out_len, "%s", json);
+    free(json);
+    return ESP_OK;
+}
+
+esp_err_t alarm_upsert_alarm_from_json(const char *json) {
+    if (!json) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_Parse(json);
+    if (!root) return ESP_ERR_INVALID_ARG;
+    cJSON *id = cJSON_GetObjectItem(root, "id");
+    cJSON *enabled = cJSON_GetObjectItem(root, "enabled");
+    cJSON *hh = cJSON_GetObjectItem(root, "hh");
+    cJSON *mm = cJSON_GetObjectItem(root, "mm");
+    cJSON *repeat = cJSON_GetObjectItem(root, "repeat_mask");
+    cJSON *melody = cJSON_GetObjectItem(root, "melody_id");
+    cJSON *label = cJSON_GetObjectItem(root, "label");
+    if (!cJSON_IsBool(enabled) || !cJSON_IsNumber(hh) || !cJSON_IsNumber(mm) || !cJSON_IsNumber(repeat) ||
+        !cJSON_IsNumber(melody)) {
+        cJSON_Delete(root);
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    int idx = -1;
+    if (cJSON_IsNumber(id)) idx = find_alarm_idx_by_id(id->valueint);
+    if (idx < 0) {
+        if (s_alarm_count >= ALARM_MAX_ITEMS) {
+            xSemaphoreGive(s_alarm_mutex);
+            cJSON_Delete(root);
+            return ESP_ERR_NO_MEM;
+        }
+        idx = s_alarm_count++;
+        memset(&s_alarms[idx], 0, sizeof(s_alarms[idx]));
+        s_alarms[idx].id = next_alarm_id();
+    }
+
+    s_alarms[idx].enabled = cJSON_IsTrue(enabled);
+    s_alarms[idx].hh = (uint8_t)hh->valueint;
+    s_alarms[idx].mm = (uint8_t)mm->valueint;
+    s_alarms[idx].repeat_mask = (uint8_t)repeat->valueint;
+    s_alarms[idx].melody_id = melody->valueint;
+    snprintf(s_alarms[idx].label, sizeof(s_alarms[idx].label), "%s",
+             cJSON_IsString(label) && label->valuestring ? label->valuestring : "");
+
+    esp_err_t rc = save_alarms_file();
+    xSemaphoreGive(s_alarm_mutex);
+    cJSON_Delete(root);
+    return rc;
+}
+
+esp_err_t alarm_delete_alarm(int id) {
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    int idx = find_alarm_idx_by_id(id);
+    if (idx < 0) {
+        xSemaphoreGive(s_alarm_mutex);
+        return ESP_ERR_NOT_FOUND;
+    }
+    for (uint8_t i = (uint8_t)idx; i + 1 < s_alarm_count; ++i) {
+        s_alarms[i] = s_alarms[i + 1];
+        s_last_fired_minute[i] = s_last_fired_minute[i + 1];
+    }
+    s_alarm_count--;
+    esp_err_t rc = save_alarms_file();
+    xSemaphoreGive(s_alarm_mutex);
+    return rc;
+}
+
+esp_err_t alarm_upsert_melody_from_json(const char *json) {
+    if (!json) return ESP_ERR_INVALID_ARG;
+    cJSON *root = cJSON_Parse(json);
+    if (!root) return ESP_ERR_INVALID_ARG;
+    cJSON *id = cJSON_GetObjectItem(root, "id");
+    cJSON *name = cJSON_GetObjectItem(root, "name");
+    cJSON *pattern = cJSON_GetObjectItem(root, "pattern");
+    if (!cJSON_IsString(name) || !cJSON_IsString(pattern)) {
+        cJSON_Delete(root);
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    int idx = -1;
+    if (cJSON_IsNumber(id)) idx = find_melody_idx_by_id(id->valueint);
+    if (idx < 0) {
+        if (s_melody_count >= MELODY_MAX_ITEMS) {
+            xSemaphoreGive(s_alarm_mutex);
+            cJSON_Delete(root);
+            return ESP_ERR_NO_MEM;
+        }
+        idx = s_melody_count++;
+        memset(&s_melodies[idx], 0, sizeof(s_melodies[idx]));
+        s_melodies[idx].id = next_melody_id();
+    }
+    snprintf(s_melodies[idx].name, sizeof(s_melodies[idx].name), "%s", name->valuestring);
+    snprintf(s_melodies[idx].pattern, sizeof(s_melodies[idx].pattern), "%s", pattern->valuestring);
+    esp_err_t rc = save_melodies_file();
+    xSemaphoreGive(s_alarm_mutex);
+    cJSON_Delete(root);
+    return rc;
+}
+
+esp_err_t alarm_delete_melody(int id) {
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    int idx = find_melody_idx_by_id(id);
+    if (idx < 0) {
+        xSemaphoreGive(s_alarm_mutex);
+        return ESP_ERR_NOT_FOUND;
+    }
+    for (uint8_t i = (uint8_t)idx; i + 1 < s_melody_count; ++i) {
+        s_melodies[i] = s_melodies[i + 1];
+    }
+    s_melody_count--;
+    if (s_melody_count == 0) ensure_default_melody();
+    esp_err_t rc = save_melodies_file();
+    xSemaphoreGive(s_alarm_mutex);
+    return rc;
+}
+
+esp_err_t alarm_test_melody(int melody_id) {
+    char pattern[MELODY_PATTERN_MAX];
+    pattern[0] = '\0';
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    int idx = find_melody_idx_by_id(melody_id);
+    if (idx < 0 && s_melody_count > 0) idx = 0;
+    if (idx >= 0) snprintf(pattern, sizeof(pattern), "%s", s_melodies[idx].pattern);
+    xSemaphoreGive(s_alarm_mutex);
+
+    if (pattern[0] == '\0') return ESP_ERR_NOT_FOUND;
+    return alarm_test_pattern(pattern);
+}
+
+esp_err_t alarm_test_pattern(const char *pattern_in) {
+    if (!pattern_in || pattern_in[0] == '\0') return ESP_ERR_INVALID_ARG;
+    char pattern[MELODY_PATTERN_MAX];
+    uint8_t volume_pct = 10;
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    snprintf(pattern, sizeof(pattern), "%s", pattern_in);
+    volume_pct = s_alarm_volume_pct;
+    xSemaphoreGive(s_alarm_mutex);
+
+    uint16_t duty_max = (uint16_t)((volume_pct * 1023U) / 100U);
+
+    char *saveptr = NULL;
+    char *tok = strtok_r(pattern, ",", &saveptr);
+    while (tok) {
+        int freq = 0;
+        int dur = 0;
+        if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
+            if (freq > 0) {
+                piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)dur, 0, duty_max);
+            } else {
+                vTaskDelay(pdMS_TO_TICKS((uint32_t)dur));
+            }
+        }
+        tok = strtok_r(NULL, ",", &saveptr);
+    }
+    return ESP_OK;
+}
+
+uint8_t alarm_get_volume_percent(void) {
+    uint8_t v = 10;
+    if (!s_alarm_mutex) return v;
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    v = s_alarm_volume_pct;
+    xSemaphoreGive(s_alarm_mutex);
+    return v;
+}
+
+esp_err_t alarm_set_volume_percent(uint8_t volume_pct) {
+    if (volume_pct > 100) return ESP_ERR_INVALID_ARG;
+    if (!s_alarm_mutex) return ESP_ERR_INVALID_STATE;
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    s_alarm_volume_pct = volume_pct;
+    esp_err_t rc = save_alarms_file();
+    xSemaphoreGive(s_alarm_mutex);
+    return rc;
+}

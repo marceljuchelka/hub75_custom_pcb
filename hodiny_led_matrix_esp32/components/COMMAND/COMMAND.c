@@ -16,6 +16,7 @@
 #include "esp_vfs.h"
 #include "esp_vfs_fat.h"
 #include "esp_wifi.h"
+#include "driver/ledc.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/projdefs.h"
@@ -32,6 +33,7 @@
 #include <cJSON.h>
 
 #include "../../main/main.h"
+#include "../../main/board.h"
 #include "../COMUNICATION/include/COMUNICATION.h"
 #include "../MJ_HDC1080/hdc1080.h"
 #include "../MK_WIFI/include/MK_WIFI.h"
@@ -86,6 +88,66 @@ static int calc_display_intensity(int base_intensity) {
 	}
 
 	return corrected;
+}
+
+void piezo_sound_init(void) {
+	ledc_timer_config_t timer_cfg = {
+		.speed_mode = LEDC_LOW_SPEED_MODE,
+		.duty_resolution = LEDC_TIMER_10_BIT,
+		.timer_num = LEDC_TIMER_1,
+		.freq_hz = 2000,
+		.clk_cfg = LEDC_AUTO_CLK,
+	};
+	ESP_ERROR_CHECK(ledc_timer_config(&timer_cfg));
+
+	ledc_channel_config_t ch_cfg = {
+		.gpio_num = PIEZO,
+		.speed_mode = LEDC_LOW_SPEED_MODE,
+		.channel = LEDC_CHANNEL_0,
+		.intr_type = LEDC_INTR_DISABLE,
+		.timer_sel = LEDC_TIMER_1,
+		.duty = 0,
+		.hpoint = 0,
+	};
+	ESP_ERROR_CHECK(ledc_channel_config(&ch_cfg));
+}
+
+static void piezo_set_duty(uint32_t duty, uint32_t duty_max) {
+	if (duty > duty_max) duty = duty_max;
+	ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+	ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+
+void piezo_sound_envelope(uint32_t freq_hz, uint32_t ramp_ms, uint32_t hold_ms, uint32_t silence_ms, uint16_t duty_max) {
+	if (freq_hz == 0) return;
+
+	const uint32_t step_ms = 50;
+	uint32_t steps = ramp_ms / step_ms;
+	if (steps == 0) steps = 1;
+
+	ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_1, freq_hz);
+
+	for (uint32_t i = 0; i <= steps; ++i) {
+		uint32_t duty = ((uint32_t)duty_max * i) / steps;
+		piezo_set_duty(duty, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(step_ms));
+	}
+
+	vTaskDelay(pdMS_TO_TICKS(hold_ms));
+
+	for (int32_t i = (int32_t)steps; i >= 0; --i) {
+		uint32_t duty = ((uint32_t)duty_max * (uint32_t)i) / steps;
+		piezo_set_duty(duty, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(step_ms));
+	}
+
+	piezo_set_duty(0, duty_max);
+	vTaskDelay(pdMS_TO_TICKS(silence_ms));
+}
+
+void piezo_sound_test_cycle(void) {
+	/* 5s nabeh, 1s plna hlasitost, 5s utlum, 1s ticho; max 50% duty */
+	piezo_sound_envelope(2200, 5000, 1000, 1000, 512);
 }
 
 bool is_night_quiet_active_now(void) {

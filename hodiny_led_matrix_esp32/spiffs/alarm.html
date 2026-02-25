@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <title>Budiky</title>
+</head>
+<body class="alarm-page" onload="loadHeader('header'); initAlarmPage()">
+  <div id="header"></div>
+
+  <main class="app-container">
+    <section class="app-card">
+      <h2>Budiky</h2>
+      <div class="alarm-row">
+        <input id="alarmId" type="number" min="0" placeholder="id (pro edit, jinak prazdne)">
+        <input id="alarmLabel" type="text" maxlength="23" placeholder="Popis (napr. Rano)">
+        <label><input id="alarmEnabled" type="checkbox" checked> aktivni</label>
+      </div>
+      <div class="alarm-row">
+        <input id="alarmTime" type="time" value="07:00">
+        <select id="alarmMelodyId"></select>
+        <button onclick="testSelectedMelody()">Test vybrane melodie</button>
+        <button onclick="saveAlarm()">Ulozit budik</button>
+      </div>
+      <div class="alarm-row">
+        <label><input type="checkbox" class="day-cb" value="1"> Ne</label>
+        <label><input type="checkbox" class="day-cb" value="2"> Po</label>
+        <label><input type="checkbox" class="day-cb" value="4"> Ut</label>
+        <label><input type="checkbox" class="day-cb" value="8"> St</label>
+        <label><input type="checkbox" class="day-cb" value="16"> Ct</label>
+        <label><input type="checkbox" class="day-cb" value="32"> Pa</label>
+        <label><input type="checkbox" class="day-cb" value="64"> So</label>
+      </div>
+      <div class="alarm-row">
+        <button onclick="setWorkdays()">Pracovni dny</button>
+        <button onclick="setWeekend()">Vikend</button>
+        <button onclick="setEveryday()">Kazdy den</button>
+        <span id="alarmMsg" class="alarm-msg"></span>
+      </div>
+      <pre id="alarmList" class="log"></pre>
+    </section>
+
+    <section class="app-card">
+      <h2>Melodie</h2>
+      <div class="alarm-row">
+        <label for="alarmVolume">Hlasitost alarmu</label>
+        <input id="alarmVolume" type="range" min="0" max="100" step="1" value="10" oninput="onAlarmVolumeInput(this.value)">
+        <span id="alarmVolumeLabel">10%</span>
+        <button onclick="saveAlarmVolume()">Ulozit hlasitost</button>
+      </div>
+      <div class="alarm-row">
+        <input id="melodyId" type="number" min="0" placeholder="id (pro edit, jinak prazdne)">
+        <input id="melodyName" type="text" maxlength="23" placeholder="Nazev melodie">
+      </div>
+      <div class="alarm-row">
+        <input id="melodyPattern" type="text" placeholder="pattern, napr. 2200:250,0:120,1800:250">
+      </div>
+      <div class="alarm-row">
+        <input id="composerFreq" type="number" min="0" max="5000" value="1800" placeholder="Frekvence Hz (0 = pauza)">
+        <input id="composerDur" type="number" min="20" max="5000" value="250" placeholder="Delka ms">
+        <button onclick="composerAddTone()">Pridat ton</button>
+        <button onclick="composerAddPause()">Pridat pauzu</button>
+        <button onclick="composerClear()">Smazat skladbu</button>
+      </div>
+      <div class="alarm-row">
+        <small>Klaviatura: klikni mysi nebo stiskni klavesy A W S E D F T G Y H U J K</small>
+      </div>
+      <div class="alarm-row">
+        <div id="pianoBoard" class="piano-board">
+          <button type="button" class="piano-key white" data-note="C4" data-key="A">C4<br><small>A</small></button>
+          <button type="button" class="piano-key black" data-note="C#4" data-key="W">C#4<br><small>W</small></button>
+          <button type="button" class="piano-key white" data-note="D4" data-key="S">D4<br><small>S</small></button>
+          <button type="button" class="piano-key black" data-note="D#4" data-key="E">D#4<br><small>E</small></button>
+          <button type="button" class="piano-key white" data-note="E4" data-key="D">E4<br><small>D</small></button>
+          <button type="button" class="piano-key white" data-note="F4" data-key="F">F4<br><small>F</small></button>
+          <button type="button" class="piano-key black" data-note="F#4" data-key="T">F#4<br><small>T</small></button>
+          <button type="button" class="piano-key white" data-note="G4" data-key="G">G4<br><small>G</small></button>
+          <button type="button" class="piano-key black" data-note="G#4" data-key="Y">G#4<br><small>Y</small></button>
+          <button type="button" class="piano-key white" data-note="A4" data-key="H">A4<br><small>H</small></button>
+          <button type="button" class="piano-key black" data-note="A#4" data-key="U">A#4<br><small>U</small></button>
+          <button type="button" class="piano-key white" data-note="B4" data-key="J">B4<br><small>J</small></button>
+          <button type="button" class="piano-key white" data-note="C5" data-key="K">C5<br><small>K</small></button>
+        </div>
+      </div>
+      <div class="alarm-row">
+        <button onclick="testCurrentPattern()">Prehrat skladanou</button>
+      </div>
+      <div class="alarm-row">
+        <small id="composerPreview"></small>
+      </div>
+      <div class="alarm-row">
+        <button onclick="saveMelody()">Ulozit melodii</button>
+        <span id="melodyMsg" class="alarm-msg"></span>
+      </div>
+      <pre id="melodyList" class="log"></pre>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <script src="alarm.js"></script>
+</body>
+</html>

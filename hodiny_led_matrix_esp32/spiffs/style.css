@@ -48,6 +48,79 @@ button:hover {
     white-space: pre-wrap;
 }
 
+.alarm-page .app-container {
+  width: 100%;
+  max-width: 1000px;
+}
+
+.alarm-page .app-card {
+  width: 100%;
+  max-width: 1000px;
+  margin: 16px auto;
+}
+
+.alarm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 8px 0;
+}
+
+.alarm-row input[type="number"],
+.alarm-row input[type="text"],
+.alarm-row input[type="time"],
+.alarm-row select {
+  background: #121212;
+  color: #00ff88;
+  border: 1px solid #00ff88;
+  padding: 8px;
+  border-radius: 4px;
+}
+
+.alarm-msg {
+  color: #00ff88;
+  min-width: 120px;
+}
+
+.piano-board {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.piano-key {
+  min-width: 68px;
+  min-height: 64px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-family: "Courier New", monospace;
+  line-height: 1.1;
+}
+
+.piano-key small {
+  opacity: 0.8;
+}
+
+.piano-key.white {
+  background: #f2fff8;
+  color: #102216;
+  border: 1px solid #7adca9;
+}
+
+.piano-key.black {
+  background: #0c2a1a;
+  color: #90ffc7;
+  border: 1px solid #2ca86a;
+}
+
+.piano-key.active {
+  outline: 2px solid #00ff88;
+  transform: translateY(1px);
+}
+
 /* Puvodni styl ponechany pro mozny dalsi vyvoj */
 @media (max-width: 500px) {
     button {

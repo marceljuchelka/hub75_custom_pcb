@@ -118,6 +118,11 @@ window.events = function () {
   window.navigate("events.html");
 };
 
+//spusteni stranky budiky
+window.alarms = function () {
+  window.navigate("alarm.html");
+};
+
 window.goHome = function () {
   window.navigate("index.html");
 };

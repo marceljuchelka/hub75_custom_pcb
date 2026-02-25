@@ -25,6 +25,7 @@
 #include "COMMAND.h"
 #include "COMUNICATION.h"
 #include "MK_WIFI.h"
+#include "ALARM.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
 #include "OTA_PATHS.h"
@@ -371,6 +372,7 @@ void app_main(void) {
 	config_init();
 	mk_apply_timezone_from_registry();
 	events_refresh_today();
+	alarm_init();
 
 	// >>> FS OTA: zpracuj flag nastaveny po FW OTA
 	uint8_t need = check_fs_ota_flag();

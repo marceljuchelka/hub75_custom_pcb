@@ -78,6 +78,10 @@ esp_err_t spiffs_list_handler(httpd_req_t *req) {
 	closedir(dir);
 
 	char *json = cJSON_PrintUnformatted(root);
+	if (!json) {
+		cJSON_Delete(root);
+		return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json oom");
+	}
 	httpd_resp_set_type(req, "application/json");
 	httpd_resp_sendstr(req, json);
 	free(json);
@@ -185,10 +189,11 @@ esp_err_t cors_preflight_handler(httpd_req_t *req) {
 }
 
 void register_spiffs_handlers(httpd_handle_t server) {
+	static httpd_uri_t static_get_uri = {.uri = "/*", .method = HTTP_GET, .handler = static_file_handler, .user_ctx = NULL};
 	register_api(server, "/spiffs_list", HTTP_GET, spiffs_list_handler);
 	register_api(server, "/spiffs_file", HTTP_GET, spiffs_file_handler);
 	register_api(server, "/spiffs_upload", HTTP_POST, spiffs_upload_handler);
 	register_api(server, "/spiffs_delete", HTTP_DELETE, spiffs_delete_handler); // <<< hlavni
 	register_api(server, "/spiffs_delete", HTTP_GET, spiffs_delete_handler);    // optional: dovol i GET
-	httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/*", .method = HTTP_GET, .handler = static_file_handler});
+	httpd_register_uri_handler(server, &static_get_uri);
 }
