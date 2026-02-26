@@ -165,7 +165,8 @@ async function refreshMelodies() {
     cachedMelodies.forEach((m) => {
       const o = document.createElement("option");
       o.value = String(m.id);
-      o.textContent = `${m.id}: ${m.name}`;
+      const bpm = Number.isFinite(Number(m.bpm)) ? Number(m.bpm) : 120;
+      o.textContent = `${m.id}: ${m.name} (${bpm} BPM)`;
       sel.appendChild(o);
     });
   }
@@ -255,6 +256,27 @@ window.saveAlarm = async function () {
 
   try {
     await apiPostJSON("/alarm/upsert", body);
+
+    // Po prvnim ulozeni noveho budiku dopln ID do formulare, aby dalsi "Ulozit budik" delalo update.
+    if (!idVal) {
+      const listData = await apiGetJSON("/alarm/list");
+      const alarms = Array.isArray(listData.alarms) ? listData.alarms : [];
+      const candidates = alarms.filter((a) =>
+        !!a &&
+        Number(a.hh) === hh &&
+        Number(a.mm) === mm &&
+        Number(a.repeat_mask) === repeatMask &&
+        Number(a.melody_id) === melodyId &&
+        !!a.enabled === enabled &&
+        !!a.ramp_20s === ramp20s &&
+        normalizeAlarmLabel(a.label) === label
+      );
+      if (candidates.length) {
+        const picked = candidates.reduce((acc, cur) => (Number(cur.id) > Number(acc.id) ? cur : acc));
+        document.getElementById("alarmId").value = String(picked.id);
+      }
+    }
+
     showMsg("alarmMsg", "ulozeno");
     await refreshAlarms();
   } catch (e) {
@@ -371,11 +393,22 @@ window.saveMelody = async function () {
 
 window.testSelectedMelody = async function () {
   const melodyId = parseInt(document.getElementById("alarmMelodyId").value || "1", 10);
+  const btn = document.getElementById("btnTestMelody");
+  const wasStopMode = !!(btn && btn.textContent && btn.textContent.indexOf("Stop") === 0);
   try {
-    await apiPostJSON("/melody/test", { melody_id: melodyId });
-    showMsg("alarmMsg", "test OK");
+    const res = await apiPostJSON("/melody/test", { melody_id: melodyId });
+    if (res && res.started) {
+      if (btn) btn.textContent = "Stop prehravani";
+    } else if (res && res.stopped) {
+      if (btn) btn.textContent = "Test vybrane melodie";
+    } else {
+      // Fallback pro starsi odpovedi API bez started/stopped:
+      // klik ve stop modu = vratit do test modu, jinak prepnout na stop.
+      if (btn) btn.textContent = wasStopMode ? "Test vybrane melodie" : "Stop prehravani";
+    }
   } catch (e) {
     console.warn("test melody fail:", e);
+    if (btn) btn.textContent = "Test vybrane melodie";
     showMsg("alarmMsg", "test selhal", 2500);
   }
 };

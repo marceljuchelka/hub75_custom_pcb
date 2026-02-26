@@ -112,17 +112,15 @@ static esp_err_t melody_test_post_handler(httpd_req_t *req) {
     cJSON *id = cJSON_GetObjectItem(root, "melody_id");
     int melody_id = cJSON_IsNumber(id) ? id->valueint : 1;
     cJSON_Delete(root);
+    bool was_playing = alarm_is_test_playing();
     esp_err_t err = alarm_test_melody_async(melody_id);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "melody test failed: %s", esp_err_to_name(err));
-        if (err == ESP_ERR_INVALID_STATE) {
-            httpd_resp_set_status(req, "409 Conflict");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"already playing\"}");
-        }
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "test failed");
     }
     httpd_resp_set_type(req, "application/json");
-    return httpd_resp_sendstr(req, "{\"ok\":true}");
+    if (was_playing) return httpd_resp_sendstr(req, "{\"ok\":true,\"stopped\":true}");
+    return httpd_resp_sendstr(req, "{\"ok\":true,\"started\":true}");
 }
 
 static esp_err_t melody_test_pattern_post_handler(httpd_req_t *req) {
@@ -136,18 +134,16 @@ static esp_err_t melody_test_pattern_post_handler(httpd_req_t *req) {
         cJSON_Delete(root);
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "pattern required");
     }
+    bool was_playing = alarm_is_test_playing();
     esp_err_t err = alarm_test_pattern_async(p->valuestring);
     cJSON_Delete(root);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "melody test pattern failed: %s", esp_err_to_name(err));
-        if (err == ESP_ERR_INVALID_STATE) {
-            httpd_resp_set_status(req, "409 Conflict");
-            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"already playing\"}");
-        }
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "test failed");
     }
     httpd_resp_set_type(req, "application/json");
-    return httpd_resp_sendstr(req, "{\"ok\":true}");
+    if (was_playing) return httpd_resp_sendstr(req, "{\"ok\":true,\"stopped\":true}");
+    return httpd_resp_sendstr(req, "{\"ok\":true,\"started\":true}");
 }
 
 static esp_err_t alarm_volume_get_handler(httpd_req_t *req) {

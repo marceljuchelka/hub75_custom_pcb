@@ -23,5 +23,6 @@ typedef struct {
 typedef struct {
     int id;
     char name[MELODY_NAME_MAX];
+    uint16_t bpm;
     char pattern[MELODY_PATTERN_MAX]; /* format: "freq:dur,freq:dur,0:dur" */
 } melody_item_t;

@@ -16,6 +16,8 @@ esp_err_t alarm_test_melody(int melody_id);
 esp_err_t alarm_test_melody_async(int melody_id);
 esp_err_t alarm_test_pattern(const char *pattern);
 esp_err_t alarm_test_pattern_async(const char *pattern);
+bool alarm_is_test_playing(void);
+void alarm_request_test_stop(void);
 uint8_t alarm_get_volume_percent(void);
 esp_err_t alarm_set_volume_percent(uint8_t volume_pct);
 esp_err_t alarm_set_volume_percent_runtime(uint8_t volume_pct);
