@@ -1,0 +1,96 @@
+# Texty pro Facebook a GitHub
+
+## Facebook - kratky post
+Na vetvi `alarm-v2` je hotovy velky update Budiku + Composeru.
+
+- nove Budiky (vice alarmu, dny v tydnu, test melodie, hlasitost, nabeh 20s)
+- samostatny Composer melodii (klaviatura, tempo, editace kroku)
+- opravene tempo (BPM) + max tempo az 600 BPM
+- nacitani melodii bez restartu ESP (`/melody/reload`)
+- prehravani od oznacene noty a lepsi UX ukladani
+
+Po zmene `melodies.json` uz neni potreba restart. Staci znovu otevrit Budiky nebo Composer.
+
+## Facebook - delsi post
+Dokoncili jsme celou vetev `alarm-v2` - od prvni verze Budiku az po plny Composer.
+
+Co je nove v Budicich:
+- pohodlna editace vice budiku pod sebou
+- vyber dni v tydnu + rychle predvolby
+- test vybrane melodie
+- nastaveni hlasitosti piezo a volitelny nabeh 20s
+- nazev budiku a lepsi zobrazeni pri zvoneni
+
+Co je nove v Composeru:
+- klaviatura + delky not + pauza + tempo
+- kontextove menu kroku (insert pred, duplikace, smazani, zmena delky)
+- drag&drop presuny kroku
+- transpozice +1 oktava
+- prehravani od oznacene noty
+- chytre ukladani:
+  - stejny nazev = prepis puvodni melodie
+  - zmeneny nazev = ulozeni jako nova melodie
+
+Technicky:
+- opravene BPM prepocitavani (tempo sedi)
+- max tempo navyseno na 600 BPM
+- pridany endpoint `/melody/reload` pro nacitani melodii bez restartu
+- stabilnejsi endpointy a buffery pro delsi skladby
+
+## GitHub - release notes
+### Scope
+Full `alarm-v2` branch summary (Alarm page + Composer page + backend APIs).
+
+### Highlights (Alarm)
+- Multi-alarm management UI.
+- Day-of-week scheduling with presets.
+- Melody test from alarm page.
+- Piezo volume control and optional 20s ramp-up.
+- Alarm label support and display-related UX fixes.
+- Improved ring lifecycle and stop behavior.
+
+### Highlights (Composer)
+- Dedicated melody composer page.
+- Piano keyboard input, note lengths, rest, BPM control.
+- Context actions: edit/insert/duplicate/delete step.
+- Drag & drop step reorder.
+- Octave transpose (+1 octave).
+- Playback from selected step.
+- Improved save semantics after template load:
+  - same name -> overwrite source melody
+  - changed name -> create new melody
+
+### Timing and stability
+- Fixed BPM timing (removed double scaling issue).
+- Increased supported BPM range to `600`.
+- Added tiny gap for same consecutive notes to improve piezo articulation.
+- Increased limits/buffers for longer melody patterns.
+- More robust `/melody/list` memory allocation fallback.
+
+### Hot reload of melodies (no reboot)
+- Added `POST /melody/reload`.
+- `composer.html` and `alarm.html` reload melodies from SPIFFS on page open.
+- Editing `melodies.json` no longer requires ESP reboot.
+
+### Changed files
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/ALARM.h`
+- `components/ALARM/include/alarm_types.h`
+- `components/ESP_WEB_MY/alarm_web.c`
+- `sdkconfig.defaults`
+- `spiffs/alarm.html`
+- `spiffs/alarm.js`
+- `spiffs/composer.html`
+- `spiffs/composer.js`
+- `spiffs/melodies.json`
+- `spiffs/style.css`
+
+### Reference
+- Branch: `alarm-v2`
+- Key commits:
+  - `101a1f6`
+  - `51dd569`
+  - `7d581ae`
+  - `5cecaa2`
+  - `c468a4c`
+  - `752ea66`

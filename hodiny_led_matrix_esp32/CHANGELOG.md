@@ -1,0 +1,74 @@
+# Changelog
+
+Vsechny vyznamne zmeny projektu.
+
+## 2026-02-26 - `alarm-v2` (Budiky + Composer, souhrn od zacatku vetve)
+
+### 1) Budiky (alarmy)
+- Pridane webove API a uloziste pro budiky a melodie (`alarms.json`, `melodies.json`).
+- Stranka Budiky rozsirena o:
+  - editaci vice budiku pod sebou
+  - zap/vyp budiku primo v seznamu
+  - mazani a rychle upravy
+  - dny v tydnu + predvolby (pracovni dny, vikend, kazdy den)
+  - test vybrane melodie
+  - nastaveni hlasitosti piezo z webu
+- Pridany nazev budiku (label) a zobrazeni na LED pri zvoneni.
+- Pridane potvrzene chovani zvoneni:
+  - opakovane prehravani s timeoutem
+  - moznost zastaveni tlacitkem
+  - plynuly nabeh hlasitosti (ramp 20s) na budik.
+- Opravy UI/UX:
+  - lepsi rozlozeni editoru budiku desktop/mobil
+  - tlacitko `+` pro novy budik
+  - odstraneni matoucich stavu pri ukladani/editaci.
+
+### 2) Composer melodii
+- Vytvorena samostatna stranka Composeru.
+- Pridana klaviatura s notami, pauzou, delkami not (1/8, 1/4, 1/2, 1/1), tempem a testem prehrani.
+- Rozsirene ovladani:
+  - klavesnice PC
+  - dlouhy stisk / prave tlacitko (kontextove menu)
+  - insert pred, duplikace, mazani, zmena delky kroku
+  - drag&drop presun kroku
+  - transpozice +1 oktava
+  - prehrani od oznacene noty
+  - vizualni highlight prehravane noty.
+- Opravy logiky ukladani:
+  - po nacteni sablony: stejny nazev prepise puvodni melodii
+  - zmeneny nazev ulozi novou melodii.
+
+### 3) Tempo, prehravani, stabilita
+- Opraven dvojity prepocet delky not (BPM se chova realne).
+- Zvyseny maximalni BPM limit na `600`.
+- Pridana kratka mezera mezi stejnymi po sobe jdoucimi tony (lepsi citelnost piezo).
+- Rozsirene limity pro delsi skladby:
+  - delka patternu
+  - vetsi buffery pro list/upsert/test endpointy.
+- Opraveno nacitani seznamu melodii fallbackem bufferu (64k -> 32k -> 16k -> ...).
+
+### 4) Reload bez restartu ESP
+- Pridan endpoint `POST /melody/reload`.
+- Pri otevreni `composer.html` i `alarm.html` se melodie automaticky znovu nacitaji ze SPIFFS.
+- Po zmene `melodies.json` uz neni nutny restart ESP.
+
+### Hlavni commity teto vetve
+- `101a1f6` - alarm v2: web piano composer, volume control and alarm API
+- `51dd569` - Alarm UI polish + composer page + alarm timeout fix
+- `7d581ae` - Alarm labels, UTF-8 display text, and alarm page layout fixes
+- `5cecaa2` - Alarm UX polish: test toggle stop, label layout, bpm-ready melody playback
+- `c468a4c` - WIP: composer UI/UX and playback editing groundwork
+- `752ea66` - Composer a alarm: reload melodii bez restartu, opravy BPM a UX
+
+### Dotcene soubory
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/ALARM.h`
+- `components/ALARM/include/alarm_types.h`
+- `components/ESP_WEB_MY/alarm_web.c`
+- `sdkconfig.defaults`
+- `spiffs/alarm.html`
+- `spiffs/alarm.js`
+- `spiffs/composer.html`
+- `spiffs/composer.js`
+- `spiffs/melodies.json`
+- `spiffs/style.css`
