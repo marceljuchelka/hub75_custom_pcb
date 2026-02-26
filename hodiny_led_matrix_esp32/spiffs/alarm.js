@@ -33,6 +33,11 @@ let pianoKeyListenerAttached = false;
 let volumePreviewTimer = null;
 let cachedMelodies = [];
 
+function resetTestMelodyButton() {
+  const btn = document.getElementById("btnTestMelody");
+  if (btn) btn.textContent = "Test vybrane melodie";
+}
+
 function presetAlarmTimeToNow() {
   const timeInput = document.getElementById("alarmTime");
   const idInput = document.getElementById("alarmId");
@@ -169,6 +174,7 @@ async function refreshMelodies() {
       o.textContent = `${m.id}: ${m.name} (${bpm} BPM)`;
       sel.appendChild(o);
     });
+    resetTestMelodyButton();
   }
 }
 
@@ -234,6 +240,11 @@ window.initAlarmPage = async function () {
     await refreshAlarmVolume();
     await refreshMelodies();
     await refreshAlarms();
+    const sel = document.getElementById("alarmMelodyId");
+    if (sel && !sel.dataset._testResetBound) {
+      sel.addEventListener("change", resetTestMelodyButton);
+      sel.dataset._testResetBound = "1";
+    }
   } catch (e) {
     console.warn("alarm init failed:", e);
     showMsg("alarmMsg", "chyba nacteni");

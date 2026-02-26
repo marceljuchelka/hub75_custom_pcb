@@ -164,12 +164,14 @@ async function okOrThrow(res) {
 window.apiGetText = async (path) => (await okOrThrow(await fetch(api(path)))).text();
 window.apiGetJSON = async (path) => (await okOrThrow(await fetch(api(path)))).json();
 window.apiDelete = async (path) => (await okOrThrow(await fetch(api(path), { method: "DELETE" }))).text();
-window.apiPostJSON = async (path, obj) =>
-  (await okOrThrow(await fetch(api(path), {
+window.apiPostJSON = async (path, obj) => {
+  const txt = await (await okOrThrow(await fetch(api(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(obj)
   }))).text();
+  try { return JSON.parse(txt); } catch { return txt; }
+};
 window.apiUploadBinary = async (path, arrayBuffer) =>
   (await okOrThrow(await fetch(api(path), {
     method: "POST",
@@ -820,7 +822,10 @@ function parseCustomDstTransitions(tzRule, year) {
 
 function buildDstHintByMode(mode, tzRule) {
   if (mode === 0) {
-    return "Rezim bez zmeny casu: letni/zimni prechod je vypnuty.";
+    return "Staly zimni cas (CET-1): letni/zimni prechod je vypnuty.";
+  }
+  if (mode === 3) {
+    return "Staly letni cas (CEST-2): letni/zimni prechod je vypnuty.";
   }
   if (mode === 2) {
     const year = new Date().getFullYear();

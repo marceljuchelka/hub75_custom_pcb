@@ -272,7 +272,7 @@ static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
     if (!json_get_int_range(root, "ambient_offset", &ival, INTENSITY_LO, INTENSITY_HI, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "ambient_offset")) registry.ambient_offset = (int8_t)ival;
 
-    if (!json_get_int_range(root, "dst_mode", &ival, DST_MODE_OFF, DST_MODE_CUSTOM, &changed)) goto bad_request;
+    if (!json_get_int_range(root, "dst_mode", &ival, DST_MODE_OFF, DST_MODE_SUMMER, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "dst_mode")) registry.dst_mode = (uint8_t)ival;
 
     char tz_rule[TZ_RULE_MAX_LEN + 1] = {0};

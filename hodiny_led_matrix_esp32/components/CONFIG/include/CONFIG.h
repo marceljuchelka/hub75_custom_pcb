@@ -13,8 +13,10 @@
 #define DST_MODE_OFF    0
 #define DST_MODE_EU     1
 #define DST_MODE_CUSTOM 2
+#define DST_MODE_SUMMER 3
 
 #define TZ_RULE_STD "CET-1"
+#define TZ_RULE_DST "CEST-2"
 #define TZ_RULE_EU  "CET-1CEST,M3.5.0/2,M10.5.0/3"
 
 /* tvuj registry
