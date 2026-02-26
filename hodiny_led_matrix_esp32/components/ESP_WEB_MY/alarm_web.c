@@ -1,6 +1,7 @@
 #include "alarm_web.h"
 
 #include "ALARM.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_web_my.h"
 #include <cJSON.h>
@@ -10,6 +11,12 @@
 #include <string.h>
 
 static const char *TAG = "ALARM_WEB";
+
+static void *alarm_web_alloc_pref_psram(size_t size) {
+    void *p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p) p = malloc(size);
+    return p;
+}
 
 static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJSON **out_root) {
     size_t to_read = req->content_len;
@@ -65,9 +72,18 @@ static esp_err_t alarm_delete_handler(httpd_req_t *req) {
 }
 
 static esp_err_t melody_list_get_handler(httpd_req_t *req) {
-    char *out = (char *)malloc(8192);
+    static const size_t k_try_caps[] = {65536, 32768, 16384, 8192, 4096};
+    char *out = NULL;
+    size_t out_cap = 0;
+    for (size_t i = 0; i < (sizeof(k_try_caps) / sizeof(k_try_caps[0])); ++i) {
+        out = (char *)alarm_web_alloc_pref_psram(k_try_caps[i]);
+        if (out) {
+            out_cap = k_try_caps[i];
+            break;
+        }
+    }
     if (!out) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "oom");
-    esp_err_t err = alarm_get_melodies_json(out, 8192);
+    esp_err_t err = alarm_get_melodies_json(out, out_cap);
     if (err != ESP_OK) {
         free(out);
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "melodies read failed");
@@ -79,7 +95,7 @@ static esp_err_t melody_list_get_handler(httpd_req_t *req) {
 }
 
 static esp_err_t melody_upsert_post_handler(httpd_req_t *req) {
-    char buf[1024];
+    char buf[4096];
     cJSON *root = NULL;
     if (read_json_body(req, buf, sizeof(buf), &root) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid or too large json");
@@ -99,6 +115,14 @@ static esp_err_t melody_delete_handler(httpd_req_t *req) {
     int id = atoi(id_buf);
     esp_err_t err = alarm_delete_melody(id);
     if (err != ESP_OK) return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "not found");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+static esp_err_t melody_reload_post_handler(httpd_req_t *req) {
+    (void)req;
+    esp_err_t err = alarm_reload_melodies();
+    if (err != ESP_OK) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "reload failed");
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
@@ -124,7 +148,7 @@ static esp_err_t melody_test_post_handler(httpd_req_t *req) {
 }
 
 static esp_err_t melody_test_pattern_post_handler(httpd_req_t *req) {
-    char buf[1024];
+    char buf[4096];
     cJSON *root = NULL;
     if (read_json_body(req, buf, sizeof(buf), &root) != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid or too large json");
@@ -196,6 +220,7 @@ void register_alarm_web_handlers(httpd_handle_t server) {
     register_api(server, "/melody/list", HTTP_GET, melody_list_get_handler);
     register_api(server, "/melody/upsert", HTTP_POST, melody_upsert_post_handler);
     register_api(server, "/melody/delete", HTTP_DELETE, melody_delete_handler);
+    register_api(server, "/melody/reload", HTTP_POST, melody_reload_post_handler);
     register_api(server, "/melody/test", HTTP_POST, melody_test_post_handler);
     register_api(server, "/melody/test_pattern", HTTP_POST, melody_test_pattern_post_handler);
     register_api(server, "/alarm/volume", HTTP_GET, alarm_volume_get_handler);

@@ -2,6 +2,7 @@
 
 #include "COMMAND.h"
 #include "alarm_types.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -18,17 +19,24 @@
 #define ALARMS_FILE_PATH SPIFFS_BASE_PATH "/alarms.json"
 #define MELODIES_FILE_PATH SPIFFS_BASE_PATH "/melodies.json"
 #define ALARM_RING_MAX_MS 120000U
+#define SAME_TONE_GAP_MS 10U
 #define MELODY_BPM_DEFAULT 120U
 #define MELODY_BPM_MIN 30U
-#define MELODY_BPM_MAX 300U
+#define MELODY_BPM_MAX 600U
 
 static const char *TAG = "ALARM";
+
+static void *alarm_alloc_pref_psram(size_t size) {
+    void *p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p) p = malloc(size);
+    return p;
+}
 
 static alarm_item_t s_alarms[ALARM_MAX_ITEMS];
 static melody_item_t s_melodies[MELODY_MAX_ITEMS];
 static uint8_t s_alarm_count;
 static uint8_t s_melody_count;
-static uint8_t s_alarm_volume_pct = 10;
+static uint8_t s_alarm_volume_pct = 50;
 static uint32_t s_last_fired_minute[ALARM_MAX_ITEMS];
 static SemaphoreHandle_t s_alarm_mutex;
 static TaskHandle_t s_play_task;
@@ -93,8 +101,10 @@ static uint16_t clamp_melody_bpm(int bpm) {
 
 static int scale_duration_by_bpm(int dur_ms, uint16_t bpm) {
     if (dur_ms <= 0) return 0;
-    if (bpm < MELODY_BPM_MIN || bpm > MELODY_BPM_MAX) bpm = MELODY_BPM_DEFAULT;
-    int scaled = (int)(((int64_t)dur_ms * (int64_t)MELODY_BPM_DEFAULT) / (int64_t)bpm);
+    // Pattern je uz ulozen v absolutnich ms (composer i API),
+    // proto tu nedelame dalsi prepocet podle BPM.
+    (void)bpm;
+    int scaled = dur_ms;
     if (scaled < 10) scaled = 10;
     return scaled;
 }
@@ -185,7 +195,7 @@ static void ensure_default_melody(void) {
 
 static void load_alarms_from_fs(void) {
     s_alarm_count = 0;
-    s_alarm_volume_pct = 10;
+    s_alarm_volume_pct = 50;
     FILE *f = fopen(ALARMS_FILE_PATH, "r");
     if (!f) {
         ESP_LOGI(TAG, "alarms.json not found, creating default");
@@ -201,7 +211,7 @@ static void load_alarms_from_fs(void) {
         return;
     }
 
-    char *buf = malloc((size_t)len + 1);
+    char *buf = (char *)alarm_alloc_pref_psram((size_t)len + 1);
     if (!buf) {
         fclose(f);
         return;
@@ -266,13 +276,13 @@ static void load_melodies_from_fs(void) {
     fseek(f, 0, SEEK_END);
     long len = ftell(f);
     fseek(f, 0, SEEK_SET);
-    if (len <= 0 || len > 16384) {
+    if (len <= 0 || len > 131072) {
         fclose(f);
         ensure_default_melody();
         return;
     }
 
-    char *buf = malloc((size_t)len + 1);
+    char *buf = (char *)alarm_alloc_pref_psram((size_t)len + 1);
     if (!buf) {
         fclose(f);
         ensure_default_melody();
@@ -369,6 +379,7 @@ static void alarm_scheduler_task(void *arg) {
                         snprintf(playbuf, sizeof(playbuf), "%s", pattern);
                         char *saveptr = NULL;
                         char *tok = strtok_r(playbuf, ",", &saveptr);
+                        int prev_freq = -1;
                         while (tok) {
                             elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
                             if (s_alarm_stop_request || elapsed_ms >= ALARM_RING_MAX_MS) break;
@@ -377,6 +388,10 @@ static void alarm_scheduler_task(void *arg) {
                             if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
                                 int play_dur = scale_duration_by_bpm(dur, melody_bpm);
                                 if (freq > 0) {
+                                    if (prev_freq == freq && play_dur > (int)SAME_TONE_GAP_MS) {
+                                        vTaskDelay(pdMS_TO_TICKS(SAME_TONE_GAP_MS));
+                                        play_dur -= (int)SAME_TONE_GAP_MS;
+                                    }
                                     int remaining = play_dur;
                                     while (remaining > 0) {
                                         elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
@@ -388,8 +403,10 @@ static void alarm_scheduler_task(void *arg) {
                                         piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)slice, 0, duty_max);
                                         remaining -= slice;
                                     }
+                                    prev_freq = freq;
                                 } else {
                                     vTaskDelay(pdMS_TO_TICKS((uint32_t)play_dur));
+                                    prev_freq = -1;
                                 }
                             }
                             tok = strtok_r(NULL, ",", &saveptr);
@@ -626,6 +643,14 @@ esp_err_t alarm_delete_melody(int id) {
     return rc;
 }
 
+esp_err_t alarm_reload_melodies(void) {
+    if (!s_alarm_mutex) return ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    load_melodies_from_fs();
+    xSemaphoreGive(s_alarm_mutex);
+    return ESP_OK;
+}
+
 static bool delay_with_optional_stop(uint32_t delay_ms, bool allow_stop) {
     uint32_t remaining = delay_ms;
     while (remaining > 0) {
@@ -645,6 +670,7 @@ static esp_err_t alarm_play_pattern_blocking(const char *pattern_in, uint16_t bp
 
     char *saveptr = NULL;
     char *tok = strtok_r(pattern, ",", &saveptr);
+    int prev_freq = -1;
     while (tok) {
         if (allow_stop && s_play_stop_request) break;
         int freq = 0;
@@ -652,13 +678,19 @@ static esp_err_t alarm_play_pattern_blocking(const char *pattern_in, uint16_t bp
         if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
             int play_dur = scale_duration_by_bpm(dur, bpm);
             if (freq > 0) {
+                if (prev_freq == freq && play_dur > (int)SAME_TONE_GAP_MS) {
+                    if (delay_with_optional_stop(SAME_TONE_GAP_MS, allow_stop)) break;
+                    play_dur -= (int)SAME_TONE_GAP_MS;
+                }
                 uint8_t volume_pct = alarm_get_volume_percent();
                 uint16_t duty_max = alarm_volume_to_duty(volume_pct);
                 // Pro test/composer prehrani hraj ton souvisle, bez 80ms restartu.
                 // Jinak je ton slyset jako vicekrat opakovany a zkresluje delku noty.
                 piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)play_dur, 0, duty_max);
+                prev_freq = freq;
             } else {
                 if (delay_with_optional_stop((uint32_t)play_dur, allow_stop)) break;
+                prev_freq = -1;
             }
         }
         tok = strtok_r(NULL, ",", &saveptr);
@@ -782,7 +814,7 @@ esp_err_t alarm_get_active_label(char *out, size_t out_len) {
 }
 
 uint8_t alarm_get_volume_percent(void) {
-    uint8_t v = 10;
+    uint8_t v = 50;
     if (!s_alarm_mutex) return v;
     xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
     v = s_alarm_volume_pct;

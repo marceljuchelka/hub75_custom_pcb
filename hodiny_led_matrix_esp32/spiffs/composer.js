@@ -13,6 +13,8 @@ let composerDragSourceIndex = null;
 let composerDragOverIndex = null;
 let composerKeyListenerAttached = false;
 let composerCurrentEditId = null;
+let composerLoadedSourceId = null;
+let composerLoadedSourceName = "";
 let composerMelodiesCache = [];
 
 const COMPOSER_LENGTH_FACTOR = {
@@ -56,6 +58,21 @@ const COMPOSER_KEY_MAP = COMPOSER_NOTES.reduce((acc, n) => {
   return acc;
 }, {});
 const COMPOSER_MAX_FREQ = 5000;
+const COMPOSER_PATTERN_MAX = 1024;
+const COMPOSER_NOTE_COLORS = {
+  "C": "#58f7a5",
+  "C#": "#33d38e",
+  "D": "#52e7ff",
+  "D#": "#39bdd6",
+  "E": "#6ea8ff",
+  "F": "#8d90ff",
+  "F#": "#aa78ff",
+  "G": "#d06bff",
+  "G#": "#ff72cc",
+  "A": "#ff7f9d",
+  "A#": "#ff9a66",
+  "B": "#ffc35d",
+};
 
 function composerShowMsg(text, timeoutMs = 1800) {
   const el = document.getElementById("composerMsg");
@@ -73,8 +90,8 @@ function composerIsTypingFieldActive() {
 
 function composerGetBpm() {
   const slider = document.getElementById("composerBpm");
-  const bpm = parseInt((slider && slider.value) || "120", 10);
-  return Math.max(60, Math.min(220, Number.isFinite(bpm) ? bpm : 120));
+  const bpm = parseInt((slider && slider.value) || "180", 10);
+  return Math.max(60, Math.min(600, Number.isFinite(bpm) ? bpm : 180));
 }
 
 function composerGetDurationMs(lenKey, bpm) {
@@ -100,6 +117,18 @@ function composerDisplayNoteName(noteName) {
   if (base === "B" && !sharp) return `H${oct}`;
   if (base === "A" && sharp) return `B${oct}`;
   return `${base}${sharp ? "#" : ""}${oct}`;
+}
+
+function composerNoteToken(noteName) {
+  const m = String(noteName || "").match(/^([A-G])(#?)(\d)$/);
+  if (!m) return null;
+  return `${m[1]}${m[2] || ""}`;
+}
+
+function composerColorForNoteName(noteName) {
+  const t = composerNoteToken(noteName);
+  if (!t) return "#00ff88";
+  return COMPOSER_NOTE_COLORS[t] || "#00ff88";
 }
 
 function composerBestLenByDur(dur, bpm) {
@@ -162,9 +191,16 @@ function composerRenderPreview() {
   preview.innerHTML = "";
   composerSteps.forEach((s, idx) => {
     const len = `1/${s.len}`;
-    const text = (s.freq === 0) ? `REST(${len})` : `${composerDisplayNoteName(composerNoteNameByFreq(s.freq))}(${len})`;
+    const noteName = composerNoteNameByFreq(s.freq);
+    const text = (s.freq === 0) ? `REST(${len})` : `${composerDisplayNoteName(noteName)}(${len})`;
     const span = document.createElement("span");
     span.className = "composer-step";
+    if (s.freq === 0) {
+      span.classList.add("rest");
+    } else {
+      span.classList.add("note-colored-step");
+      span.style.setProperty("--note-color", composerColorForNoteName(noteName));
+    }
     span.setAttribute("data-step-idx", String(idx));
     span.setAttribute("draggable", "true");
     if (composerSelectedStepIndex === idx) span.classList.add("selected");
@@ -179,6 +215,8 @@ function composerRenderPreview() {
       composerSelectedStepIndex = idx;
       composerRenderPreview();
       composerShowMsg(`edituji krok ${idx + 1}`, 1200);
+      composerPulseStepByIndex(idx);
+      composerPulsePianoByFreq(s.freq);
       await composerPreviewStep(s);
     });
     span.addEventListener("dblclick", () => {
@@ -270,18 +308,32 @@ function composerBuildPattern() {
   return composerSteps.map((s) => `${s.freq}:${composerGetDurationMs(s.len, bpm)}`).join(",");
 }
 
-function composerPatternDurationMs() {
+function composerGetPlayStartIndex() {
+  if (composerSelectedStepIndex != null &&
+      composerSelectedStepIndex >= 0 &&
+      composerSelectedStepIndex < composerSteps.length) {
+    return composerSelectedStepIndex;
+  }
+  return 0;
+}
+
+function composerBuildPatternFrom(startIdx) {
+  const bpm = composerGetBpm();
+  return composerSteps.slice(startIdx).map((s) => `${s.freq}:${composerGetDurationMs(s.len, bpm)}`).join(",");
+}
+
+function composerPatternDurationMs(startIdx = 0) {
   const bpm = composerGetBpm();
   let total = 0;
-  composerSteps.forEach((s) => {
+  composerSteps.slice(startIdx).forEach((s) => {
     total += composerGetDurationMs(s.len, bpm);
   });
   return total;
 }
 
-function composerScheduleAutoStop() {
+function composerScheduleAutoStop(startIdx = 0) {
   clearTimeout(composerAutoStopTimer);
-  const total = composerPatternDurationMs();
+  const total = composerPatternDurationMs(startIdx);
   if (total <= 0) return;
   // Mala rezerva na zpracovani requestu a prepnuti tonu.
   const wait = total + 250;
@@ -320,6 +372,10 @@ function composerEnsureStepMenu() {
   el.className = "composer-step-menu";
   el.innerHTML = [
     '<button type="button" data-act="edit">Upravit ton</button>',
+    '<button type="button" data-act="len-8">Delka 1/8</button>',
+    '<button type="button" data-act="len-4">Delka 1/4</button>',
+    '<button type="button" data-act="len-2">Delka 1/2</button>',
+    '<button type="button" data-act="len-1">Delka 1/1</button>',
     '<button type="button" data-act="ins-before">Insert pred</button>',
     '<button type="button" data-act="dup">Duplikovat</button>',
     '<button type="button" data-act="del">Smazat</button>',
@@ -337,6 +393,12 @@ function composerEnsureStepMenu() {
       composerSelectedStepIndex = idx;
       composerRenderPreview();
       composerShowMsg(`edituji krok ${idx + 1}`, 1200);
+    } else if (act === "len-8" || act === "len-4" || act === "len-2" || act === "len-1") {
+      const len = act.replace("len-", "");
+      composerSteps[idx].len = len;
+      composerSelectedStepIndex = idx;
+      composerRenderPreview();
+      composerShowMsg(`delka nastavena na 1/${len}`, 1000);
     } else if (act === "ins-before") {
       composerSteps.splice(idx, 0, { freq: 0, len: composerLength });
       composerSelectedStepIndex = idx;
@@ -363,10 +425,14 @@ function composerOpenStepMenu(stepIdx, x, y) {
   const el = composerEnsureStepMenu();
   el.setAttribute("data-step-idx", String(stepIdx));
   el.style.display = "flex";
+  el.style.left = "8px";
+  el.style.top = "8px";
   const vw = window.innerWidth || 0;
   const vh = window.innerHeight || 0;
-  const maxX = Math.max(8, vw - 190);
-  const maxY = Math.max(8, vh - 170);
+  const menuW = el.offsetWidth || 190;
+  const menuH = el.offsetHeight || 300;
+  const maxX = Math.max(8, vw - menuW - 8);
+  const maxY = Math.max(8, vh - menuH - 8);
   el.style.left = `${Math.min(maxX, Math.max(8, x))}px`;
   el.style.top = `${Math.min(maxY, Math.max(8, y))}px`;
 }
@@ -393,11 +459,12 @@ function composerCancelStepLongPress() {
   }
 }
 
-function composerScheduleVisualPlayback() {
+function composerScheduleVisualPlayback(startIdx = 0) {
   composerClearPlaybackVisuals();
   const bpm = composerGetBpm();
   let offset = 0;
-  composerSteps.forEach((s, idx) => {
+  composerSteps.slice(startIdx).forEach((s, localIdx) => {
+    const idx = startIdx + localIdx;
     const delay = offset;
     const dur = composerGetDurationMs(s.len, bpm);
     composerVisualTimers.push(setTimeout(() => composerSetPlayingStepIndex(idx), delay));
@@ -433,6 +500,25 @@ function composerFlashPianoButton(noteName) {
   setTimeout(() => el.classList.remove("active"), 120);
 }
 
+function composerPulsePianoByFreq(freq) {
+  if (!freq || freq <= 0) return;
+  const el = document.querySelector(`.piano-key[data-freq="${freq}"]`);
+  if (!el) return;
+  el.classList.remove("attention");
+  void el.offsetWidth;
+  el.classList.add("attention");
+  setTimeout(() => el.classList.remove("attention"), 420);
+}
+
+function composerPulseStepByIndex(idx) {
+  const el = document.querySelector(`.composer-step[data-step-idx="${idx}"]`);
+  if (!el) return;
+  el.classList.remove("attention");
+  void el.offsetWidth;
+  el.classList.add("attention");
+  setTimeout(() => el.classList.remove("attention"), 420);
+}
+
 function composerUpsertStep(step) {
   if (composerSelectedStepIndex != null &&
       composerSelectedStepIndex >= 0 &&
@@ -464,6 +550,8 @@ function composerRenderPiano() {
     btn.className = `piano-key ${n.black ? "black" : "white"}`;
     btn.setAttribute("data-note", n.note);
     btn.setAttribute("data-freq", String(n.freq));
+    btn.classList.add("note-colored-key");
+    btn.style.setProperty("--note-color", composerColorForNoteName(n.note));
     btn.innerHTML = `${composerDisplayNoteName(n.note)}<br><small>${n.key}</small>`;
     btn.addEventListener("click", async () => {
       const step = { freq: n.freq, len: composerLength };
@@ -524,7 +612,7 @@ function composerFillMelodySelect() {
   if (!sel) return;
   sel.innerHTML = "";
   composerMelodiesCache.forEach((m) => {
-    const bpm = Number.isFinite(Number(m.bpm)) ? Number(m.bpm) : 120;
+    const bpm = Number.isFinite(Number(m.bpm)) ? Number(m.bpm) : 180;
     const o = document.createElement("option");
     o.value = String(m.id);
     o.textContent = `${m.id}: ${m.name} (${bpm} BPM)`;
@@ -534,7 +622,7 @@ function composerFillMelodySelect() {
 
 window.composerOnBpmInput = function (value) {
   const el = document.getElementById("composerBpmLabel");
-  const bpm = Math.max(60, Math.min(220, parseInt(value || "120", 10)));
+  const bpm = Math.max(60, Math.min(600, parseInt(value || "180", 10)));
   if (el) el.textContent = `${bpm} BPM`;
 };
 
@@ -587,9 +675,14 @@ window.composerTransposeUpOctave = function () {
 
 window.composerTogglePlay = async function () {
   if (composerToggleBusy) return;
-  const pattern = composerBuildPattern();
+  const startIdx = composerGetPlayStartIndex();
+  const pattern = composerBuildPatternFrom(startIdx);
   if (!pattern) {
     composerShowMsg("nejdriv vloz noty", 2200);
+    return;
+  }
+  if (pattern.length >= COMPOSER_PATTERN_MAX) {
+    composerShowMsg(`skladba je moc dlouha (max ${COMPOSER_PATTERN_MAX - 1} znaku)`, 2600);
     return;
   }
   composerToggleBusy = true;
@@ -610,13 +703,13 @@ window.composerTogglePlay = async function () {
       composerPlaying = false;
     } else if (res && res.started) {
       composerPlaying = true;
-      composerScheduleAutoStop();
-      composerScheduleVisualPlayback();
+      composerScheduleAutoStop(startIdx);
+      composerScheduleVisualPlayback(startIdx);
     } else {
       composerPlaying = !composerPlaying;
       if (composerPlaying) {
-        composerScheduleAutoStop();
-        composerScheduleVisualPlayback();
+        composerScheduleAutoStop(startIdx);
+        composerScheduleVisualPlayback(startIdx);
       } else {
         composerClearPlaybackVisuals();
       }
@@ -645,13 +738,25 @@ window.composerSave = async function () {
     composerShowMsg("nejdriv vloz noty", 2500);
     return;
   }
+  if (pattern.length >= COMPOSER_PATTERN_MAX) {
+    composerShowMsg(`skladba je moc dlouha (max ${COMPOSER_PATTERN_MAX - 1} znaku)`, 2600);
+    return;
+  }
   const bpm = composerGetBpm();
   const body = { name, bpm, pattern };
-  if (composerCurrentEditId) body.id = composerCurrentEditId;
+  if (composerCurrentEditId) {
+    body.id = composerCurrentEditId;
+  } else if (
+    composerLoadedSourceId != null &&
+    String(name).trim().toLowerCase() === String(composerLoadedSourceName).trim().toLowerCase()
+  ) {
+    // Pokud zustal puvodni nazev, prepis puvodni melodii.
+    body.id = composerLoadedSourceId;
+  }
 
   try {
     await composerPostJson("/melody/upsert", body);
-    composerShowMsg("ulozeno");
+    composerShowMsg(body.id ? "ulozeno (prepis puvodni)" : "ulozeno (nova)");
     await composerRefreshMelodies();
   } catch (e) {
     console.warn("composer save failed:", e);
@@ -666,13 +771,17 @@ window.composerLoadSelected = function () {
   const m = composerMelodiesCache.find((x) => Number(x.id) === id);
   if (!m) return;
 
-  composerCurrentEditId = id;
+  // Nacteni funguje jako sablona.
+  // Pri stejnem nazvu se prepise puvodni melodie, pri zmene nazvu se vytvori nova.
+  composerCurrentEditId = null;
+  composerLoadedSourceId = id;
+  composerLoadedSourceName = String(m.name || "");
   composerSelectedStepIndex = null;
   const nameEl = document.getElementById("composerName");
   const bpmEl = document.getElementById("composerBpm");
   if (nameEl) nameEl.value = m.name || "";
   if (bpmEl) {
-    const bpm = Math.max(60, Math.min(220, parseInt(m.bpm || "120", 10)));
+    const bpm = Math.max(60, Math.min(600, parseInt(m.bpm || "180", 10)));
     bpmEl.value = String(bpm);
     composerOnBpmInput(String(bpm));
   }
@@ -690,7 +799,7 @@ window.composerLoadSelected = function () {
     composerSteps.push({ freq, len });
   });
   composerRenderPreview();
-  composerShowMsg(`nactena melodie ${id}`);
+  composerShowMsg(`nactena sablona ${id} (stejny nazev = prepis, jiny = nova)`, 2600);
 };
 
 window.composerDeleteSelected = async function () {
@@ -719,7 +828,7 @@ window.initComposerPage = async function () {
   composerRenderPiano();
   composerBindKeyboard();
   composerSetLength("4");
-  composerOnBpmInput("120");
+  composerOnBpmInput("180");
   composerUpdatePlayButton();
   composerRenderPreview();
   document.addEventListener("keydown", (e) => {
@@ -749,6 +858,8 @@ window.initComposerPage = async function () {
   window.addEventListener("scroll", composerCloseStepMenu, { passive: true });
   window.addEventListener("resize", composerCloseStepMenu);
   try {
+    // Nacti znovu melodie z SPIFFS do RAM bez restartu ESP.
+    await composerPostJson("/melody/reload", {});
     await composerRefreshMelodies();
   } catch (e) {
     console.warn("composer init melodies failed:", e);

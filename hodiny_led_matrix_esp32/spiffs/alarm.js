@@ -220,7 +220,7 @@ async function refreshAlarmVolume() {
   const data = await apiGetJSON("/alarm/volume");
   const slider = document.getElementById("alarmVolume");
   const label = document.getElementById("alarmVolumeLabel");
-  const v = (data && Number.isFinite(data.volume_pct)) ? Math.max(0, Math.min(100, data.volume_pct)) : 10;
+  const v = (data && Number.isFinite(data.volume_pct)) ? Math.max(0, Math.min(100, data.volume_pct)) : 50;
   if (slider) slider.value = String(v);
   if (label) label.textContent = `${v}%`;
 }
@@ -229,6 +229,8 @@ window.initAlarmPage = async function () {
   try {
     setWorkdays();
     presetAlarmTimeToNow();
+    // Nacti znovu melodie z SPIFFS do RAM bez restartu ESP.
+    await apiPostJSON("/melody/reload", {});
     await refreshAlarmVolume();
     await refreshMelodies();
     await refreshAlarms();
@@ -464,7 +466,7 @@ window.onAlarmVolumeInput = function (value) {
 
 window.saveAlarmVolume = async function () {
   const slider = document.getElementById("alarmVolume");
-  const v = Math.max(0, Math.min(100, parseInt((slider && slider.value) || "10", 10)));
+  const v = Math.max(0, Math.min(100, parseInt((slider && slider.value) || "50", 10)));
   try {
     await apiPostJSON("/alarm/volume", { volume_pct: v });
     showMsg("alarmMsg", `hlasitost ${v}% ulozena`, 2000);

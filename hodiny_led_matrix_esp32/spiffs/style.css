@@ -276,14 +276,35 @@ button:hover {
 }
 
 .composer-step.selected {
-  border-color: #4fa8ff;
-  color: #9fc8ff;
+  box-shadow: 0 0 0 2px #4fa8ff inset;
 }
 
 .composer-step.playing {
-  border-color: #ff5f5f;
-  color: #ff8a8a;
-  background: #3b1414;
+  border-color: #ffe066;
+  color: #fff9d8;
+  background: #8a5a1a;
+  box-shadow: 0 0 14px rgba(255, 224, 102, 0.65);
+}
+
+@keyframes composer-step-attention-pop {
+  0%   { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 rgba(255,255,255,0); }
+  45%  { transform: scale(1.08); filter: brightness(1.45); box-shadow: 0 0 16px rgba(255,230,120,0.85); }
+  100% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 rgba(255,255,255,0); }
+}
+
+.composer-step.attention {
+  outline: 2px solid #ffe066;
+  animation: composer-step-attention-pop 0.42s ease-out 1;
+}
+
+.composer-step.note-colored-step {
+  border-color: var(--note-color);
+  color: var(--note-color);
+}
+
+.composer-step.rest {
+  border-color: #7de2b3;
+  color: #7de2b3;
 }
 
 .composer-step.dragging {
@@ -334,9 +355,9 @@ button:hover {
 }
 
 .piano-key.white {
-  background: #f2fff8;
-  color: #102216;
-  border: 1px solid #7adca9;
+  background: #c7d0cd;
+  color: #0f1b18;
+  border: 1px solid #8ea59d;
 }
 
 .piano-key.black {
@@ -345,15 +366,39 @@ button:hover {
   border: 1px solid #2ca86a;
 }
 
+.piano-key.note-colored-key {
+  box-shadow: inset 0 -4px 0 var(--note-color);
+}
+
+.piano-key.white.note-colored-key {
+  border-color: var(--note-color);
+}
+
+.piano-key.black.note-colored-key {
+  border-color: var(--note-color);
+  color: var(--note-color);
+}
+
 .piano-key.active {
   outline: 2px solid #00ff88;
   transform: translateY(1px);
 }
 
 .piano-key.playing {
-  outline: 2px solid #ff5f5f;
-  background: #551a1a;
-  color: #ffd2d2;
+  outline: 2px solid #ffd166;
+  background: #6a4a1a;
+  color: #fff3c4;
+}
+
+@keyframes piano-attention-pop {
+  0%   { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 rgba(255,255,255,0); }
+  45%  { transform: scale(1.12); filter: brightness(1.45); box-shadow: 0 0 22px rgba(255,230,120,0.9); }
+  100% { transform: scale(1); filter: brightness(1); box-shadow: 0 0 0 rgba(255,255,255,0); }
+}
+
+.piano-key.attention {
+  outline: 3px solid #ffe066;
+  animation: piano-attention-pop 0.52s ease-out 1;
 }
 
 /* Puvodni styl ponechany pro mozny dalsi vyvoj */

@@ -7,7 +7,7 @@
 #define MELODY_MAX_ITEMS 50
 #define ALARM_LABEL_MAX 32
 #define MELODY_NAME_MAX 24
-#define MELODY_PATTERN_MAX 256
+#define MELODY_PATTERN_MAX 1024
 
 typedef struct {
     int id;
