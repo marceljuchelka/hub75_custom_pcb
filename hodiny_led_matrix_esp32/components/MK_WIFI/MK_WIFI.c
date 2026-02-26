@@ -98,8 +98,8 @@ static const int CONNECTED_BIT = BIT0;
 static uint8_t wifi_connected;
 static bool mdns_started = false;
 
-static void build_sta_hostname_v1(char *out, size_t out_len) {
-	const char *prefix = "hodiny-v1-";
+static void build_sta_hostname_v2(char *out, size_t out_len) {
+	const char *prefix = "hodiny-v2-";
 	const char *ver = esp_app_get_description()->version;
 	size_t pos = 0;
 
@@ -180,6 +180,9 @@ static bool mk_tz_rule_is_safe(const char *s) {
 const char *mk_get_active_tz_rule(void) {
 	if (registry.dst_mode == DST_MODE_OFF) {
 		return TZ_RULE_STD;
+	}
+	if (registry.dst_mode == DST_MODE_SUMMER) {
+		return TZ_RULE_DST;
 	}
 	if (registry.dst_mode == DST_MODE_CUSTOM && mk_tz_rule_is_safe(registry.tz_rule)) {
 		return registry.tz_rule;
@@ -329,12 +332,12 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
                                     );
 
     /******* jesli ma być STA ? ****************************************************/
-    if( wifi_mode == WIFI_MODE_STA || wifi_mode == WIFI_MODE_APSTA ) {
+	    if( wifi_mode == WIFI_MODE_STA || wifi_mode == WIFI_MODE_APSTA ) {
 
-    	mk_netif_sta = esp_netif_create_default_wifi_sta();
-	char sta_hostname[32];
-	build_sta_hostname_v1(sta_hostname, sizeof(sta_hostname));
-	esp_err_t hn_err = esp_netif_set_hostname(mk_netif_sta, sta_hostname);
+	    	mk_netif_sta = esp_netif_create_default_wifi_sta();
+		char sta_hostname[32];
+		build_sta_hostname_v2(sta_hostname, sizeof(sta_hostname));
+		esp_err_t hn_err = esp_netif_set_hostname(mk_netif_sta, sta_hostname);
 	if (hn_err == ESP_OK) {
 		const char *hn = NULL;
 		esp_netif_get_hostname(mk_netif_sta, &hn);
@@ -545,14 +548,14 @@ static void sc_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
 		esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &my_flash_data) ;
 		if (err != ESP_OK) {
 			ESP_LOGE(TAG,"Error (%s) opening NVS handle!\n", esp_err_to_name(err));
-			} else {
-			    ESP_LOGI(TAG,NVS_NS" OK\n");
-			    nvs_set_str(my_flash_data, "WIFI_SSID", (char*)&ssid);				//prepsani permanentni pameti wifi ssid a psw
-			    nvs_set_str(my_flash_data, "WIFI_PASS", (char*)&password);
-			    nvs_commit(my_flash_data);											//zapis do flash
-				nvs_close(my_flash_data);
-				// Nerestartuj hned. Restart prijde az po SC_EVENT_SEND_ACK_DONE (potvrzeni aplikace).
-			}
+		} else {
+		    ESP_LOGI(TAG,NVS_NS" OK\n");
+		    nvs_set_str(my_flash_data, "WIFI_SSID", (char*)&ssid);				//prepsani permanentni pameti wifi ssid a psw
+		    nvs_set_str(my_flash_data, "WIFI_PASS", (char*)&password);
+		    nvs_commit(my_flash_data);											//zapis do flash
+			nvs_close(my_flash_data);
+			// Nerestartuj hned. Restart prijde az po SC_EVENT_SEND_ACK_DONE (potvrzeni aplikace).
+		}
 
 
 		ESP_ERROR_CHECK(esp_wifi_disconnect());
@@ -630,18 +633,18 @@ void smartconfig_task(void * parm)
 				    			vTaskDelete(sc_line_task);
 				    			sc_line_task = NULL;
 				    		}
-				    		max7219_display_clear();
-				    		max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
-				    		wifi_ok_shown = true;
+					    		max7219_display_clear();
+					    		max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+					    		wifi_ok_shown = true;
 				    	} else {
 				    		ESP_LOGW(TAG, "WiFi not connected before restart");
 				    	}
 					}
-				    if (connected && !wifi_ok_shown) {
-				    	max7219_display_clear();
-				    	max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
-				    	wifi_ok_shown = true;
-				    }
+					    if (connected && !wifi_ok_shown) {
+					    	max7219_display_clear();
+					    	max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+					    	wifi_ok_shown = true;
+					    }
 				    if (wifi_ok_shown) {
 				    	vTaskDelay(pdMS_TO_TICKS(2000));
 				    }
