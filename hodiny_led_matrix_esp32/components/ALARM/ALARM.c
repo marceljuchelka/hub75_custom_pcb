@@ -652,15 +652,11 @@ static esp_err_t alarm_play_pattern_blocking(const char *pattern_in, uint16_t bp
         if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
             int play_dur = scale_duration_by_bpm(dur, bpm);
             if (freq > 0) {
-                int remaining = play_dur;
-                while (remaining > 0) {
-                    if (allow_stop && s_play_stop_request) break;
-                    int slice = (remaining > 80) ? 80 : remaining;
                 uint8_t volume_pct = alarm_get_volume_percent();
                 uint16_t duty_max = alarm_volume_to_duty(volume_pct);
-                piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)slice, 0, duty_max);
-                    remaining -= slice;
-                }
+                // Pro test/composer prehrani hraj ton souvisle, bez 80ms restartu.
+                // Jinak je ton slyset jako vicekrat opakovany a zkresluje delku noty.
+                piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)play_dur, 0, duty_max);
             } else {
                 if (delay_with_optional_stop((uint32_t)play_dur, allow_stop)) break;
             }

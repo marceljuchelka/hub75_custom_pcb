@@ -6,20 +6,58 @@
   <link rel="stylesheet" href="style.css">
   <title>Composer</title>
 </head>
-<body class="app-page" onload="loadHeader('header')">
+<body class="app-page composer-page" onload="loadHeader('header'); initComposerPage()">
   <div id="header"></div>
 
   <main class="app-container">
     <section class="app-card">
-      <h2>Composer</h2>
-      <p>Editor melodii pripravujeme jako samostatnou stranku.</p>
-      <p>Zatim nastavuj budiky na strance Budiky.</p>
-      <div class="alarm-row">
-        <button onclick="window.location.href='alarm.html'">Zpet na Budiky</button>
+      <h2>Composer melodie</h2>
+      <div class="composer-row">
+        <label for="composerName">Nazev melodie</label>
+        <input id="composerName" type="text" maxlength="23" placeholder="Napriklad: Rano">
+        <label for="composerBpm">Tempo</label>
+        <input id="composerBpm" type="range" min="60" max="220" step="1" value="120" oninput="composerOnBpmInput(this.value)">
+        <span id="composerBpmLabel">120 BPM</span>
+      </div>
+
+      <div class="composer-row composer-row-keys">
+        <span>Delka noty</span>
+        <button type="button" class="composer-btn-sm" id="btnLen8" onclick="composerSetLength('8')">1/8</button>
+        <button type="button" class="composer-btn-sm" id="btnLen4" onclick="composerSetLength('4')">1/4</button>
+        <button type="button" class="composer-btn-sm" id="btnLen2" onclick="composerSetLength('2')">1/2</button>
+        <button type="button" class="composer-btn-sm" id="btnLen1" onclick="composerSetLength('1')">1/1</button>
+        <button type="button" class="composer-btn-sm" onclick="composerAddRest()">Pauza</button>
+      </div>
+
+      <div class="composer-row composer-row-actions">
+        <button type="button" class="composer-btn-md" id="btnPlayComposer" onclick="composerTogglePlay()">Prehrat cele</button>
+        <button type="button" class="composer-btn-md" onclick="composerUndo()">Smazat posledni</button>
+        <button type="button" class="composer-btn-md" onclick="composerClear()">Vymazat</button>
+        <button type="button" class="composer-btn-md" onclick="composerTransposeUpOctave()">Transpozice +1 oktava</button>
+        <button type="button" class="composer-btn-md" onclick="composerSave()">Ulozit melodii</button>
+        <button type="button" class="composer-btn-md" onclick="window.location.href='alarm.html'">Zpet na Budiky</button>
+        <span id="composerMsg" class="alarm-msg"></span>
+      </div>
+
+      <div class="composer-row">
+        <small>Klavesnice (PC): A W S E D F T G Y H U J K | 2 3 5 6 7 | Z X C V B N M ,</small>
+      </div>
+
+      <div id="composerPiano" class="piano-board composer-piano"></div>
+
+      <div class="composer-row">
+        <div id="composerPreview" class="composer-preview">(zadna nota)</div>
+      </div>
+
+      <div class="composer-row composer-row-actions">
+        <label for="composerMelodySelect">Existujici melodie</label>
+        <select id="composerMelodySelect"></select>
+        <button type="button" class="composer-btn-md" onclick="composerLoadSelected()">Nacist do editoru</button>
+        <button type="button" class="composer-btn-md" onclick="composerDeleteSelected()">Smazat vybranou</button>
       </div>
     </section>
   </main>
-
   <script src="script.js"></script>
+  <script src="composer.js"></script>
 </body>
 </html>

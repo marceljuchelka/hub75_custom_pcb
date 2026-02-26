@@ -175,12 +175,149 @@ button:hover {
   margin-left: auto;
 }
 
-.piano-board {
+.composer-page .composer-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
+  gap: 10px;
+  align-items: center;
+  margin: 10px 0;
 }
+
+.composer-page .composer-row button {
+  margin: 0;
+}
+
+.composer-page .composer-btn-sm {
+  padding: 8px 12px;
+  min-width: 72px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.composer-page .composer-btn-md {
+  padding: 8px 12px;
+  min-width: 128px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.composer-page .composer-row-keys {
+  gap: 8px;
+}
+
+.composer-page .composer-row-actions {
+  gap: 8px;
+}
+
+.composer-page .composer-row input[type="text"],
+.composer-page .composer-row input[type="range"],
+.composer-page .composer-row select {
+  margin: 0;
+}
+
+.composer-page .composer-row input[type="text"] {
+  width: 240px;
+  max-width: 100%;
+}
+
+.composer-page .composer-piano {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composer-page .composer-piano .piano-key {
+  min-width: 64px;
+}
+
+.composer-page .piano-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.composer-page .piano-row-label {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+.composer-page .piano-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.composer-page .composer-row button.active {
+  background-color: #00cc6e;
+}
+
+.composer-preview {
+  width: 100%;
+  min-height: 28px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.composer-step {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 6px;
+  border: 1px solid #00ff88;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.composer-step:hover {
+  background: #123f2a;
+}
+
+.composer-step.selected {
+  border-color: #4fa8ff;
+  color: #9fc8ff;
+}
+
+.composer-step.playing {
+  border-color: #ff5f5f;
+  color: #ff8a8a;
+  background: #3b1414;
+}
+
+.composer-step.dragging {
+  opacity: 0.55;
+}
+
+.composer-step.drop-target {
+  border-color: #ffd166;
+  box-shadow: 0 0 0 1px #ffd166 inset;
+}
+
+.composer-step-menu {
+  position: fixed;
+  z-index: 5000;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 170px;
+  padding: 8px;
+  border: 1px solid #00ff88;
+  border-radius: 8px;
+  background: #101a14;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.composer-step-menu button {
+  margin: 0;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.piano-board { width: 100%; }
 
 .piano-key {
   min-width: 68px;
@@ -213,9 +350,15 @@ button:hover {
   transform: translateY(1px);
 }
 
+.piano-key.playing {
+  outline: 2px solid #ff5f5f;
+  background: #551a1a;
+  color: #ffd2d2;
+}
+
 /* Puvodni styl ponechany pro mozny dalsi vyvoj */
 @media (max-width: 500px) {
-    button {
+    body:not(.composer-page) button {
         width: 90%;
         font-size: 20px;
     }
@@ -228,6 +371,22 @@ button:hover {
     .composer-link-btn {
       margin-left: 0;
       width: 90%;
+    }
+
+    .composer-page .composer-row input[type="text"] {
+      width: 90%;
+    }
+
+    .composer-page .composer-btn-sm {
+      min-width: 62px;
+      padding: 7px 10px;
+      font-size: 0.95em;
+    }
+
+    .composer-page .composer-btn-md {
+      min-width: 120px;
+      padding: 7px 10px;
+      font-size: 0.95em;
     }
 }
 

@@ -123,10 +123,20 @@ void piezo_sound_envelope(uint32_t freq_hz, uint32_t ramp_ms, uint32_t hold_ms, 
 	if (freq_hz == 0) return;
 
 	const uint32_t step_ms = 50;
+	ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_1, freq_hz);
+
+	// Fast path: bez nabehu/utlumu hraj presne hold_ms.
+	// Pouziva se hlavne pro prehravani melodie, aby delka tonu odpovidala zadani.
+	if (ramp_ms == 0) {
+		piezo_set_duty(duty_max, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(hold_ms));
+		piezo_set_duty(0, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(silence_ms));
+		return;
+	}
+
 	uint32_t steps = ramp_ms / step_ms;
 	if (steps == 0) steps = 1;
-
-	ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_1, freq_hz);
 
 	for (uint32_t i = 0; i <= steps; ++i) {
 		uint32_t duty = ((uint32_t)duty_max * i) / steps;
