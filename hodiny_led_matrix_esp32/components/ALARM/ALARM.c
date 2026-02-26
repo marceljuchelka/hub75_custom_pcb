@@ -33,6 +33,7 @@ static volatile bool s_alarm_ringing;
 static volatile bool s_alarm_stop_request;
 static volatile uint8_t s_alarm_active_hh;
 static volatile uint8_t s_alarm_active_mm;
+static char s_alarm_active_label[ALARM_LABEL_MAX];
 
 static uint16_t alarm_volume_to_duty(uint8_t volume_pct) {
     // Piezo je subjektivne nelinearni; pouzijeme kvadratickou krivku
@@ -315,11 +316,14 @@ static void alarm_scheduler_task(void *arg) {
                 bool ramp_20s = a->ramp_20s;
                 uint8_t ring_hh = a->hh;
                 uint8_t ring_mm = a->mm;
+                char ring_label[ALARM_LABEL_MAX];
+                snprintf(ring_label, sizeof(ring_label), "%s", a->label);
                 xSemaphoreGive(s_alarm_mutex);
 
                 ESP_LOGI(TAG, "Alarm triggered: id=%d melody=%d", a->id, melody_id);
                 s_alarm_active_hh = ring_hh;
                 s_alarm_active_mm = ring_mm;
+                snprintf(s_alarm_active_label, sizeof(s_alarm_active_label), "%s", ring_label);
                 s_alarm_stop_request = false;
                 s_alarm_ringing = true;
                 char pattern[MELODY_PATTERN_MAX];
@@ -371,6 +375,7 @@ static void alarm_scheduler_task(void *arg) {
                 }
                 s_alarm_ringing = false;
                 s_alarm_stop_request = false;
+                s_alarm_active_label[0] = '\0';
 
                 xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
             }
@@ -387,6 +392,7 @@ esp_err_t alarm_init(void) {
         if (!s_alarm_mutex) return ESP_ERR_NO_MEM;
     }
     memset(s_last_fired_minute, 0, sizeof(s_last_fired_minute));
+    s_alarm_active_label[0] = '\0';
     piezo_sound_init();
 
     xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
@@ -680,6 +686,12 @@ esp_err_t alarm_get_active_time(uint8_t *hh, uint8_t *mm) {
     if (!hh || !mm) return ESP_ERR_INVALID_ARG;
     *hh = s_alarm_active_hh;
     *mm = s_alarm_active_mm;
+    return ESP_OK;
+}
+
+esp_err_t alarm_get_active_label(char *out, size_t out_len) {
+    if (!out || out_len == 0) return ESP_ERR_INVALID_ARG;
+    snprintf(out, out_len, "%s", s_alarm_active_label);
     return ESP_OK;
 }
 

@@ -22,3 +22,4 @@ esp_err_t alarm_set_volume_percent_runtime(uint8_t volume_pct);
 bool alarm_is_ringing(void);
 void alarm_request_stop(void);
 esp_err_t alarm_get_active_time(uint8_t *hh, uint8_t *mm);
+esp_err_t alarm_get_active_label(char *out, size_t out_len);

@@ -67,6 +67,10 @@ button:hover {
   margin: 8px 0;
 }
 
+.alarm-row button {
+  margin: 0;
+}
+
 .alarm-row input[type="number"],
 .alarm-row input[type="text"],
 .alarm-row input[type="time"],
@@ -76,6 +80,29 @@ button:hover {
   border: 1px solid #00ff88;
   padding: 8px;
   border-radius: 4px;
+  margin-bottom: 0;
+  box-sizing: border-box;
+}
+
+.alarm-main-row {
+  flex-wrap: wrap;
+}
+
+#alarmTime {
+  width: 130px;
+  flex: 0 0 130px;
+}
+
+#alarmLabel {
+  width: 280px;
+  max-width: 280px;
+  flex: 0 1 280px;
+}
+
+#alarmMelodyId {
+  width: 130px;
+  min-width: 130px;
+  flex: 0 0 130px;
 }
 
 .alarm-msg {
@@ -191,6 +218,11 @@ button:hover {
     button {
         width: 90%;
         font-size: 20px;
+    }
+
+    #alarmLabel {
+      width: 90%;
+      flex: 0 0 90%;
     }
 
     .composer-link-btn {

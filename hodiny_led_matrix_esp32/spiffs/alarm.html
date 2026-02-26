@@ -19,11 +19,15 @@
           <label><input id="alarmRamp20s" type="checkbox"> nabeh 20s</label>
           <button class="icon-plus icon-plus-right" type="button" title="Klonovat jako novy budik" onclick="newAlarmForm()">+</button>
         </div>
-        <div class="alarm-row">
+        <div class="alarm-row alarm-main-row">
           <input id="alarmTime" type="time" value="07:00">
+          <input id="alarmLabel" type="text" maxlength="30" placeholder="Nazev budiku (max 30)">
+        </div>
+        <div class="alarm-row">
           <select id="alarmMelodyId"></select>
           <button onclick="testSelectedMelody()">Test vybrane melodie</button>
           <button onclick="saveAlarm()">Ulozit budik</button>
+          <span id="alarmMsg" class="alarm-msg"></span>
         </div>
         <div class="alarm-row">
           <label><input type="checkbox" class="day-cb" value="1"> Ne</label>
@@ -38,7 +42,6 @@
           <button onclick="setWorkdays()">Pracovni dny</button>
           <button onclick="setWeekend()">Vikend</button>
           <button onclick="setEveryday()">Kazdy den</button>
-          <span id="alarmMsg" class="alarm-msg"></span>
         </div>
         <div class="alarm-row">
           <label for="alarmVolume">Nastaveni hlasitosti piezo</label>

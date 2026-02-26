@@ -411,7 +411,7 @@ void app_main(void) {
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
 
 	uint32_t starystatus = uxFlagStatus.Status_flags;
-	char buffer[33], buffer_out[33];
+	char buffer[64], buffer_out[33];
 	bool alarm_ui_active = false;
 	int64_t alarm_banner_last_us = 0;
 
@@ -438,12 +438,22 @@ void app_main(void) {
 			}
 			if ((now_us - alarm_banner_last_us) > 3000000) {
 				uint8_t ah = 0, am = 0;
+				char alarm_label[32] = {0};
+				alarm_get_active_label(alarm_label, sizeof(alarm_label));
 				if (alarm_get_active_time(&ah, &am) == ESP_OK) {
-					snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u", (unsigned)ah, (unsigned)am);
+					if (alarm_label[0] != '\0') {
+						snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u %s", (unsigned)ah, (unsigned)am, alarm_label);
+					} else {
+						snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u", (unsigned)ah, (unsigned)am);
+					}
 				} else {
-					snprintf(buffer, sizeof(buffer), "BUDIK");
+					if (alarm_label[0] != '\0') {
+						snprintf(buffer, sizeof(buffer), "BUDIK %s", alarm_label);
+					} else {
+						snprintf(buffer, sizeof(buffer), "BUDIK");
+					}
 				}
-				max7219_str_roll(1, buffer, 1, 50, 3);
+				max7219_str_utf8_roll(1, buffer, 1, 50, 3);
 				alarm_banner_last_us = now_us;
 			}
 

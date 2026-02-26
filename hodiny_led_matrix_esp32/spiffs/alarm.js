@@ -24,6 +24,10 @@ function showMsg(id, text, timeoutMs = 1800) {
   if (timeoutMs > 0) setTimeout(() => { el.textContent = ""; }, timeoutMs);
 }
 
+function normalizeAlarmLabel(value) {
+  return String(value || "").trim().slice(0, 30);
+}
+
 let composerSteps = [];
 let pianoKeyListenerAttached = false;
 let volumePreviewTimer = null;
@@ -197,6 +201,7 @@ async function refreshAlarms() {
   list.innerHTML = alarms.map((a) => `
     <div class="alarm-item">
       <div class="alarm-item-title">${String(a.hh).padStart(2, "0")}:${String(a.mm).padStart(2, "0")} ${a.enabled ? "ON" : "OFF"}</div>
+      <div class="alarm-item-meta">Nazev: ${a.label && a.label.trim() ? a.label : "-"}</div>
       <div class="alarm-item-meta">Dny: ${dayMaskToText(a.repeat_mask)}</div>
       <div class="alarm-item-meta">Melodie: ${melodyNameById(a.melody_id)}</div>
       <div class="alarm-item-meta">Nabeh 20s: ${a.ramp_20s ? "ANO" : "NE"}</div>
@@ -237,6 +242,7 @@ window.saveAlarm = async function () {
   const enabled = !!document.getElementById("alarmEnabled").checked;
   const ramp20s = !!document.getElementById("alarmRamp20s").checked;
   const timeVal = document.getElementById("alarmTime").value || "07:00";
+  const label = normalizeAlarmLabel(document.getElementById("alarmLabel").value);
   const melodyId = parseInt(document.getElementById("alarmMelodyId").value || "1", 10);
   const repeatMask = getRepeatMaskFromUi();
 
@@ -244,7 +250,7 @@ window.saveAlarm = async function () {
   const hh = parseInt(parts[0] || "0", 10);
   const mm = parseInt(parts[1] || "0", 10);
 
-  const body = { enabled, hh, mm, repeat_mask: repeatMask, melody_id: melodyId, ramp_20s: ramp20s, label: "" };
+  const body = { enabled, hh, mm, repeat_mask: repeatMask, melody_id: melodyId, ramp_20s: ramp20s, label };
   if (idVal) body.id = parseInt(idVal, 10);
 
   try {
@@ -273,6 +279,7 @@ window.editAlarm = async function (id) {
   document.getElementById("alarmEnabled").checked = !!a.enabled;
   document.getElementById("alarmRamp20s").checked = !!a.ramp_20s;
   document.getElementById("alarmTime").value = `${String(a.hh).padStart(2, "0")}:${String(a.mm).padStart(2, "0")}`;
+  document.getElementById("alarmLabel").value = normalizeAlarmLabel(a.label);
   document.getElementById("alarmMelodyId").value = String(a.melody_id);
   setRepeatMask(Number(a.repeat_mask) || 0);
   showMsg("alarmMsg", `uprava budiku ${a.id}`);
@@ -305,7 +312,7 @@ window.toggleAlarmEnabled = async function (id, enabled) {
       repeat_mask: Number(a.repeat_mask) || 0,
       melody_id: Number(a.melody_id) || 1,
       ramp_20s: !!a.ramp_20s,
-      label: "",
+      label: normalizeAlarmLabel(a.label),
     };
     await apiPostJSON("/alarm/upsert", body);
     await refreshAlarms();
@@ -330,7 +337,7 @@ window.toggleAlarmRamp20s = async function (id, ramp20s) {
       repeat_mask: Number(a.repeat_mask) || 0,
       melody_id: Number(a.melody_id) || 1,
       ramp_20s: !!ramp20s,
-      label: "",
+      label: normalizeAlarmLabel(a.label),
     };
     await apiPostJSON("/alarm/upsert", body);
     await refreshAlarms();
