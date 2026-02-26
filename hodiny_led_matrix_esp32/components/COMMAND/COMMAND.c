@@ -40,6 +40,7 @@
 #include "../MY_MAX7219/include/MY_MAX7219.h"
 #include "../MY_OTA/include/MY_OTA.h"
 #include "../CONFIG/include/CONFIG.h"
+#include "../ALARM/include/ALARM.h"
 #include "COMMAND.h"
 
 #include "soc/gpio_num.h"
@@ -396,6 +397,12 @@ void vTaskSwitchControl(void *arg) {
 
 		do {
 			if (!gpio_get_level(SW_1)) {
+				// Pri zvoneni budiku ma SW1 prioritu: okamzite stop, bez dalsich akci.
+				if (alarm_is_ringing()) {
+					alarm_request_stop();
+					while (!gpio_get_level(SW_1)) vTaskDelay(10);
+					break;
+				}
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
 				stopky.start = esp_timer_get_time() / 1000;
 				if (counter_sw1++ % 10 == 0) {
@@ -408,6 +415,12 @@ void vTaskSwitchControl(void *arg) {
 			}
 
 			if (!gpio_get_level(SW_2)) {
+				// Pri zvoneni budiku ma SW2 prioritu: okamzite stop, bez dalsich akci.
+				if (alarm_is_ringing()) {
+					alarm_request_stop();
+					while (!gpio_get_level(SW_2)) vTaskDelay(10);
+					break;
+				}
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
 				if (counter_sw2++ % 10 == 0) {
 					ESP_LOGW(TAG, "SW2 ON %d", counter_sw2);

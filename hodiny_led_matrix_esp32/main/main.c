@@ -412,6 +412,8 @@ void app_main(void) {
 
 	uint32_t starystatus = uxFlagStatus.Status_flags;
 	char buffer[33], buffer_out[33];
+	bool alarm_ui_active = false;
+	int64_t alarm_banner_last_us = 0;
 
 	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
 
@@ -427,6 +429,34 @@ void app_main(void) {
 	ESP_LOGI("OTA", "fw name: %s", OTA_FW_NAME);
 
 	while (true) {
+		if (alarm_is_ringing()) {
+			int64_t now_us = esp_timer_get_time();
+			if (!alarm_ui_active) {
+				alarm_ui_active = true;
+				alarm_banner_last_us = 0;
+				xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_on));
+			}
+			if ((now_us - alarm_banner_last_us) > 3000000) {
+				uint8_t ah = 0, am = 0;
+				if (alarm_get_active_time(&ah, &am) == ESP_OK) {
+					snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u", (unsigned)ah, (unsigned)am);
+				} else {
+					snprintf(buffer, sizeof(buffer), "BUDIK");
+				}
+				max7219_str_roll(1, buffer, 1, 50, 3);
+				alarm_banner_last_us = now_us;
+			}
+
+			EventBits_t bits = xEventGroupGetBits(xEventStatusHandle);
+			if (bits & (uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_5s))) {
+				alarm_request_stop();
+				xEventGroupClearBits(xEventStatusHandle,
+				    uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_5s));
+			}
+		} else if (alarm_ui_active) {
+			alarm_ui_active = false;
+			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_on) | uxSetFlag(flag_time_first));
+		}
 
 		/*
 		 * cekani na stisk tglacitek

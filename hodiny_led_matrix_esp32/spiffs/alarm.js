@@ -26,6 +26,20 @@ function showMsg(id, text, timeoutMs = 1800) {
 
 let composerSteps = [];
 let pianoKeyListenerAttached = false;
+let volumePreviewTimer = null;
+let cachedMelodies = [];
+
+function presetAlarmTimeToNow() {
+  const timeInput = document.getElementById("alarmTime");
+  const idInput = document.getElementById("alarmId");
+  if (!timeInput) return;
+  if (idInput && idInput.value) return; // pri editaci neprepisuj existujici cas
+
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  timeInput.value = `${hh}:${mm}`;
+}
 
 const NOTE_FREQ = {
   "C4": 262,
@@ -139,12 +153,12 @@ async function refreshMelodies() {
   const data = await apiGetJSON("/melody/list");
   const list = document.getElementById("melodyList");
   const sel = document.getElementById("alarmMelodyId");
+  cachedMelodies = Array.isArray(data.melodies) ? data.melodies : [];
 
   if (list) list.textContent = JSON.stringify(data, null, 2);
   if (sel) {
     sel.innerHTML = "";
-    const arr = Array.isArray(data.melodies) ? data.melodies : [];
-    arr.forEach((m) => {
+    cachedMelodies.forEach((m) => {
       const o = document.createElement("option");
       o.value = String(m.id);
       o.textContent = `${m.id}: ${m.name}`;
@@ -153,10 +167,47 @@ async function refreshMelodies() {
   }
 }
 
+function dayMaskToText(mask) {
+  const map = ["Ne", "Po", "Ut", "St", "Ct", "Pa", "So"];
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    if (mask & (1 << i)) out.push(map[i]);
+  }
+  return out.length ? out.join(", ") : "bez dnu";
+}
+
+function melodyNameById(id) {
+  const m = cachedMelodies.find((x) => Number(x.id) === Number(id));
+  return m ? `${m.id}: ${m.name}` : `id ${id}`;
+}
+
 async function refreshAlarms() {
   const data = await apiGetJSON("/alarm/list");
   const list = document.getElementById("alarmList");
-  if (list) list.textContent = JSON.stringify(data, null, 2);
+  if (!list) return;
+
+  const alarms = Array.isArray(data.alarms) ? data.alarms.slice() : [];
+  alarms.sort((a, b) => ((a.hh * 60 + a.mm) - (b.hh * 60 + b.mm)));
+
+  if (!alarms.length) {
+    list.innerHTML = '<div class="alarm-item"><div class="alarm-item-title">Zatim zadny budik</div></div>';
+    return;
+  }
+
+  list.innerHTML = alarms.map((a) => `
+    <div class="alarm-item">
+      <div class="alarm-item-title">${String(a.hh).padStart(2, "0")}:${String(a.mm).padStart(2, "0")} ${a.enabled ? "ON" : "OFF"}</div>
+      <div class="alarm-item-meta">Dny: ${dayMaskToText(a.repeat_mask)}</div>
+      <div class="alarm-item-meta">Melodie: ${melodyNameById(a.melody_id)}</div>
+      <div class="alarm-item-meta">Nabeh 20s: ${a.ramp_20s ? "ANO" : "NE"}</div>
+      <div class="alarm-item-actions">
+        <label><input type="checkbox" ${a.enabled ? "checked" : ""} onchange="toggleAlarmEnabled(${a.id}, this.checked)"> aktivni</label>
+        <label><input type="checkbox" ${a.ramp_20s ? "checked" : ""} onchange="toggleAlarmRamp20s(${a.id}, this.checked)"> nabeh 20s</label>
+        <button type="button" onclick="editAlarm(${a.id})">Upravit</button>
+        <button type="button" onclick="deleteAlarm(${a.id})">Smazat</button>
+      </div>
+    </div>
+  `).join("");
 }
 
 async function refreshAlarmVolume() {
@@ -171,13 +222,7 @@ async function refreshAlarmVolume() {
 window.initAlarmPage = async function () {
   try {
     setWorkdays();
-    bindPiano();
-    composerSyncFromInput();
-    const patternInput = document.getElementById("melodyPattern");
-    if (patternInput) {
-      patternInput.addEventListener("change", composerSyncFromInput);
-      patternInput.addEventListener("input", composerSyncFromInput);
-    }
+    presetAlarmTimeToNow();
     await refreshAlarmVolume();
     await refreshMelodies();
     await refreshAlarms();
@@ -189,8 +234,8 @@ window.initAlarmPage = async function () {
 
 window.saveAlarm = async function () {
   const idVal = document.getElementById("alarmId").value.trim();
-  const label = (document.getElementById("alarmLabel").value || "").trim();
   const enabled = !!document.getElementById("alarmEnabled").checked;
+  const ramp20s = !!document.getElementById("alarmRamp20s").checked;
   const timeVal = document.getElementById("alarmTime").value || "07:00";
   const melodyId = parseInt(document.getElementById("alarmMelodyId").value || "1", 10);
   const repeatMask = getRepeatMaskFromUi();
@@ -199,7 +244,7 @@ window.saveAlarm = async function () {
   const hh = parseInt(parts[0] || "0", 10);
   const mm = parseInt(parts[1] || "0", 10);
 
-  const body = { enabled, hh, mm, repeat_mask: repeatMask, melody_id: melodyId, label };
+  const body = { enabled, hh, mm, repeat_mask: repeatMask, melody_id: melodyId, ramp_20s: ramp20s, label: "" };
   if (idVal) body.id = parseInt(idVal, 10);
 
   try {
@@ -209,6 +254,89 @@ window.saveAlarm = async function () {
   } catch (e) {
     console.warn("save alarm fail:", e);
     showMsg("alarmMsg", "chyba ulozeni", 2500);
+  }
+};
+
+window.newAlarmForm = async function () {
+  // Klon aktualniho nastaveni: ponech cas/dny/melodii/volby, jen zrus ID a hned uloz jako novy budik.
+  document.getElementById("alarmId").value = "";
+  await saveAlarm();
+};
+
+window.editAlarm = async function (id) {
+  const data = await apiGetJSON("/alarm/list");
+  const alarms = Array.isArray(data.alarms) ? data.alarms : [];
+  const a = alarms.find((x) => Number(x.id) === Number(id));
+  if (!a) return;
+
+  document.getElementById("alarmId").value = String(a.id);
+  document.getElementById("alarmEnabled").checked = !!a.enabled;
+  document.getElementById("alarmRamp20s").checked = !!a.ramp_20s;
+  document.getElementById("alarmTime").value = `${String(a.hh).padStart(2, "0")}:${String(a.mm).padStart(2, "0")}`;
+  document.getElementById("alarmMelodyId").value = String(a.melody_id);
+  setRepeatMask(Number(a.repeat_mask) || 0);
+  showMsg("alarmMsg", `uprava budiku ${a.id}`);
+};
+
+window.deleteAlarm = async function (id) {
+  if (!confirm(`Smazat budik ${id}?`)) return;
+  try {
+    await apiDelete(`/alarm/delete?id=${encodeURIComponent(String(id))}`);
+    showMsg("alarmMsg", "smazano");
+    await refreshAlarms();
+  } catch (e) {
+    console.warn("delete alarm fail:", e);
+    showMsg("alarmMsg", "chyba mazani", 2500);
+  }
+};
+
+window.toggleAlarmEnabled = async function (id, enabled) {
+  try {
+    const data = await apiGetJSON("/alarm/list");
+    const alarms = Array.isArray(data.alarms) ? data.alarms : [];
+    const a = alarms.find((x) => Number(x.id) === Number(id));
+    if (!a) return;
+
+    const body = {
+      id: a.id,
+      enabled: !!enabled,
+      hh: Number(a.hh) || 0,
+      mm: Number(a.mm) || 0,
+      repeat_mask: Number(a.repeat_mask) || 0,
+      melody_id: Number(a.melody_id) || 1,
+      ramp_20s: !!a.ramp_20s,
+      label: "",
+    };
+    await apiPostJSON("/alarm/upsert", body);
+    await refreshAlarms();
+  } catch (e) {
+    console.warn("toggle alarm fail:", e);
+    showMsg("alarmMsg", "chyba prepnuti", 2500);
+  }
+};
+
+window.toggleAlarmRamp20s = async function (id, ramp20s) {
+  try {
+    const data = await apiGetJSON("/alarm/list");
+    const alarms = Array.isArray(data.alarms) ? data.alarms : [];
+    const a = alarms.find((x) => Number(x.id) === Number(id));
+    if (!a) return;
+
+    const body = {
+      id: a.id,
+      enabled: !!a.enabled,
+      hh: Number(a.hh) || 0,
+      mm: Number(a.mm) || 0,
+      repeat_mask: Number(a.repeat_mask) || 0,
+      melody_id: Number(a.melody_id) || 1,
+      ramp_20s: !!ramp20s,
+      label: "",
+    };
+    await apiPostJSON("/alarm/upsert", body);
+    await refreshAlarms();
+  } catch (e) {
+    console.warn("toggle alarm ramp fail:", e);
+    showMsg("alarmMsg", "chyba prepnuti nabehu", 2500);
   }
 };
 
@@ -238,10 +366,10 @@ window.testSelectedMelody = async function () {
   const melodyId = parseInt(document.getElementById("alarmMelodyId").value || "1", 10);
   try {
     await apiPostJSON("/melody/test", { melody_id: melodyId });
-    showMsg("melodyMsg", "test OK");
+    showMsg("alarmMsg", "test OK");
   } catch (e) {
     console.warn("test melody fail:", e);
-    showMsg("melodyMsg", "test selhal", 2500);
+    showMsg("alarmMsg", "test selhal", 2500);
   }
 };
 
@@ -283,7 +411,15 @@ window.testCurrentPattern = async function () {
 
 window.onAlarmVolumeInput = function (value) {
   const label = document.getElementById("alarmVolumeLabel");
-  if (label) label.textContent = `${parseInt(value || "0", 10)}%`;
+  const v = Math.max(0, Math.min(100, parseInt(value || "0", 10)));
+  if (label) label.textContent = `${v}%`;
+
+  clearTimeout(volumePreviewTimer);
+  volumePreviewTimer = setTimeout(() => {
+    apiPostJSON("/alarm/volume_preview", { volume_pct: v }).catch((e) => {
+      console.warn("volume preview fail:", e);
+    });
+  }, 120);
 };
 
 window.saveAlarmVolume = async function () {
@@ -291,9 +427,9 @@ window.saveAlarmVolume = async function () {
   const v = Math.max(0, Math.min(100, parseInt((slider && slider.value) || "10", 10)));
   try {
     await apiPostJSON("/alarm/volume", { volume_pct: v });
-    showMsg("melodyMsg", `hlasitost ${v}% ulozena`, 2000);
+    showMsg("alarmMsg", `hlasitost ${v}% ulozena`, 2000);
   } catch (e) {
     console.warn("save volume fail:", e);
-    showMsg("melodyMsg", "chyba ulozeni hlasitosti", 2500);
+    showMsg("alarmMsg", "chyba ulozeni hlasitosti", 2500);
   }
 };

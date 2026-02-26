@@ -112,9 +112,13 @@ static esp_err_t melody_test_post_handler(httpd_req_t *req) {
     cJSON *id = cJSON_GetObjectItem(root, "melody_id");
     int melody_id = cJSON_IsNumber(id) ? id->valueint : 1;
     cJSON_Delete(root);
-    esp_err_t err = alarm_test_melody(melody_id);
+    esp_err_t err = alarm_test_melody_async(melody_id);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "melody test failed: %s", esp_err_to_name(err));
+        if (err == ESP_ERR_INVALID_STATE) {
+            httpd_resp_set_status(req, "409 Conflict");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"already playing\"}");
+        }
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "test failed");
     }
     httpd_resp_set_type(req, "application/json");
@@ -132,10 +136,14 @@ static esp_err_t melody_test_pattern_post_handler(httpd_req_t *req) {
         cJSON_Delete(root);
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "pattern required");
     }
-    esp_err_t err = alarm_test_pattern(p->valuestring);
+    esp_err_t err = alarm_test_pattern_async(p->valuestring);
     cJSON_Delete(root);
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "melody test pattern failed: %s", esp_err_to_name(err));
+        if (err == ESP_ERR_INVALID_STATE) {
+            httpd_resp_set_status(req, "409 Conflict");
+            return httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"already playing\"}");
+        }
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "test failed");
     }
     httpd_resp_set_type(req, "application/json");
@@ -167,6 +175,24 @@ static esp_err_t alarm_volume_post_handler(httpd_req_t *req) {
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
+static esp_err_t alarm_volume_preview_post_handler(httpd_req_t *req) {
+    char buf[128];
+    cJSON *root = NULL;
+    if (read_json_body(req, buf, sizeof(buf), &root) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid or too large json");
+    }
+    cJSON *v = cJSON_GetObjectItem(root, "volume_pct");
+    if (!cJSON_IsNumber(v) || v->valueint < 0 || v->valueint > 100) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "volume 0..100 required");
+    }
+    esp_err_t err = alarm_set_volume_percent_runtime((uint8_t)v->valueint);
+    cJSON_Delete(root);
+    if (err != ESP_OK) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "preview failed");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
 void register_alarm_web_handlers(httpd_handle_t server) {
     register_api(server, "/alarm/list", HTTP_GET, alarm_list_get_handler);
     register_api(server, "/alarm/upsert", HTTP_POST, alarm_upsert_post_handler);
@@ -178,4 +204,5 @@ void register_alarm_web_handlers(httpd_handle_t server) {
     register_api(server, "/melody/test_pattern", HTTP_POST, melody_test_pattern_post_handler);
     register_api(server, "/alarm/volume", HTTP_GET, alarm_volume_get_handler);
     register_api(server, "/alarm/volume", HTTP_POST, alarm_volume_post_handler);
+    register_api(server, "/alarm/volume_preview", HTTP_POST, alarm_volume_preview_post_handler);
 }

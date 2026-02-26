@@ -7,6 +7,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "CONFIG.h"
+#include "esp_timer.h"
 
 #include <cJSON.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 
 #define ALARMS_FILE_PATH SPIFFS_BASE_PATH "/alarms.json"
 #define MELODIES_FILE_PATH SPIFFS_BASE_PATH "/melodies.json"
+#define ALARM_RING_MAX_MS 120000U
 
 static const char *TAG = "ALARM";
 
@@ -26,6 +28,21 @@ static uint8_t s_melody_count;
 static uint8_t s_alarm_volume_pct = 10;
 static uint32_t s_last_fired_minute[ALARM_MAX_ITEMS];
 static SemaphoreHandle_t s_alarm_mutex;
+static TaskHandle_t s_play_task;
+static volatile bool s_alarm_ringing;
+static volatile bool s_alarm_stop_request;
+static volatile uint8_t s_alarm_active_hh;
+static volatile uint8_t s_alarm_active_mm;
+
+static uint16_t alarm_volume_to_duty(uint8_t volume_pct) {
+    // Piezo je subjektivne nelinearni; pouzijeme kvadratickou krivku
+    // a strop na 50 % PWM, aby zvuk nebyl "ricici".
+    const uint16_t duty_cap = 512; // ~50 % z 10-bit (0..1023)
+    uint32_t x = (uint32_t)volume_pct;
+    uint32_t duty = (duty_cap * x * x) / (100U * 100U);
+    if (duty > duty_cap) duty = duty_cap;
+    return (uint16_t)duty;
+}
 
 static int find_alarm_idx_by_id(int id) {
     for (uint8_t i = 0; i < s_alarm_count; ++i) {
@@ -57,6 +74,12 @@ static int next_melody_id(void) {
     return max_id + 1;
 }
 
+static uint8_t apply_ramp_scale(uint8_t volume_pct, bool ramp_20s, uint32_t elapsed_ms) {
+    if (!ramp_20s) return volume_pct;
+    if (elapsed_ms >= 20000U) return volume_pct;
+    return (uint8_t)(((uint32_t)volume_pct * elapsed_ms) / 20000U);
+}
+
 static esp_err_t save_alarms_file(void) {
     cJSON *root = cJSON_CreateObject();
     cJSON *arr = cJSON_CreateArray();
@@ -77,6 +100,7 @@ static esp_err_t save_alarms_file(void) {
         cJSON_AddNumberToObject(it, "mm", s_alarms[i].mm);
         cJSON_AddNumberToObject(it, "repeat_mask", s_alarms[i].repeat_mask);
         cJSON_AddNumberToObject(it, "melody_id", s_alarms[i].melody_id);
+        cJSON_AddBoolToObject(it, "ramp_20s", s_alarms[i].ramp_20s);
         cJSON_AddStringToObject(it, "label", s_alarms[i].label);
         cJSON_AddItemToArray(arr, it);
     }
@@ -190,6 +214,7 @@ static void load_alarms_from_fs(void) {
         cJSON *mm = cJSON_GetObjectItem(it, "mm");
         cJSON *repeat = cJSON_GetObjectItem(it, "repeat_mask");
         cJSON *melody = cJSON_GetObjectItem(it, "melody_id");
+        cJSON *ramp = cJSON_GetObjectItem(it, "ramp_20s");
         cJSON *label = cJSON_GetObjectItem(it, "label");
         if (!cJSON_IsNumber(id) || !cJSON_IsBool(enabled) || !cJSON_IsNumber(hh) || !cJSON_IsNumber(mm) ||
             !cJSON_IsNumber(repeat) || !cJSON_IsNumber(melody)) {
@@ -202,6 +227,7 @@ static void load_alarms_from_fs(void) {
         a->mm = (uint8_t)mm->valueint;
         a->repeat_mask = (uint8_t)repeat->valueint;
         a->melody_id = melody->valueint;
+        a->ramp_20s = cJSON_IsBool(ramp) ? cJSON_IsTrue(ramp) : false;
         snprintf(a->label, sizeof(a->label), "%s", cJSON_IsString(label) && label->valuestring ? label->valuestring : "");
     }
     cJSON_Delete(root);
@@ -286,10 +312,65 @@ static void alarm_scheduler_task(void *arg) {
 
                 s_last_fired_minute[i] = minute_key;
                 int melody_id = a->melody_id;
+                bool ramp_20s = a->ramp_20s;
+                uint8_t ring_hh = a->hh;
+                uint8_t ring_mm = a->mm;
                 xSemaphoreGive(s_alarm_mutex);
 
                 ESP_LOGI(TAG, "Alarm triggered: id=%d melody=%d", a->id, melody_id);
-                alarm_test_melody(melody_id);
+                s_alarm_active_hh = ring_hh;
+                s_alarm_active_mm = ring_mm;
+                s_alarm_stop_request = false;
+                s_alarm_ringing = true;
+                char pattern[MELODY_PATTERN_MAX];
+                pattern[0] = '\0';
+                xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+                int midx = find_melody_idx_by_id(melody_id);
+                if (midx < 0 && s_melody_count > 0) midx = 0;
+                if (midx >= 0) snprintf(pattern, sizeof(pattern), "%s", s_melodies[midx].pattern);
+                xSemaphoreGive(s_alarm_mutex);
+                if (pattern[0] != '\0') {
+                    // Opakuj melodii do vypnuti nebo max 2 minuty.
+                    const int64_t ring_start_us = esp_timer_get_time();
+                    while (!s_alarm_stop_request) {
+                        uint32_t elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
+                        if (elapsed_ms >= ALARM_RING_MAX_MS) break;
+                        char playbuf[MELODY_PATTERN_MAX];
+                        snprintf(playbuf, sizeof(playbuf), "%s", pattern);
+                        char *saveptr = NULL;
+                        char *tok = strtok_r(playbuf, ",", &saveptr);
+                        while (tok) {
+                            elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
+                            if (s_alarm_stop_request || elapsed_ms >= ALARM_RING_MAX_MS) break;
+                            int freq = 0;
+                            int dur = 0;
+                            if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
+                                if (freq > 0) {
+                                    int remaining = dur;
+                                    while (remaining > 0) {
+                                        elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
+                                        if (s_alarm_stop_request || elapsed_ms >= ALARM_RING_MAX_MS) break;
+                                        int slice = (remaining > 80) ? 80 : remaining;
+                                        uint8_t volume_pct = alarm_get_volume_percent();
+                                        uint8_t scaled = apply_ramp_scale(volume_pct, ramp_20s, elapsed_ms);
+                                        uint16_t duty_max = alarm_volume_to_duty(scaled);
+                                        piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)slice, 0, duty_max);
+                                        remaining -= slice;
+                                    }
+                                } else {
+                                    vTaskDelay(pdMS_TO_TICKS((uint32_t)dur));
+                                }
+                            }
+                            tok = strtok_r(NULL, ",", &saveptr);
+                        }
+                        elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
+                        if (!s_alarm_stop_request && elapsed_ms < ALARM_RING_MAX_MS) {
+                            vTaskDelay(pdMS_TO_TICKS(120));
+                        }
+                    }
+                }
+                s_alarm_ringing = false;
+                s_alarm_stop_request = false;
 
                 xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
             }
@@ -343,6 +424,7 @@ esp_err_t alarm_get_alarms_json(char *out, size_t out_len) {
         cJSON_AddNumberToObject(it, "mm", s_alarms[i].mm);
         cJSON_AddNumberToObject(it, "repeat_mask", s_alarms[i].repeat_mask);
         cJSON_AddNumberToObject(it, "melody_id", s_alarms[i].melody_id);
+        cJSON_AddBoolToObject(it, "ramp_20s", s_alarms[i].ramp_20s);
         cJSON_AddStringToObject(it, "label", s_alarms[i].label);
         cJSON_AddItemToArray(arr, it);
     }
@@ -397,6 +479,7 @@ esp_err_t alarm_upsert_alarm_from_json(const char *json) {
     cJSON *mm = cJSON_GetObjectItem(root, "mm");
     cJSON *repeat = cJSON_GetObjectItem(root, "repeat_mask");
     cJSON *melody = cJSON_GetObjectItem(root, "melody_id");
+    cJSON *ramp = cJSON_GetObjectItem(root, "ramp_20s");
     cJSON *label = cJSON_GetObjectItem(root, "label");
     if (!cJSON_IsBool(enabled) || !cJSON_IsNumber(hh) || !cJSON_IsNumber(mm) || !cJSON_IsNumber(repeat) ||
         !cJSON_IsNumber(melody)) {
@@ -423,6 +506,7 @@ esp_err_t alarm_upsert_alarm_from_json(const char *json) {
     s_alarms[idx].mm = (uint8_t)mm->valueint;
     s_alarms[idx].repeat_mask = (uint8_t)repeat->valueint;
     s_alarms[idx].melody_id = melody->valueint;
+    s_alarms[idx].ramp_20s = cJSON_IsBool(ramp) ? cJSON_IsTrue(ramp) : false;
     snprintf(s_alarms[idx].label, sizeof(s_alarms[idx].label), "%s",
              cJSON_IsString(label) && label->valuestring ? label->valuestring : "");
 
@@ -499,6 +583,36 @@ esp_err_t alarm_delete_melody(int id) {
     return rc;
 }
 
+static esp_err_t alarm_play_pattern_blocking(const char *pattern_in) {
+    if (!pattern_in || pattern_in[0] == '\0') return ESP_ERR_INVALID_ARG;
+    char pattern[MELODY_PATTERN_MAX];
+
+    snprintf(pattern, sizeof(pattern), "%s", pattern_in);
+
+    char *saveptr = NULL;
+    char *tok = strtok_r(pattern, ",", &saveptr);
+    while (tok) {
+        int freq = 0;
+        int dur = 0;
+        if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
+            if (freq > 0) {
+                int remaining = dur;
+                while (remaining > 0) {
+                    int slice = (remaining > 80) ? 80 : remaining;
+                uint8_t volume_pct = alarm_get_volume_percent();
+                uint16_t duty_max = alarm_volume_to_duty(volume_pct);
+                piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)slice, 0, duty_max);
+                    remaining -= slice;
+                }
+            } else {
+                vTaskDelay(pdMS_TO_TICKS((uint32_t)dur));
+            }
+        }
+        tok = strtok_r(NULL, ",", &saveptr);
+    }
+    return ESP_OK;
+}
+
 esp_err_t alarm_test_melody(int melody_id) {
     char pattern[MELODY_PATTERN_MAX];
     pattern[0] = '\0';
@@ -510,35 +624,62 @@ esp_err_t alarm_test_melody(int melody_id) {
     xSemaphoreGive(s_alarm_mutex);
 
     if (pattern[0] == '\0') return ESP_ERR_NOT_FOUND;
-    return alarm_test_pattern(pattern);
+    return alarm_play_pattern_blocking(pattern);
 }
 
-esp_err_t alarm_test_pattern(const char *pattern_in) {
-    if (!pattern_in || pattern_in[0] == '\0') return ESP_ERR_INVALID_ARG;
+esp_err_t alarm_test_pattern(const char *pattern) {
+    return alarm_play_pattern_blocking(pattern);
+}
+
+static void alarm_play_task(void *arg) {
+    char *pattern = (char *)arg;
+    if (pattern) {
+        alarm_play_pattern_blocking(pattern);
+        free(pattern);
+    }
+    s_play_task = NULL;
+    vTaskDelete(NULL);
+}
+
+esp_err_t alarm_test_pattern_async(const char *pattern) {
+    if (!pattern || pattern[0] == '\0') return ESP_ERR_INVALID_ARG;
+    if (s_play_task) return ESP_ERR_INVALID_STATE;
+
+    char *dup = (char *)malloc(MELODY_PATTERN_MAX);
+    if (!dup) return ESP_ERR_NO_MEM;
+    snprintf(dup, MELODY_PATTERN_MAX, "%s", pattern);
+
+    BaseType_t ok = xTaskCreate(alarm_play_task, "alarm_play", 4096, dup, 3, &s_play_task);
+    if (ok != pdPASS) {
+        free(dup);
+        s_play_task = NULL;
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+esp_err_t alarm_test_melody_async(int melody_id) {
     char pattern[MELODY_PATTERN_MAX];
-    uint8_t volume_pct = 10;
+    pattern[0] = '\0';
 
     xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
-    snprintf(pattern, sizeof(pattern), "%s", pattern_in);
-    volume_pct = s_alarm_volume_pct;
+    int idx = find_melody_idx_by_id(melody_id);
+    if (idx < 0 && s_melody_count > 0) idx = 0;
+    if (idx >= 0) snprintf(pattern, sizeof(pattern), "%s", s_melodies[idx].pattern);
     xSemaphoreGive(s_alarm_mutex);
 
-    uint16_t duty_max = (uint16_t)((volume_pct * 1023U) / 100U);
+    if (pattern[0] == '\0') return ESP_ERR_NOT_FOUND;
+    return alarm_test_pattern_async(pattern);
+}
 
-    char *saveptr = NULL;
-    char *tok = strtok_r(pattern, ",", &saveptr);
-    while (tok) {
-        int freq = 0;
-        int dur = 0;
-        if (sscanf(tok, "%d:%d", &freq, &dur) == 2 && dur > 0) {
-            if (freq > 0) {
-                piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)dur, 0, duty_max);
-            } else {
-                vTaskDelay(pdMS_TO_TICKS((uint32_t)dur));
-            }
-        }
-        tok = strtok_r(NULL, ",", &saveptr);
-    }
+bool alarm_is_ringing(void) { return s_alarm_ringing; }
+
+void alarm_request_stop(void) { s_alarm_stop_request = true; }
+
+esp_err_t alarm_get_active_time(uint8_t *hh, uint8_t *mm) {
+    if (!hh || !mm) return ESP_ERR_INVALID_ARG;
+    *hh = s_alarm_active_hh;
+    *mm = s_alarm_active_mm;
     return ESP_OK;
 }
 
@@ -560,4 +701,14 @@ esp_err_t alarm_set_volume_percent(uint8_t volume_pct) {
     esp_err_t rc = save_alarms_file();
     xSemaphoreGive(s_alarm_mutex);
     return rc;
+}
+
+esp_err_t alarm_set_volume_percent_runtime(uint8_t volume_pct) {
+    if (volume_pct > 100) return ESP_ERR_INVALID_ARG;
+    if (!s_alarm_mutex) return ESP_ERR_INVALID_STATE;
+
+    xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
+    s_alarm_volume_pct = volume_pct;
+    xSemaphoreGive(s_alarm_mutex);
+    return ESP_OK;
 }
