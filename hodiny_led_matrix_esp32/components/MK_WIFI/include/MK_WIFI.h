@@ -168,6 +168,7 @@ extern uint8_t get_sta_ip_state( void );
 extern uint8_t mk_wifi_scan( uint8_t * assid );
 extern void smartconfig_task(void * parm);
 extern esp_err_t mk_wifi_get_connected_ssid(char *out, size_t out_len);
+extern void mk_mdns_apply_hostname_from_registry(void);
 
 
 #if USE_SNTP == 1
