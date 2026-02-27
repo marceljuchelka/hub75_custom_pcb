@@ -9,6 +9,7 @@
 
 #define SPIFFS_BASE_PATH "/spiffs"
 #define TZ_RULE_MAX_LEN 63
+#define MDNS_HOST_MAX_LEN 31
 
 #define DST_MODE_OFF    0
 #define DST_MODE_EU     1
@@ -35,6 +36,7 @@ typedef struct {
     uint8_t night_intensity;
     uint8_t dst_mode;
     char tz_rule[TZ_RULE_MAX_LEN + 1];
+    char mdns_host[MDNS_HOST_MAX_LEN + 1];
 } REGISTRY_T;
 
 /* typy podporovane v INI (pro dalsi promenny do budoucna) */

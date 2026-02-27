@@ -849,6 +849,23 @@ function updateDstHintText(dstModeEl, tzRuleEl, dstHintEl) {
   dstHintEl.textContent = buildDstHintByMode(mode, rule);
 }
 
+function normalizeMdnsHostInput(raw) {
+  return String(raw || "").trim().toLowerCase();
+}
+
+function isValidMdnsHost(host) {
+  if (!/^[a-z0-9-]{1,31}$/.test(host)) return false;
+  if (host.startsWith("-") || host.endsWith("-")) return false;
+  return true;
+}
+
+function setCurrentMdnsHostLabel(host) {
+  const el = document.getElementById("wifi-current-mdns");
+  if (!el) return;
+  const h = String(host || "").trim();
+  el.textContent = h ? `${h}.local` : "hodiny2.local";
+}
+
 function scheduleClockSettingsPatchV2(patch, delay = 300) {
   clearTimeout(_clockSettingsSaveTimerV2);
   _clockSettingsSaveTimerV2 = setTimeout(() => {
@@ -927,6 +944,7 @@ function applyClockSettingsToUiV2(data) {
   const dstMode = document.getElementById("dstMode");
   const tzRule = document.getElementById("tzRule");
   const dstHint = document.getElementById("dstHint");
+  const mdnsInput = document.getElementById("wifiMdnsHostInput");
 
   if (time24h && data.time_24h != null) time24h.checked = !!data.time_24h;
   if (showAmbientBar && data.show_ambient_bar != null) showAmbientBar.checked = !!data.show_ambient_bar;
@@ -949,6 +967,11 @@ function applyClockSettingsToUiV2(data) {
   if (tzRule && data.tz_rule != null) {
     tzRule.value = String(data.tz_rule || "");
   }
+  if (mdnsInput && data.mdns_host != null) {
+    mdnsInput.value = String(data.mdns_host || "");
+    mdnsInput.dataset.current = String(data.mdns_host || "");
+  }
+  setCurrentMdnsHostLabel(data.mdns_host);
   if (tzRule && dstMode) {
     tzRule.disabled = (parseInt(dstMode.value || "1", 10) !== 2);
   }
@@ -956,6 +979,10 @@ function applyClockSettingsToUiV2(data) {
 }
 
 window.initWatchSetting = async function () {
+  setCurrentMdnsHostLabel("hodiny2");
+  const mdnsInput = document.getElementById("wifiMdnsHostInput");
+  if (mdnsInput && mdnsInput.dataset) mdnsInput.dataset.current = "hodiny2";
+  loadCurrentWifiInfo();
   try {
     const data = await apiGetJSON("/clock/settings");
     const v = parseInt((data && data.ambient_offset != null) ? data.ambient_offset : 0, 10);
@@ -966,7 +993,6 @@ window.initWatchSetting = async function () {
 
     applyClockSettingsToUiV2(data);
     bindClockSettingsControlsV2();
-    loadCurrentWifiInfo();
   } catch (e) {
     console.warn("nelze nacist /clock/settings:", e);
   }
@@ -1052,20 +1078,38 @@ window.applyWifiSettings = async function () {
   const manual = document.getElementById("wifiSsidManual");
   const pass = document.getElementById("wifiPassInput");
   const msg = document.getElementById("wifi-save-msg");
+  const mdnsInput = document.getElementById("wifiMdnsHostInput");
 
   const ssidManual = manual && manual.value ? manual.value.trim() : "";
   const ssidSelect = sel && sel.value ? sel.value.trim() : "";
   const ssid = ssidManual || ssidSelect;
   const password = pass && pass.value ? pass.value : "";
+  let mdnsHost = normalizeMdnsHostInput(mdnsInput && mdnsInput.value ? mdnsInput.value : "");
+  if (!mdnsHost && mdnsInput && mdnsInput.dataset && mdnsInput.dataset.current) {
+    mdnsHost = normalizeMdnsHostInput(mdnsInput.dataset.current);
+  }
 
-  if (!ssid) {
-    if (msg) { msg.textContent = "zadej nebo vyber SSID"; setTimeout(() => msg.textContent = "", 2500); }
+  if (!mdnsHost) {
+    if (msg) { msg.textContent = "zadej lokalni jmeno (napr. hodiny2)"; setTimeout(() => msg.textContent = "", 3000); }
+    return;
+  }
+  if (!isValidMdnsHost(mdnsHost)) {
+    if (msg) { msg.textContent = "neplatne lokalni jmeno (.local)"; setTimeout(() => msg.textContent = "", 3000); }
     return;
   }
 
+  if (mdnsInput) mdnsInput.value = mdnsHost;
+  if (mdnsInput && mdnsInput.dataset) mdnsInput.dataset.current = mdnsHost;
+  setCurrentMdnsHostLabel(mdnsHost);
+
   try {
-    await apiPostJSON("/wifi/settings", { ssid, password });
-    if (msg) msg.textContent = "ulozeno, restart...";
+    const body = { mdns_host: mdnsHost };
+    if (ssid) {
+      body.ssid = ssid;
+      body.password = password;
+    }
+    await apiPostJSON("/wifi/settings", body);
+    if (msg) msg.textContent = ssid ? "ulozeno WiFi + jmeno, restart..." : "ulozeno jmeno, restart...";
   } catch (e) {
     console.warn("wifi save fail:", e);
     if (msg) { msg.textContent = "ulozeni selhalo"; setTimeout(() => msg.textContent = "", 2500); }
