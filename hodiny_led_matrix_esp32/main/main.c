@@ -286,7 +286,7 @@ void print_my_ip_on_display(void) {
 	char buf[80];
 	char ssid[33];
 	char mdns_host[MDNS_HOST_MAX_LEN + 1] = {0};
-	const char *local_host = "hodiny2";
+	const char *local_host = "hodiny1";
 	if (mk_wifi_get_connected_ssid(ssid, sizeof(ssid)) == ESP_OK && ssid[0] != '\0') {
 		snprintf(buf, sizeof(buf), "WiFi: %s", ssid);
 		max7219_str_roll(1, buf, 3, 3, 3);

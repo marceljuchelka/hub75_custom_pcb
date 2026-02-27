@@ -112,7 +112,7 @@ static bool mk_mdns_host_is_safe(const char *s) {
 }
 
 static void build_sta_hostname_v2(char *out, size_t out_len) {
-	const char *prefix = "hodiny-v2-";
+	const char *prefix = "hodiny-v1-";
 	const char *ver = esp_app_get_description()->version;
 	size_t pos = 0;
 
@@ -136,7 +136,7 @@ static void build_sta_hostname_v2(char *out, size_t out_len) {
 }
 
 static void start_mdns_local_name(void) {
-	const char *host = mk_mdns_host_is_safe(registry.mdns_host) ? registry.mdns_host : "hodiny2";
+	const char *host = mk_mdns_host_is_safe(registry.mdns_host) ? registry.mdns_host : "hodiny1";
 
 	if (!mdns_started) {
 		esp_err_t init_err = mdns_init();

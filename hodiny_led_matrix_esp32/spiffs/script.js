@@ -863,7 +863,7 @@ function setCurrentMdnsHostLabel(host) {
   const el = document.getElementById("wifi-current-mdns");
   if (!el) return;
   const h = String(host || "").trim();
-  el.textContent = h ? `${h}.local` : "hodiny2.local";
+  el.textContent = h ? `${h}.local` : "hodiny1.local";
 }
 
 function scheduleClockSettingsPatchV2(patch, delay = 300) {
@@ -979,9 +979,9 @@ function applyClockSettingsToUiV2(data) {
 }
 
 window.initWatchSetting = async function () {
-  setCurrentMdnsHostLabel("hodiny2");
+  setCurrentMdnsHostLabel("hodiny1");
   const mdnsInput = document.getElementById("wifiMdnsHostInput");
-  if (mdnsInput && mdnsInput.dataset) mdnsInput.dataset.current = "hodiny2";
+  if (mdnsInput && mdnsInput.dataset) mdnsInput.dataset.current = "hodiny1";
   loadCurrentWifiInfo();
   try {
     const data = await apiGetJSON("/clock/settings");
@@ -1090,7 +1090,7 @@ window.applyWifiSettings = async function () {
   }
 
   if (!mdnsHost) {
-    if (msg) { msg.textContent = "zadej lokalni jmeno (napr. hodiny2)"; setTimeout(() => msg.textContent = "", 3000); }
+    if (msg) { msg.textContent = "zadej lokalni jmeno (napr. hodiny1)"; setTimeout(() => msg.textContent = "", 3000); }
     return;
   }
   if (!isValidMdnsHost(mdnsHost)) {

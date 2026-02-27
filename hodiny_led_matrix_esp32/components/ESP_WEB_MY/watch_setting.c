@@ -98,7 +98,7 @@ static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJ
 static esp_err_t send_clock_settings_json(httpd_req_t *req) {
     char json[512];
     const char *tz_rule_out = is_valid_tz_rule(registry.tz_rule) ? registry.tz_rule : TZ_RULE_EU;
-    const char *mdns_out = registry.mdns_host[0] ? registry.mdns_host : "hodiny2";
+    const char *mdns_out = registry.mdns_host[0] ? registry.mdns_host : "hodiny1";
     int n = snprintf(json,
                      sizeof(json),
                      "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"scroll_speed\":%u,"

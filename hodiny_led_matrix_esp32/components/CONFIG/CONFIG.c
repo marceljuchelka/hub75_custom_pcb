@@ -33,7 +33,7 @@ static const REGISTRY_T default_registry = {
     .night_intensity      = 1,
     .dst_mode             = DST_MODE_EU,
     .tz_rule              = TZ_RULE_EU,
-    .mdns_host            = "hodiny2",
+    .mdns_host            = "hodiny1",
 };
 
 /* === TRIM pomocne funkce === */
@@ -236,11 +236,27 @@ void config_init(void) {
         } else {
             ESP_LOGE(TAG, "chyba pri tvorbe default config.ini");
         }
-    } else if (s_cfg_missing_keys) {
-        if (config_save() == ESP_OK) {
-            ESP_LOGW(TAG, "config.ini doplnen o chybejici klice");
-        } else {
-            ESP_LOGE(TAG, "chyba pri doplneni chybejicich klicu");
+    } else {
+        bool needs_save = s_cfg_missing_keys;
+
+        // OTA migrace: legacy mdns_host premapuj na nove v1 jmeno.
+        if (registry.mdns_host[0] == '\0' ||
+            strcmp(registry.mdns_host, "hodiny") == 0 ||
+            strcmp(registry.mdns_host, "hodiny.local") == 0) {
+            strncpy(registry.mdns_host, "hodiny1", sizeof(registry.mdns_host) - 1);
+            registry.mdns_host[sizeof(registry.mdns_host) - 1] = '\0';
+            needs_save = true;
+            ESP_LOGW(TAG, "mdns_host migrovan na hodiny1");
+        }
+
+        if (needs_save) {
+            if (config_save() == ESP_OK) {
+                if (s_cfg_missing_keys) {
+                    ESP_LOGW(TAG, "config.ini doplnen o chybejici klice");
+                }
+            } else {
+                ESP_LOGE(TAG, "chyba pri ulozeni config.ini po migraci/doplneni");
+            }
         }
     }
 }
