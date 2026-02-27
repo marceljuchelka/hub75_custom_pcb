@@ -98,6 +98,19 @@ static const int CONNECTED_BIT = BIT0;
 static uint8_t wifi_connected;
 static bool mdns_started = false;
 
+static bool mk_mdns_host_is_safe(const char *s) {
+	if (!s) return false;
+	size_t len = strnlen(s, MDNS_HOST_MAX_LEN + 2);
+	if (len == 0 || len > MDNS_HOST_MAX_LEN) return false;
+	if (s[0] == '-' || s[len - 1] == '-') return false;
+	for (size_t i = 0; i < len; ++i) {
+		unsigned char c = (unsigned char)s[i];
+		if (isalnum(c) || c == '-') continue;
+		return false;
+	}
+	return true;
+}
+
 static void build_sta_hostname_v2(char *out, size_t out_len) {
 	const char *prefix = "hodiny-v2-";
 	const char *ver = esp_app_get_description()->version;
@@ -123,22 +136,28 @@ static void build_sta_hostname_v2(char *out, size_t out_len) {
 }
 
 static void start_mdns_local_name(void) {
-	if (mdns_started) return;
+	const char *host = mk_mdns_host_is_safe(registry.mdns_host) ? registry.mdns_host : "hodiny2";
 
-	esp_err_t err = mdns_init();
-	if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
-		ESP_LOGW(TAG, "mDNS init failed: %s", esp_err_to_name(err));
-		return;
+	if (!mdns_started) {
+		esp_err_t init_err = mdns_init();
+		if (init_err != ESP_OK && init_err != ESP_ERR_INVALID_STATE) {
+			ESP_LOGW(TAG, "mDNS init failed: %s", esp_err_to_name(init_err));
+			return;
+		}
+		mdns_started = true;
 	}
 
-	err = mdns_hostname_set("hodiny");
+	esp_err_t err = mdns_hostname_set(host);
 	if (err == ESP_OK) {
 		mdns_instance_name_set("Hodiny LED Matrix");
-		mdns_started = true;
-		ESP_LOGI(TAG, "mDNS ready: http://hodiny.local");
+		ESP_LOGI(TAG, "mDNS hostname active: http://%s.local", host);
 	} else {
 		ESP_LOGW(TAG, "mDNS hostname set failed: %s", esp_err_to_name(err));
 	}
+}
+
+void mk_mdns_apply_hostname_from_registry(void) {
+	start_mdns_local_name();
 }
 
 /*  val=1 STA IP ON, val=0 STA IP OFF  */
