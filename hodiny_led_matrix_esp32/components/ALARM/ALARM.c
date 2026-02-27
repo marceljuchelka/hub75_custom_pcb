@@ -25,6 +25,8 @@
 #define MELODY_BPM_MAX 600U
 
 static const char *TAG = "ALARM";
+extern const uint8_t _binary_melodies_def_json_start[] asm("_binary_melodies_def_json_start");
+extern const uint8_t _binary_melodies_def_json_end[] asm("_binary_melodies_def_json_end");
 
 static void *alarm_alloc_pref_psram(size_t size) {
     void *p = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -266,61 +268,90 @@ static void load_alarms_from_fs(void) {
 
 static void load_melodies_from_fs(void) {
     s_melody_count = 0;
+    bool needs_save = false;
+
+    // 1) preferuj uzivatelsky soubor
     FILE *f = fopen(MELODIES_FILE_PATH, "r");
-    if (!f) {
-        ensure_default_melody();
-        save_melodies_file();
-        return;
-    }
-
-    fseek(f, 0, SEEK_END);
-    long len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len <= 0 || len > 131072) {
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long len = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        if (len > 0 && len <= 131072) {
+            char *buf = (char *)alarm_alloc_pref_psram((size_t)len + 1);
+            if (buf) {
+                fread(buf, 1, (size_t)len, f);
+                buf[len] = '\0';
+                cJSON *root = cJSON_Parse(buf);
+                free(buf);
+                if (root) {
+                    cJSON *arr = cJSON_GetObjectItem(root, "melodies");
+                    if (cJSON_IsArray(arr)) {
+                        cJSON *it = NULL;
+                        cJSON_ArrayForEach(it, arr) {
+                            if (s_melody_count >= MELODY_MAX_ITEMS) break;
+                            cJSON *id = cJSON_GetObjectItem(it, "id");
+                            cJSON *name = cJSON_GetObjectItem(it, "name");
+                            cJSON *bpm = cJSON_GetObjectItem(it, "bpm");
+                            cJSON *pattern = cJSON_GetObjectItem(it, "pattern");
+                            if (!cJSON_IsNumber(id) || !cJSON_IsString(name) || !cJSON_IsString(pattern)) continue;
+                            melody_item_t *m = &s_melodies[s_melody_count++];
+                            m->id = id->valueint;
+                            snprintf(m->name, sizeof(m->name), "%s", name->valuestring);
+                            m->bpm = cJSON_IsNumber(bpm) ? clamp_melody_bpm(bpm->valueint) : MELODY_BPM_DEFAULT;
+                            snprintf(m->pattern, sizeof(m->pattern), "%s", pattern->valuestring);
+                        }
+                    }
+                    cJSON_Delete(root);
+                }
+            }
+        }
         fclose(f);
-        ensure_default_melody();
-        return;
     }
 
-    char *buf = (char *)alarm_alloc_pref_psram((size_t)len + 1);
-    if (!buf) {
-        fclose(f);
-        ensure_default_melody();
-        return;
-    }
-    fread(buf, 1, (size_t)len, f);
-    fclose(f);
-    buf[len] = '\0';
+    if (s_melody_count > 0) return;
 
-    cJSON *root = cJSON_Parse(buf);
-    free(buf);
-    if (!root) {
-        ensure_default_melody();
-        return;
-    }
-    cJSON *arr = cJSON_GetObjectItem(root, "melodies");
-    if (!cJSON_IsArray(arr)) {
-        cJSON_Delete(root);
-        ensure_default_melody();
-        return;
+    // 2) fallback na default melodie vestavene do komponenty ALARM
+    ESP_LOGW(TAG, "melodies.json missing/invalid, trying embedded melodies_def.json");
+    size_t def_len = (size_t)(_binary_melodies_def_json_end - _binary_melodies_def_json_start);
+    if (def_len > 0 && def_len <= 131072) {
+        char *buf = (char *)alarm_alloc_pref_psram(def_len + 1);
+        if (buf) {
+            memcpy(buf, _binary_melodies_def_json_start, def_len);
+            buf[def_len] = '\0';
+            cJSON *root = cJSON_Parse(buf);
+            free(buf);
+            if (root) {
+                cJSON *arr = cJSON_GetObjectItem(root, "melodies");
+                if (cJSON_IsArray(arr)) {
+                    cJSON *it = NULL;
+                    cJSON_ArrayForEach(it, arr) {
+                        if (s_melody_count >= MELODY_MAX_ITEMS) break;
+                        cJSON *id = cJSON_GetObjectItem(it, "id");
+                        cJSON *name = cJSON_GetObjectItem(it, "name");
+                        cJSON *bpm = cJSON_GetObjectItem(it, "bpm");
+                        cJSON *pattern = cJSON_GetObjectItem(it, "pattern");
+                        if (!cJSON_IsNumber(id) || !cJSON_IsString(name) || !cJSON_IsString(pattern)) continue;
+                        melody_item_t *m = &s_melodies[s_melody_count++];
+                        m->id = id->valueint;
+                        snprintf(m->name, sizeof(m->name), "%s", name->valuestring);
+                        m->bpm = cJSON_IsNumber(bpm) ? clamp_melody_bpm(bpm->valueint) : MELODY_BPM_DEFAULT;
+                        snprintf(m->pattern, sizeof(m->pattern), "%s", pattern->valuestring);
+                    }
+                }
+                cJSON_Delete(root);
+            }
+        }
     }
 
-    cJSON *it = NULL;
-    cJSON_ArrayForEach(it, arr) {
-        if (s_melody_count >= MELODY_MAX_ITEMS) break;
-        cJSON *id = cJSON_GetObjectItem(it, "id");
-        cJSON *name = cJSON_GetObjectItem(it, "name");
-        cJSON *bpm = cJSON_GetObjectItem(it, "bpm");
-        cJSON *pattern = cJSON_GetObjectItem(it, "pattern");
-        if (!cJSON_IsNumber(id) || !cJSON_IsString(name) || !cJSON_IsString(pattern)) continue;
-        melody_item_t *m = &s_melodies[s_melody_count++];
-        m->id = id->valueint;
-        snprintf(m->name, sizeof(m->name), "%s", name->valuestring);
-        m->bpm = cJSON_IsNumber(bpm) ? clamp_melody_bpm(bpm->valueint) : MELODY_BPM_DEFAULT;
-        snprintf(m->pattern, sizeof(m->pattern), "%s", pattern->valuestring);
+    if (s_melody_count == 0) {
+        // 3) posledni fallback natvrdo
+        ensure_default_melody();
     }
-    cJSON_Delete(root);
-    ensure_default_melody();
+    needs_save = true;
+
+    if (needs_save && save_melodies_file() != ESP_OK) {
+        ESP_LOGE(TAG, "failed to write melodies.json from defaults");
+    }
 }
 
 static void alarm_scheduler_task(void *arg) {
