@@ -32,10 +32,27 @@ let composerSteps = [];
 let pianoKeyListenerAttached = false;
 let volumePreviewTimer = null;
 let cachedMelodies = [];
+let testMelodyResetTimer = null;
 
 function resetTestMelodyButton() {
+  clearTimeout(testMelodyResetTimer);
+  testMelodyResetTimer = null;
   const btn = document.getElementById("btnTestMelody");
   if (btn) btn.textContent = "Test vybrane melodie";
+}
+
+function estimateMelodyDurationMs(melodyId) {
+  const m = cachedMelodies.find((x) => Number(x.id) === Number(melodyId));
+  if (!m || !m.pattern) return 0;
+  let total = 0;
+  String(m.pattern).split(",").forEach((part) => {
+    const p = String(part || "").trim();
+    const mm = p.match(/^(\d+):(\d+)$/);
+    if (!mm) return;
+    const dur = parseInt(mm[2], 10);
+    if (Number.isFinite(dur) && dur > 0) total += dur;
+  });
+  return total;
 }
 
 function presetAlarmTimeToNow() {
@@ -179,10 +196,18 @@ async function refreshMelodies() {
 }
 
 function dayMaskToText(mask) {
-  const map = ["Ne", "Po", "Ut", "St", "Ct", "Pa", "So"];
+  const map = [
+    { bit: 2, label: "Po" },
+    { bit: 4, label: "Ut" },
+    { bit: 8, label: "St" },
+    { bit: 16, label: "Ct" },
+    { bit: 32, label: "Pa" },
+    { bit: 64, label: "So" },
+    { bit: 1, label: "Ne" },
+  ];
   const out = [];
-  for (let i = 0; i < 7; i++) {
-    if (mask & (1 << i)) out.push(map[i]);
+  for (const d of map) {
+    if (mask & d.bit) out.push(d.label);
   }
   return out.length ? out.join(", ") : "bez dnu";
 }
@@ -412,16 +437,27 @@ window.testSelectedMelody = async function () {
     const res = await apiPostJSON("/melody/test", { melody_id: melodyId });
     if (res && res.started) {
       if (btn) btn.textContent = "Stop prehravani";
+      clearTimeout(testMelodyResetTimer);
+      const estimated = estimateMelodyDurationMs(melodyId);
+      const wait = Math.max(500, estimated + 350);
+      testMelodyResetTimer = setTimeout(() => {
+        const curBtn = document.getElementById("btnTestMelody");
+        if (curBtn) curBtn.textContent = "Test vybrane melodie";
+        testMelodyResetTimer = null;
+      }, wait);
     } else if (res && res.stopped) {
-      if (btn) btn.textContent = "Test vybrane melodie";
+      resetTestMelodyButton();
     } else {
       // Fallback pro starsi odpovedi API bez started/stopped:
       // klik ve stop modu = vratit do test modu, jinak prepnout na stop.
       if (btn) btn.textContent = wasStopMode ? "Test vybrane melodie" : "Stop prehravani";
+      if (wasStopMode) {
+        resetTestMelodyButton();
+      }
     }
   } catch (e) {
     console.warn("test melody fail:", e);
-    if (btn) btn.textContent = "Test vybrane melodie";
+    resetTestMelodyButton();
     showMsg("alarmMsg", "test selhal", 2500);
   }
 };

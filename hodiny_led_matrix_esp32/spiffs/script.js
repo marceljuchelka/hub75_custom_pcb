@@ -382,20 +382,6 @@ window.setAmbientOffset = async function (value) {
 // ⏱ Watch setting (offset)
 // =========================
 
-// nacte offset z /ambient.json a nastavi slider + popisek
-window.initWatchSetting = async function () {
-  try {
-    const data = await apiGetJSON("/ambient.json"); // musi vracet i ambient_offset
-    const v = parseInt((data && data.ambient_offset != null) ? data.ambient_offset : 0, 10);
-    const slider = document.getElementById("calibrationSlider");
-    const label  = document.getElementById("calibrationLabel");
-    if (slider) slider.value = v;
-    if (label)  label.textContent = v;
-  } catch (e) {
-    console.warn("nelze nacist ambient.json:", e);
-  }
-};
-
 // posila offset na ESP s malym zpozdenim (debounce), bez alertu
 let _ambientSaveTimer = null;
 window.handleSliderChange = function (value) {
@@ -956,6 +942,8 @@ function applyClockSettingsToUiV2(data) {
 }
 
 window.initWatchSetting = async function () {
+  loadWatchAlarmVolume();
+  loadCurrentWifiInfo();
   try {
     const data = await apiGetJSON("/clock/settings");
     const v = parseInt((data && data.ambient_offset != null) ? data.ambient_offset : 0, 10);
@@ -966,7 +954,6 @@ window.initWatchSetting = async function () {
 
     applyClockSettingsToUiV2(data);
     bindClockSettingsControlsV2();
-    loadCurrentWifiInfo();
   } catch (e) {
     console.warn("nelze nacist /clock/settings:", e);
   }
@@ -1010,6 +997,39 @@ window.saveAllToConfig = async function () {
   } catch (e) {
     console.warn("config save fail:", e);
     if (msg) { msg.textContent = "chyba ulozeni"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};
+
+window.onWatchAlarmVolumeInput = function (value) {
+  const label = document.getElementById("watchAlarmVolumeLabel");
+  const v = Math.max(0, Math.min(100, parseInt(value || "0", 10)));
+  if (label) label.textContent = `${v}%`;
+};
+
+window.loadWatchAlarmVolume = async function () {
+  const slider = document.getElementById("watchAlarmVolume");
+  const label = document.getElementById("watchAlarmVolumeLabel");
+  if (!slider || !label) return;
+  try {
+    const data = await apiGetJSON("/alarm/volume");
+    const v = (data && Number.isFinite(data.volume_pct)) ? Math.max(0, Math.min(100, data.volume_pct)) : 10;
+    slider.value = String(v);
+    label.textContent = `${v}%`;
+  } catch (e) {
+    console.warn("load alarm volume fail:", e);
+  }
+};
+
+window.saveWatchAlarmVolume = async function () {
+  const slider = document.getElementById("watchAlarmVolume");
+  const msg = document.getElementById("watchAlarmVolumeMsg");
+  const v = Math.max(0, Math.min(100, parseInt((slider && slider.value) || "10", 10)));
+  try {
+    await apiPostJSON("/alarm/volume", { volume_pct: v });
+    if (msg) { msg.textContent = `OK hlasitost ${v}%`; setTimeout(() => msg.textContent = "", 1600); }
+  } catch (e) {
+    console.warn("save alarm volume fail:", e);
+    if (msg) { msg.textContent = "chyba ulozeni hlasitosti"; setTimeout(() => msg.textContent = "", 2500); }
   }
 };
 

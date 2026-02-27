@@ -23,6 +23,17 @@
     </section>
 
     <section class="ws-card">
+      <h3>Globalni nastaveni zvuku</h3>
+      <label for="watchAlarmVolume">Nastaveni hlasitosti piezo</label>
+      <div class="ws-range-row">
+        <input id="watchAlarmVolume" type="range" min="0" max="100" step="1" value="10" oninput="onWatchAlarmVolumeInput(this.value)">
+        <span id="watchAlarmVolumeLabel" class="ws-value-pill">10%</span>
+      </div>
+      <button class="ws-btn ws-btn-secondary" type="button" onclick="saveWatchAlarmVolume()">Ulozit hlasitost</button>
+      <span id="watchAlarmVolumeMsg" class="ws-msg"></span>
+    </section>
+
+    <section class="ws-card">
       <h3>Cas a displej</h3>
       <label class="ws-check"><input type="checkbox" id="time24h"> 24h format</label>
       <label class="ws-check"><input type="checkbox" id="showAmbientBar"> Zobrazit ambient intenzitu</label>

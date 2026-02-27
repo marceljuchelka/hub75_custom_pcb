@@ -30,19 +30,23 @@
           <span id="alarmMsg" class="alarm-msg"></span>
         </div>
         <div class="alarm-row">
-          <label><input type="checkbox" class="day-cb" value="1"> Ne</label>
           <label><input type="checkbox" class="day-cb" value="2"> Po</label>
           <label><input type="checkbox" class="day-cb" value="4"> Ut</label>
           <label><input type="checkbox" class="day-cb" value="8"> St</label>
           <label><input type="checkbox" class="day-cb" value="16"> Ct</label>
           <label><input type="checkbox" class="day-cb" value="32"> Pa</label>
           <label><input type="checkbox" class="day-cb" value="64"> So</label>
+          <label><input type="checkbox" class="day-cb" value="1"> Ne</label>
         </div>
         <div class="alarm-row">
           <button onclick="setWorkdays()">Pracovni dny</button>
           <button onclick="setWeekend()">Vikend</button>
           <button onclick="setEveryday()">Kazdy den</button>
         </div>
+      </div>
+
+      <div class="alarm-global-volume-box">
+        <h3>Globalni nastaveni zvuku</h3>
         <div class="alarm-row">
           <label for="alarmVolume">Nastaveni hlasitosti piezo</label>
           <input id="alarmVolume" type="range" min="0" max="100" step="1" value="10" oninput="onAlarmVolumeInput(this.value)">
@@ -51,6 +55,7 @@
           <button class="composer-link-btn" onclick="window.location.href='composer.html'">Composer</button>
         </div>
       </div>
+
       <div id="alarmList" class="alarm-list"></div>
     </section>
   </main>
