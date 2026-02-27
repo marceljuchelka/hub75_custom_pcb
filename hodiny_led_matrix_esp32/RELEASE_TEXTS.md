@@ -1,5 +1,25 @@
 # Texty pro Facebook a GitHub
 
+## Social release - dnesni update (kratky)
+Dnesni update `alarm-v2`:
+
+- hlasitost piezo je nove oddelena do samostatneho globalniho ramecku na strance Budiky
+- stejny globalni ramecek hlasitosti je i v Nastaveni hodin (pod Kalibraci podsviceni)
+- oprava tlacitka testu melodie: po dohrani se vrati zpet na `Test vybrane melodie`
+- dny v budiku jsou sjednocene od pondeli
+
+Commit: `3be4b04`
+
+## Social release - dnesni update (delsi)
+Vyladen UX po release Budiku a Composeru:
+
+1. Globalni hlasitost piezo jsme oddelili od editoru budiku do vlastniho ramecku, aby bylo jasne, ze nejde o nastaveni jednoho konkretniho budiku.
+2. Stejne globalni nastaveni hlasitosti je nove i na strance Nastaveni hodin, hned pod Kalibraci podsviceni.
+3. Opravili jsme test melodie na strance Budiky: po dohrani se tlacitko korektne prepne zpet na `Test vybrane melodie`.
+4. Poradi dni je vsude sjednoceno od pondeli, aby to odpovidalo beznemu CZ pouziti.
+
+Technicky je to commit `3be4b04` na vetvi `alarm-v2`.
+
 ## Facebook - kratky post
 Na vetvi `alarm-v2` je hotovy velky update Budiku + Composeru.
 

@@ -2,6 +2,18 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-02-27 - `alarm-v2` (UI oddeleni globalni hlasitosti + opravy UX)
+
+### Co je nove
+- Budiky: globalni hlasitost piezo je oddelena do vlastniho ramecku `Globalni nastaveni zvuku` (uz nepusobi jako nastaveni jednoho budiku).
+- Nastaveni hodin: stejny samostatny ramecek `Globalni nastaveni zvuku` je pridan pod `Kalibrace podsviceni` (bez tlacitka Composer).
+- Nastaveni hodin: nova obsluha nacteni/ulozeni hlasitosti alarma primo z teto stranky (`/alarm/volume`).
+- Budiky: po dohrani testovane melodie se tlacitko vraci ze stavu `Stop prehravani` zpet na `Test vybrane melodie`.
+- Budiky: poradi dni je sjednoceno od pondeli (Po, Ut, St, Ct, Pa, So, Ne) i ve vypisu.
+
+### Commit
+- `3be4b04` - UI: oddeleni globalni hlasitosti + fix test tlacitka melodie
+
 ## 2026-02-26 - `alarm-v2` (Budiky + Composer, souhrn od zacatku vetve)
 
 ### 1) Budiky (alarmy)
