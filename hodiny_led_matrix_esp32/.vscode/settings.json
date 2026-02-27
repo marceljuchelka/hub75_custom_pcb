@@ -8,7 +8,7 @@
     "--query-driver=**",
     "--compile-commands-dir=c:\\esp32\\workspace\\hodiny_led_matrix_esp32\\hodiny_led_matrix_esp32\\build"
   ],
-  "idf.portWin": "COM12",
+  "idf.portWin": "COM10",
   "idf.openOcdConfigs": [
     "interface/ftdi/esp32_devkitj_v1.cfg",
     "target/esp32.cfg"
