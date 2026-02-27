@@ -1,5 +1,29 @@
 # Texty pro Facebook a GitHub
 
+## Social release - OTA + ochrana dat (kratky)
+Dalsi update `alarm-v2`:
+
+- opraven web OTA upload (`/ota_upload`) - uz nevraci 404
+- uzivatelska data se pri FS OTA neprepisuji (`config.ini`, `melodies.json`, `alarms.json`)
+- default melodie jsou nove ve firmware (embedded `melodies_def.json` v komponente ALARM)
+- kdyz `melodies.json` chybi/je rozbita, hodiny ji samy obnovi z defaultu
+
+Commit: `87b7283`
+
+## Social release - OTA + ochrana dat (delsi)
+Technicky update zamereny na OTA stabilitu a ochranu uzivatelskych dat:
+
+1. Doplnen backend endpoint `POST /ota_upload`, aby web OTA upload fungoval primo z prohlizece.
+2. Default melodie jsme presunuli ze SPIFFS do komponenty `ALARM` (`EMBED_TXTFILES`), takze jsou soucasti firmware.
+3. Pri startu plati bezpecny fallback melodii:
+   - nejdriv `melodies.json` (uzivatel),
+   - pak embedded `melodies_def.json`,
+   - nakonec hardcoded fallback.
+4. Kdyz `melodies.json` chybi nebo je nevalidni, automaticky se znovu vytvori.
+5. `spiffs/files.txt` je vycisteny od uzivatelskych JSON/INI souboru, takze FS OTA neprepisuje osobni nastaveni.
+
+Commit: `87b7283`
+
 ## Social release - dnesni update (kratky)
 Dnesni update `alarm-v2`:
 

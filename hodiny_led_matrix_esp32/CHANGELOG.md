@@ -2,6 +2,29 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-02-27 - `alarm-v2` (OTA upload + ochrana uzivatelskych dat)
+
+### Co je nove
+- Pridany backend endpoint `POST /ota_upload` pro OTA upload firmware primo z webu.
+- Default melodie presunuty do komponenty `ALARM` jako embedded soubor `components/ALARM/melodies_def.json`.
+
+### Zmeneno
+- Nacitani melodii ma nove poradi fallbacku:
+  1. `melodies.json` (uzivatelska data),
+  2. embedded `melodies_def.json`,
+  3. hardcoded posledni fallback.
+- Kdyz `melodies.json` chybi nebo je nevalidni, automaticky se znovu vytvori z defaultu.
+
+### Ochrana dat pri FS OTA
+- `spiffs/files.txt` je serazeny a neobsahuje uzivatelske soubory:
+  - `config.ini`
+  - `melodies.json`
+  - `alarms.json`
+- Tim se pri FS OTA neprepisuje uzivatelska konfigurace, melodie ani budiky.
+
+### Commit
+- `87b7283` - OTA web upload fix and move default melodies into ALARM component
+
 ## 2026-02-27 - `alarm-v2` (UI oddeleni globalni hlasitosti + opravy UX)
 
 ### Co je nove
