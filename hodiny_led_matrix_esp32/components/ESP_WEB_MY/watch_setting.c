@@ -33,6 +33,7 @@ static const char *TAG = "WATCH_SETTING";
 #define NVS_NS "storage"
 extern void mk_apply_timezone_from_registry(void);
 static bool is_valid_tz_rule(const char *s);
+static bool normalize_mdns_host(const char *in, char *out, size_t out_size);
 
 #define INTENSITY_LO -15
 #define INTENSITY_HI 15
@@ -97,13 +98,14 @@ static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJ
 static esp_err_t send_clock_settings_json(httpd_req_t *req) {
     char json[512];
     const char *tz_rule_out = is_valid_tz_rule(registry.tz_rule) ? registry.tz_rule : TZ_RULE_EU;
+    const char *mdns_out = registry.mdns_host[0] ? registry.mdns_host : "hodiny2";
     int n = snprintf(json,
                      sizeof(json),
                      "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"scroll_speed\":%u,"
                      "\"night_mode_enable\":%s,\"night_start_hh\":%u,\"night_start_mm\":%u,"
                      "\"night_end_hh\":%u,\"night_end_mm\":%u,"
                      "\"night_intensity\":%u,\"ambient_offset\":%d,"
-                     "\"dst_mode\":%u,\"tz_rule\":\"%s\"}",
+                     "\"dst_mode\":%u,\"tz_rule\":\"%s\",\"mdns_host\":\"%s\"}",
                      registry.time_24h ? "true" : "false",
                      registry.show_ambient_bar ? "true" : "false",
                      (unsigned)registry.scroll_speed,
@@ -115,7 +117,8 @@ static esp_err_t send_clock_settings_json(httpd_req_t *req) {
                      (unsigned)registry.night_intensity,
                      (int)registry.ambient_offset,
                      (unsigned)registry.dst_mode,
-                     tz_rule_out);
+                     tz_rule_out,
+                     mdns_out);
     httpd_resp_set_type(req, "application/json");
     httpd_resp_send(req, json, n);
     return ESP_OK;
@@ -171,6 +174,31 @@ static bool is_valid_tz_rule(const char *s) {
         if (c == '+' || c == '-' || c == ',' || c == '.' || c == '/' || c == ':' || c == '_') continue;
         return false;
     }
+    return true;
+}
+
+static bool normalize_mdns_host(const char *in, char *out, size_t out_size) {
+    if (!in || !out || out_size < 2) return false;
+
+    size_t len = strnlen(in, out_size + 8);
+    if (len == 0 || len > MDNS_HOST_MAX_LEN) return false;
+
+    size_t pos = 0;
+    for (size_t i = 0; i < len && pos + 1 < out_size; ++i) {
+        unsigned char c = (unsigned char)in[i];
+        if (isalnum(c)) {
+            out[pos++] = (char)tolower(c);
+            continue;
+        }
+        if (c == '-') {
+            out[pos++] = '-';
+            continue;
+        }
+        return false;
+    }
+    if (pos == 0) return false;
+    if (out[0] == '-' || out[pos - 1] == '-') return false;
+    out[pos] = '\0';
     return true;
 }
 
@@ -284,6 +312,16 @@ static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
         registry.tz_rule[sizeof(registry.tz_rule) - 1] = '\0';
     }
     if (registry.dst_mode == DST_MODE_CUSTOM && !is_valid_tz_rule(registry.tz_rule)) goto bad_request;
+
+    char mdns_host[MDNS_HOST_MAX_LEN + 1] = {0};
+    bool mdns_changed = false;
+    if (!json_get_string(root, "mdns_host", mdns_host, sizeof(mdns_host), &mdns_changed)) goto bad_request;
+    if (mdns_changed) {
+        char normalized[MDNS_HOST_MAX_LEN + 1] = {0};
+        if (!normalize_mdns_host(mdns_host, normalized, sizeof(normalized))) goto bad_request;
+        strncpy(registry.mdns_host, normalized, sizeof(registry.mdns_host) - 1);
+        registry.mdns_host[sizeof(registry.mdns_host) - 1] = '\0';
+    }
 
     apply_current_intensity();
     mk_apply_timezone_from_registry();
@@ -426,19 +464,16 @@ static esp_err_t wifi_settings_post_handler(httpd_req_t *req) {
 
     cJSON *ssid_j = cJSON_GetObjectItem(root, "ssid");
     cJSON *pass_j = cJSON_GetObjectItem(root, "password");
-    if (!cJSON_IsString(ssid_j) || !ssid_j->valuestring) {
-        cJSON_Delete(root);
-        httpd_resp_set_status(req, "400 Bad Request");
-        httpd_resp_set_type(req, "application/json");
-        httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"ssid required\"}");
-        return ESP_OK;
-    }
-    const char *ssid = ssid_j->valuestring;
+    cJSON *mdns_j = cJSON_GetObjectItem(root, "mdns_host");
+    const char *ssid = (cJSON_IsString(ssid_j) && ssid_j->valuestring) ? ssid_j->valuestring : "";
     const char *pass = (cJSON_IsString(pass_j) && pass_j->valuestring) ? pass_j->valuestring : "";
+    const char *mdns_in = (cJSON_IsString(mdns_j) && mdns_j->valuestring) ? mdns_j->valuestring : NULL;
+    bool has_ssid_change = (ssid[0] != '\0');
+    bool has_mdns_change = (mdns_in && mdns_in[0] != '\0');
 
     size_t ssid_len = strlen(ssid);
     size_t pass_len = strlen(pass);
-    if (ssid_len == 0 || ssid_len > 32 || pass_len > 63) {
+    if (has_ssid_change && (ssid_len > 32 || pass_len > 63)) {
         cJSON_Delete(root);
         httpd_resp_set_status(req, "400 Bad Request");
         httpd_resp_set_type(req, "application/json");
@@ -446,20 +481,48 @@ static esp_err_t wifi_settings_post_handler(httpd_req_t *req) {
         return ESP_OK;
     }
 
-    nvs_handle_t h;
-    esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &h);
-    if (err != ESP_OK) {
+    if (!has_ssid_change && !has_mdns_change) {
         cJSON_Delete(root);
-        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "nvs open failed");
+        httpd_resp_set_status(req, "400 Bad Request");
+        httpd_resp_set_type(req, "application/json");
+        httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"nothing to update\"}");
+        return ESP_OK;
     }
-    err = nvs_set_str(h, "WIFI_SSID", ssid);
-    if (err == ESP_OK) err = nvs_set_str(h, "WIFI_PASS", pass);
-    if (err == ESP_OK) err = nvs_commit(h);
-    nvs_close(h);
+
+    if (mdns_in) {
+        char normalized[MDNS_HOST_MAX_LEN + 1] = {0};
+        if (!normalize_mdns_host(mdns_in, normalized, sizeof(normalized))) {
+            cJSON_Delete(root);
+            httpd_resp_set_status(req, "400 Bad Request");
+            httpd_resp_set_type(req, "application/json");
+            httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"invalid mdns host\"}");
+            return ESP_OK;
+        }
+        strncpy(registry.mdns_host, normalized, sizeof(registry.mdns_host) - 1);
+        registry.mdns_host[sizeof(registry.mdns_host) - 1] = '\0';
+    }
+
+    esp_err_t err = ESP_OK;
+    if (has_ssid_change) {
+        nvs_handle_t h;
+        err = nvs_open(NVS_NS, NVS_READWRITE, &h);
+        if (err != ESP_OK) {
+            cJSON_Delete(root);
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "nvs open failed");
+        }
+        err = nvs_set_str(h, "WIFI_SSID", ssid);
+        if (err == ESP_OK) err = nvs_set_str(h, "WIFI_PASS", pass);
+        if (err == ESP_OK) err = nvs_commit(h);
+        nvs_close(h);
+    }
     cJSON_Delete(root);
 
     if (err != ESP_OK) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "nvs save failed");
+    }
+
+    if (config_save() != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "config save failed");
     }
 
     ESP_LOGI(TAG, "WiFi updated, restart scheduled");

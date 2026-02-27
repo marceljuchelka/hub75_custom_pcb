@@ -7,6 +7,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <errno.h>
+#include <stdlib.h>
 #include "esp_log.h"
 #include "esp_spiffs.h"
 #include "CONFIG.h"
@@ -15,6 +16,7 @@ extern REGISTRY_T registry;  // global z main.c
 
 static const char *TAG = "CONFIG";
 static const char *CONFIG_FILE = SPIFFS_BASE_PATH "/config.ini";
+static bool s_cfg_missing_keys = false;
 
 /* default hodnoty – pouzijeme, kdyz INI chybi nebo je rozbite */
 static const REGISTRY_T default_registry = {
@@ -31,6 +33,7 @@ static const REGISTRY_T default_registry = {
     .night_intensity      = 1,
     .dst_mode             = DST_MODE_EU,
     .tz_rule              = TZ_RULE_EU,
+    .mdns_host            = "hodiny2",
 };
 
 /* === TRIM pomocne funkce === */
@@ -61,6 +64,7 @@ const cfg_desc_t g_cfg_descs[] = {
     { "night_intensity",   CFG_U8,  offsetof(REGISTRY_T, night_intensity),   0,     15, 0 },
     { "dst_mode",          CFG_U8,  offsetof(REGISTRY_T, dst_mode),           DST_MODE_OFF, DST_MODE_SUMMER, 0 },
     { "tz_rule",           CFG_STR, offsetof(REGISTRY_T, tz_rule),            0,     0,  TZ_RULE_MAX_LEN },
+    { "mdns_host",         CFG_STR, offsetof(REGISTRY_T, mdns_host),          0,     0,  MDNS_HOST_MAX_LEN },
     /* priklad do budoucna:
        { "display_brightness", CFG_U8, offsetof(REGISTRY_T, display_brightness), 0, 15, 0 },
        { "device_name",        CFG_STR, offsetof(REGISTRY_T, device_name),  0, 0,  8 },  // pro char[9]
@@ -128,6 +132,8 @@ esp_err_t config_load(void) {
 
     char line[256];
     int loaded_keys = 0;
+    s_cfg_missing_keys = false;
+    bool *seen = (bool *)calloc(g_cfg_descs_count, sizeof(bool));
     while (fgets(line, sizeof(line), f)) {
         trim(line);
         if (line[0] == '\0' || line[0] == ';' || line[0] == '#') continue;
@@ -148,6 +154,7 @@ esp_err_t config_load(void) {
 
         const cfg_desc_t *d = &g_cfg_descs[idx];
         void *p = field_ptr(&registry, d->offset);
+        if (seen) seen[idx] = true;
 
         switch (d->type) {
         case CFG_I8: {
@@ -196,6 +203,19 @@ esp_err_t config_load(void) {
     }
 
     fclose(f);
+
+    if (seen) {
+        size_t missing = 0;
+        for (size_t i = 0; i < g_cfg_descs_count; ++i) {
+            if (!seen[i]) missing++;
+        }
+        s_cfg_missing_keys = (missing > 0);
+        if (s_cfg_missing_keys) {
+            ESP_LOGW(TAG, "config.ini chybi %u klicu, bude doplnen defaulty", (unsigned)missing);
+        }
+        free(seen);
+    }
+
     if (loaded_keys == 0) {
         ESP_LOGW(TAG, "config.ini je prazdny nebo bez znamych klicu");
         return ESP_FAIL;
@@ -215,6 +235,12 @@ void config_init(void) {
             ESP_LOGW(TAG, "config.ini vytvoren s default hodnotami");
         } else {
             ESP_LOGE(TAG, "chyba pri tvorbe default config.ini");
+        }
+    } else if (s_cfg_missing_keys) {
+        if (config_save() == ESP_OK) {
+            ESP_LOGW(TAG, "config.ini doplnen o chybejici klice");
+        } else {
+            ESP_LOGE(TAG, "chyba pri doplneni chybejicich klicu");
         }
     }
 }

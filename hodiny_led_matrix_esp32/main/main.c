@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <ctype.h>
 #include <unistd.h>
 
 #include "COMMAND.h"
@@ -285,10 +286,34 @@ void vTaskTime_print(void *arg) {
 void print_my_ip_on_display(void) {
 	char buf[80];
 	char ssid[33];
+	char mdns_host[MDNS_HOST_MAX_LEN + 1] = {0};
+	const char *local_host = "hodiny2";
 	if (mk_wifi_get_connected_ssid(ssid, sizeof(ssid)) == ESP_OK && ssid[0] != '\0') {
 		snprintf(buf, sizeof(buf), "WiFi: %s", ssid);
 		max7219_str_roll(1, buf, 3, 3, 3);
 	}
+
+	if (registry.mdns_host[0] != '\0') {
+		size_t in_len = strnlen(registry.mdns_host, sizeof(registry.mdns_host));
+		size_t pos = 0;
+		bool valid = true;
+		for (size_t i = 0; i < in_len && pos + 1 < sizeof(mdns_host); ++i) {
+			unsigned char c = (unsigned char)registry.mdns_host[i];
+			if (isalnum(c) || c == '-') {
+				mdns_host[pos++] = (char)tolower(c);
+			} else {
+				valid = false;
+				break;
+			}
+		}
+		mdns_host[pos] = '\0';
+		if (valid && pos > 0 && mdns_host[0] != '-' && mdns_host[pos - 1] != '-') {
+			local_host = mdns_host;
+		}
+	}
+
+	snprintf(buf, sizeof(buf), "Web: %s.local", local_host);
+	max7219_str_roll(1, buf, 3, 3, 3);
 
 	esp_netif_ip_info_t ip_info;
 	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
@@ -370,6 +395,7 @@ void app_main(void) {
 
 	/* konfigurace - kontrola config.ini, vytvoreni/nacteni */
 	config_init();
+	mk_mdns_apply_hostname_from_registry();
 	mk_apply_timezone_from_registry();
 	events_refresh_today();
 	alarm_init();
