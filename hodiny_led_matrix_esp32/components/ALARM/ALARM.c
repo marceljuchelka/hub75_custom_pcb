@@ -375,24 +375,16 @@ static void alarm_scheduler_task(void *arg) {
                 if (s_last_fired_minute[i] == minute_key) continue;
 
                 s_last_fired_minute[i] = minute_key;
+                int alarm_id = a->id;
                 int melody_id = a->melody_id;
                 bool ramp_20s = a->ramp_20s;
                 uint8_t ring_hh = a->hh;
                 uint8_t ring_mm = a->mm;
                 char ring_label[ALARM_LABEL_MAX];
-                snprintf(ring_label, sizeof(ring_label), "%s", a->label);
-                xSemaphoreGive(s_alarm_mutex);
-
-                ESP_LOGI(TAG, "Alarm triggered: id=%d melody=%d", a->id, melody_id);
-                s_alarm_active_hh = ring_hh;
-                s_alarm_active_mm = ring_mm;
-                snprintf(s_alarm_active_label, sizeof(s_alarm_active_label), "%s", ring_label);
-                s_alarm_stop_request = false;
-                s_alarm_ringing = true;
                 char pattern[MELODY_PATTERN_MAX];
                 uint16_t melody_bpm = MELODY_BPM_DEFAULT;
+                snprintf(ring_label, sizeof(ring_label), "%s", a->label);
                 pattern[0] = '\0';
-                xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
                 int midx = find_melody_idx_by_id(melody_id);
                 if (midx < 0 && s_melody_count > 0) midx = 0;
                 if (midx >= 0) {
@@ -400,6 +392,13 @@ static void alarm_scheduler_task(void *arg) {
                     melody_bpm = clamp_melody_bpm(s_melodies[midx].bpm);
                 }
                 xSemaphoreGive(s_alarm_mutex);
+
+                ESP_LOGI(TAG, "Alarm triggered: id=%d melody=%d", alarm_id, melody_id);
+                s_alarm_active_hh = ring_hh;
+                s_alarm_active_mm = ring_mm;
+                snprintf(s_alarm_active_label, sizeof(s_alarm_active_label), "%s", ring_label);
+                s_alarm_stop_request = false;
+                s_alarm_ringing = true;
                 if (pattern[0] != '\0') {
                     // Opakuj melodii do vypnuti nebo max 2 minuty.
                     const int64_t ring_start_us = esp_timer_get_time();
@@ -478,7 +477,7 @@ esp_err_t alarm_init(void) {
 
     static bool scheduler_started = false;
     if (!scheduler_started) {
-        xTaskCreate(alarm_scheduler_task, "alarm_sched", 4096, NULL, 2, NULL);
+        xTaskCreate(alarm_scheduler_task, "alarm_sched", 6144, NULL, 2, NULL);
         scheduler_started = true;
     }
     return ESP_OK;
