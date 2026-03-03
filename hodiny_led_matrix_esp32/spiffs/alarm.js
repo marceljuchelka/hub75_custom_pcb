@@ -258,7 +258,7 @@ async function refreshAlarmVolume() {
 
 window.initAlarmPage = async function () {
   try {
-    setWorkdays();
+    setEveryday();
     presetAlarmTimeToNow();
     // Nacti znovu melodie z SPIFFS do RAM bez restartu ESP.
     await apiPostJSON("/melody/reload", {});

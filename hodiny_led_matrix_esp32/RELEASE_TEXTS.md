@@ -1,5 +1,29 @@
 # Texty pro Facebook a GitHub
 
+## Social release - zvuk + composer UX (kratky)
+Dnesni update `alarm-v2`:
+
+- budik ma plynulejsi zvoneni (rampa je 30s, bez rampy hraje ton souvisle)
+- v Nastaveni hodin je nove `Test hlasitosti` + live preview pri posunu slideru
+- Composer umi `Space` (play/stop), `P` (pauza) a sipky vlevo/vpravo pro vyber kroku s preview
+- v Budicich je default predvolba dni nove `Kazdy den`
+
+## Social release - zvuk + composer UX (delsi)
+Technicky update zamereny na pouzitelnost zvuku a rychlejsi editaci melodii:
+
+1. V ALARM backendu je upravena logika prehravani:
+   - rampa hlasitosti je prodlouzena z 20s na 30s,
+   - pri vypnute rampe se ton prehrava souvisle (bez rusivych useku),
+   - mezera mezi opakovanim patternu je zkracena z 120 ms na 10 ms.
+2. V Nastaveni hodin je pridano:
+   - tlacitko `Test hlasitosti`,
+   - live preview hlasitosti pri pohybu slideru pres `/alarm/volume_preview`.
+3. Composer dostal nove klavesove ovladani:
+   - `Space` = prehrat/stop,
+   - `P` = vlozit pauzu,
+   - sipky vlevo/vpravo = pohyb po krocich + zvukovy preview.
+4. V Budicich je pri prvnim otevreni predvolena maska `Kazdy den`.
+
 ## Social release - OTA + ochrana dat (kratky)
 Dalsi update `alarm-v2`:
 

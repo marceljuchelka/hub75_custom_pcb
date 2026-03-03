@@ -16,6 +16,7 @@ let composerCurrentEditId = null;
 let composerLoadedSourceId = null;
 let composerLoadedSourceName = "";
 let composerMelodiesCache = [];
+let composerReplaceArmed = false;
 
 const COMPOSER_LENGTH_FACTOR = {
   "8": 0.5,
@@ -213,10 +214,9 @@ function composerRenderPreview() {
         return;
       }
       composerSelectedStepIndex = idx;
+      composerReplaceArmed = false;
       composerRenderPreview();
       composerShowMsg(`edituji krok ${idx + 1}`, 1200);
-      composerPulseStepByIndex(idx);
-      composerPulsePianoByFreq(s.freq);
       await composerPreviewStep(s);
     });
     span.addEventListener("dblclick", () => {
@@ -391,8 +391,9 @@ function composerEnsureStepMenu() {
     }
     if (act === "edit") {
       composerSelectedStepIndex = idx;
+      composerReplaceArmed = true;
       composerRenderPreview();
-      composerShowMsg(`edituji krok ${idx + 1}`, 1200);
+      composerShowMsg(`uprava kroku ${idx + 1}: dalsi nota prepise vybrany krok`, 2200);
     } else if (act === "len-8" || act === "len-4" || act === "len-2" || act === "len-1") {
       const len = act.replace("len-", "");
       composerSteps[idx].len = len;
@@ -520,12 +521,17 @@ function composerPulseStepByIndex(idx) {
 }
 
 function composerUpsertStep(step) {
-  if (composerSelectedStepIndex != null &&
+  if (composerReplaceArmed &&
+      composerSelectedStepIndex != null &&
       composerSelectedStepIndex >= 0 &&
       composerSelectedStepIndex < composerSteps.length) {
     composerSteps[composerSelectedStepIndex] = step;
+    composerReplaceArmed = false;
+    return;
   } else {
     composerSteps.push(step);
+    composerSelectedStepIndex = composerSteps.length - 1;
+    composerReplaceArmed = false;
   }
 }
 
@@ -588,7 +594,28 @@ function composerBindKeyboard() {
     if (e.repeat) return;
     if (composerIsTypingFieldActive()) return;
     const key = String(e.key || "").toLowerCase();
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (!composerSteps.length) return;
+      e.preventDefault();
+      composerReplaceArmed = false;
+      if (composerSelectedStepIndex == null) {
+        composerSelectedStepIndex = (e.key === "ArrowRight") ? 0 : (composerSteps.length - 1);
+      } else if (e.key === "ArrowLeft") {
+        composerSelectedStepIndex = Math.max(0, composerSelectedStepIndex - 1);
+      } else {
+        composerSelectedStepIndex = Math.min(composerSteps.length - 1, composerSelectedStepIndex + 1);
+      }
+      composerRenderPreview();
+      const step = composerSteps[composerSelectedStepIndex];
+      if (step && step.freq > 0) await composerPreviewStep(step);
+      return;
+    }
     if (key === " " || e.code === "Space") {
+      e.preventDefault();
+      await composerTogglePlay();
+      return;
+    }
+    if (key === "p" || e.code === "KeyP") {
       e.preventDefault();
       const step = { freq: 0, len: composerLength };
       composerUpsertStep(step);
@@ -640,6 +667,7 @@ window.composerAddRest = async function () {
 window.composerUndo = function () {
   if (!composerSteps.length) return;
   composerSteps.pop();
+  composerReplaceArmed = false;
   if (composerSelectedStepIndex != null && composerSelectedStepIndex >= composerSteps.length) {
     composerSelectedStepIndex = null;
   }
@@ -652,6 +680,7 @@ window.composerClear = function () {
   composerSteps = [];
   composerCurrentEditId = null;
   composerSelectedStepIndex = null;
+  composerReplaceArmed = false;
   const nameEl = document.getElementById("composerName");
   if (nameEl) nameEl.value = "";
   composerRenderPreview();
@@ -777,6 +806,7 @@ window.composerLoadSelected = function () {
   composerLoadedSourceId = id;
   composerLoadedSourceName = String(m.name || "");
   composerSelectedStepIndex = null;
+  composerReplaceArmed = false;
   const nameEl = document.getElementById("composerName");
   const bpmEl = document.getElementById("composerBpm");
   if (nameEl) nameEl.value = m.name || "";
@@ -836,19 +866,25 @@ window.initComposerPage = async function () {
       if (composerSelectedStepIndex >= 0 && composerSelectedStepIndex < composerSteps.length) {
         composerSteps.splice(composerSelectedStepIndex, 1);
         composerSelectedStepIndex = null;
+        composerReplaceArmed = false;
         composerRenderPreview();
       }
     }
     if (e.key === "Escape" && composerSelectedStepIndex != null) {
       composerSelectedStepIndex = null;
+      composerReplaceArmed = false;
       composerRenderPreview();
     }
   });
   document.addEventListener("click", (e) => {
     const isStep = !!e.target.closest(".composer-step");
     const isStepMenu = !!e.target.closest("#composerStepMenu");
-    if (!isStep && !isStepMenu && composerSelectedStepIndex != null) {
+    const isPianoKey = !!e.target.closest(".piano-key");
+    const isComposerAction = !!e.target.closest(".composer-row-keys") || !!e.target.closest(".composer-row-actions");
+    const keepSelection = isStep || isStepMenu || isPianoKey || isComposerAction;
+    if (!keepSelection && composerSelectedStepIndex != null) {
       composerSelectedStepIndex = null;
+      composerReplaceArmed = false;
       composerRenderPreview();
     }
     if (!composerStepMenuEl || composerStepMenuEl.style.display !== "flex") return;

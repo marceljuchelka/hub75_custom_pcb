@@ -29,7 +29,10 @@
         <input id="watchAlarmVolume" type="range" min="0" max="100" step="1" value="10" oninput="onWatchAlarmVolumeInput(this.value)">
         <span id="watchAlarmVolumeLabel" class="ws-value-pill">10%</span>
       </div>
-      <button class="ws-btn ws-btn-secondary" type="button" onclick="saveWatchAlarmVolume()">Ulozit hlasitost</button>
+      <div class="ws-btn-row">
+        <button class="ws-btn ws-btn-secondary" type="button" onclick="saveWatchAlarmVolume()">Ulozit hlasitost</button>
+        <button id="watchAlarmVolumeTestBtn" class="ws-btn ws-btn-secondary" type="button" onclick="testWatchAlarmVolume()">Test hlasitosti</button>
+      </div>
       <span id="watchAlarmVolumeMsg" class="ws-msg"></span>
     </section>
 

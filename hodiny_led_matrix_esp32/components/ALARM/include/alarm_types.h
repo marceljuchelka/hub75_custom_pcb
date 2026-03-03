@@ -16,7 +16,7 @@ typedef struct {
     uint8_t mm;
     uint8_t repeat_mask; /* bit0=Sun ... bit6=Sat */
     int melody_id;
-    bool ramp_20s;
+    bool ramp_enabled;
     char label[ALARM_LABEL_MAX];
 } alarm_item_t;
 

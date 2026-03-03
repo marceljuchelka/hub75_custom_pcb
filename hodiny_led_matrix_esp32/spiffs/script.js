@@ -733,6 +733,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let _ambientSaveTimerV2 = null;
 let _clockSettingsSaveTimerV2 = null;
+let _watchAlarmVolumeTestResetTimer = null;
+let _watchAlarmVolumePreviewTimer = null;
 
 function getLastSundayOfMonth(year, monthIndex) {
   const d = new Date(year, monthIndex + 1, 0); // posledni den mesice
@@ -1030,7 +1032,48 @@ window.onWatchAlarmVolumeInput = function (value) {
   const label = document.getElementById("watchAlarmVolumeLabel");
   const v = Math.max(0, Math.min(100, parseInt(value || "0", 10)));
   if (label) label.textContent = `${v}%`;
+
+  clearTimeout(_watchAlarmVolumePreviewTimer);
+  _watchAlarmVolumePreviewTimer = setTimeout(() => {
+    apiPostJSON("/alarm/volume_preview", { volume_pct: v }).catch((e) => {
+      console.warn("watch volume preview fail:", e);
+    });
+  }, 120);
 };
+
+function resetWatchAlarmVolumeTestButton() {
+  clearTimeout(_watchAlarmVolumeTestResetTimer);
+  _watchAlarmVolumeTestResetTimer = null;
+  const btn = document.getElementById("watchAlarmVolumeTestBtn");
+  if (btn) btn.textContent = "Test hlasitosti";
+}
+
+function estimateMelodyDurationMsV2(pattern) {
+  let total = 0;
+  String(pattern || "").split(",").forEach((part) => {
+    const mm = String(part || "").trim().match(/^(\d+):(\d+)$/);
+    if (!mm) return;
+    const dur = parseInt(mm[2], 10);
+    if (Number.isFinite(dur) && dur > 0) total += dur;
+  });
+  return total;
+}
+
+async function getDefaultMelodyForVolumeTestV2() {
+  const data = await apiGetJSON("/melody/list");
+  const melodies = (data && Array.isArray(data.melodies)) ? data.melodies : [];
+  if (!melodies.length) return { id: 1, pattern: "" };
+
+  const byName = melodies.find((m) => String(m && m.name ? m.name : "").trim().toLowerCase() === "default");
+  if (byName && Number.isFinite(Number(byName.id))) {
+    return { id: Number(byName.id), pattern: String(byName.pattern || "") };
+  }
+
+  const byId = melodies.find((m) => Number(m && m.id) === 1);
+  if (byId) return { id: 1, pattern: String(byId.pattern || "") };
+
+  return { id: Number(melodies[0].id) || 1, pattern: String(melodies[0].pattern || "") };
+}
 
 window.loadWatchAlarmVolume = async function () {
   const slider = document.getElementById("watchAlarmVolume");
@@ -1056,6 +1099,35 @@ window.saveWatchAlarmVolume = async function () {
   } catch (e) {
     console.warn("save alarm volume fail:", e);
     if (msg) { msg.textContent = "chyba ulozeni hlasitosti"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};
+
+window.testWatchAlarmVolume = async function () {
+  const btn = document.getElementById("watchAlarmVolumeTestBtn");
+  const msg = document.getElementById("watchAlarmVolumeMsg");
+  try {
+    const def = await getDefaultMelodyForVolumeTestV2();
+    const res = await apiPostJSON("/melody/test", { melody_id: def.id });
+    if (res && res.started) {
+      if (btn) btn.textContent = "Stop testu";
+      if (msg) { msg.textContent = "prehravam default melodii"; }
+      const estimated = estimateMelodyDurationMsV2(def.pattern);
+      const wait = Math.max(700, estimated + 400);
+      clearTimeout(_watchAlarmVolumeTestResetTimer);
+      _watchAlarmVolumeTestResetTimer = setTimeout(() => {
+        resetWatchAlarmVolumeTestButton();
+        if (msg) msg.textContent = "";
+      }, wait);
+    } else if (res && res.stopped) {
+      resetWatchAlarmVolumeTestButton();
+      if (msg) { msg.textContent = "test zastaven"; setTimeout(() => msg.textContent = "", 1200); }
+    } else {
+      if (btn) btn.textContent = "Stop testu";
+    }
+  } catch (e) {
+    console.warn("watch alarm volume test fail:", e);
+    resetWatchAlarmVolumeTestButton();
+    if (msg) { msg.textContent = "test hlasitosti selhal"; setTimeout(() => msg.textContent = "", 2500); }
   }
 };
 

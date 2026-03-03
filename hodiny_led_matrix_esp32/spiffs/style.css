@@ -905,6 +905,12 @@ input[type="text"]:focus {
   font-weight: 700;
 }
 
+.watch-settings-page .ws-btn-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
 .watch-settings-page .ws-btn-secondary {
   background-color: #0ddf83;
 }
@@ -943,6 +949,11 @@ input[type="text"]:focus {
     min-width: 240px;
     padding-left: 22px;
     padding-right: 22px;
+  }
+
+  .watch-settings-page .ws-btn-row {
+    grid-template-columns: repeat(2, minmax(0, auto));
+    justify-content: start;
   }
 }
 

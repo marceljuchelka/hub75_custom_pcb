@@ -89,10 +89,10 @@ static int next_melody_id(void) {
     return max_id + 1;
 }
 
-static uint8_t apply_ramp_scale(uint8_t volume_pct, bool ramp_20s, uint32_t elapsed_ms) {
-    if (!ramp_20s) return volume_pct;
-    if (elapsed_ms >= 20000U) return volume_pct;
-    return (uint8_t)(((uint32_t)volume_pct * elapsed_ms) / 20000U);
+static uint8_t apply_ramp_scale(uint8_t volume_pct, bool ramp_enabled, uint32_t elapsed_ms) {
+    if (!ramp_enabled) return volume_pct;
+    if (elapsed_ms >= 30000U) return volume_pct;
+    return (uint8_t)(((uint32_t)volume_pct * elapsed_ms) / 30000U);
 }
 
 static uint16_t clamp_melody_bpm(int bpm) {
@@ -131,7 +131,7 @@ static esp_err_t save_alarms_file(void) {
         cJSON_AddNumberToObject(it, "mm", s_alarms[i].mm);
         cJSON_AddNumberToObject(it, "repeat_mask", s_alarms[i].repeat_mask);
         cJSON_AddNumberToObject(it, "melody_id", s_alarms[i].melody_id);
-        cJSON_AddBoolToObject(it, "ramp_20s", s_alarms[i].ramp_20s);
+        cJSON_AddBoolToObject(it, "ramp_20s", s_alarms[i].ramp_enabled);
         cJSON_AddStringToObject(it, "label", s_alarms[i].label);
         cJSON_AddItemToArray(arr, it);
     }
@@ -260,7 +260,7 @@ static void load_alarms_from_fs(void) {
         a->mm = (uint8_t)mm->valueint;
         a->repeat_mask = (uint8_t)repeat->valueint;
         a->melody_id = melody->valueint;
-        a->ramp_20s = cJSON_IsBool(ramp) ? cJSON_IsTrue(ramp) : false;
+        a->ramp_enabled = cJSON_IsBool(ramp) ? cJSON_IsTrue(ramp) : false;
         snprintf(a->label, sizeof(a->label), "%s", cJSON_IsString(label) && label->valuestring ? label->valuestring : "");
     }
     cJSON_Delete(root);
@@ -377,7 +377,7 @@ static void alarm_scheduler_task(void *arg) {
                 s_last_fired_minute[i] = minute_key;
                 int alarm_id = a->id;
                 int melody_id = a->melody_id;
-                bool ramp_20s = a->ramp_20s;
+                bool ramp_enabled = a->ramp_enabled;
                 uint8_t ring_hh = a->hh;
                 uint8_t ring_mm = a->mm;
                 char ring_label[ALARM_LABEL_MAX];
@@ -422,16 +422,24 @@ static void alarm_scheduler_task(void *arg) {
                                         vTaskDelay(pdMS_TO_TICKS(SAME_TONE_GAP_MS));
                                         play_dur -= (int)SAME_TONE_GAP_MS;
                                     }
-                                    int remaining = play_dur;
-                                    while (remaining > 0) {
-                                        elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
-                                        if (s_alarm_stop_request || elapsed_ms >= ALARM_RING_MAX_MS) break;
-                                        int slice = (remaining > 80) ? 80 : remaining;
+                                    if (!ramp_enabled) {
+                                        // Bez rampy hraj ton souvisle; opakovane kratke rezy
+                                        // delaji slysitelne rusive prerusovani.
                                         uint8_t volume_pct = alarm_get_volume_percent();
-                                        uint8_t scaled = apply_ramp_scale(volume_pct, ramp_20s, elapsed_ms);
-                                        uint16_t duty_max = alarm_volume_to_duty(scaled);
-                                        piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)slice, 0, duty_max);
-                                        remaining -= slice;
+                                        uint16_t duty_max = alarm_volume_to_duty(volume_pct);
+                                        piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)play_dur, 0, duty_max);
+                                    } else {
+                                        int remaining = play_dur;
+                                        while (remaining > 0) {
+                                            elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
+                                            if (s_alarm_stop_request || elapsed_ms >= ALARM_RING_MAX_MS) break;
+                                            int slice = (remaining > 80) ? 80 : remaining;
+                                            uint8_t volume_pct = alarm_get_volume_percent();
+                                            uint8_t scaled = apply_ramp_scale(volume_pct, ramp_enabled, elapsed_ms);
+                                            uint16_t duty_max = alarm_volume_to_duty(scaled);
+                                            piezo_sound_envelope((uint32_t)freq, 0, (uint32_t)slice, 0, duty_max);
+                                            remaining -= slice;
+                                        }
                                     }
                                     prev_freq = freq;
                                 } else {
@@ -443,7 +451,9 @@ static void alarm_scheduler_task(void *arg) {
                         }
                         elapsed_ms = (uint32_t)((esp_timer_get_time() - ring_start_us) / 1000ULL);
                         if (!s_alarm_stop_request && elapsed_ms < ALARM_RING_MAX_MS) {
-                            vTaskDelay(pdMS_TO_TICKS(120));
+                            // Kratka mezera mezi opakovanim patternu:
+                            // 120 ms bylo u dlouhych tonu slysitelne rusive.
+                            vTaskDelay(pdMS_TO_TICKS(10));
                         }
                     }
                 }
@@ -505,7 +515,7 @@ esp_err_t alarm_get_alarms_json(char *out, size_t out_len) {
         cJSON_AddNumberToObject(it, "mm", s_alarms[i].mm);
         cJSON_AddNumberToObject(it, "repeat_mask", s_alarms[i].repeat_mask);
         cJSON_AddNumberToObject(it, "melody_id", s_alarms[i].melody_id);
-        cJSON_AddBoolToObject(it, "ramp_20s", s_alarms[i].ramp_20s);
+        cJSON_AddBoolToObject(it, "ramp_20s", s_alarms[i].ramp_enabled);
         cJSON_AddStringToObject(it, "label", s_alarms[i].label);
         cJSON_AddItemToArray(arr, it);
     }
@@ -588,7 +598,7 @@ esp_err_t alarm_upsert_alarm_from_json(const char *json) {
     s_alarms[idx].mm = (uint8_t)mm->valueint;
     s_alarms[idx].repeat_mask = (uint8_t)repeat->valueint;
     s_alarms[idx].melody_id = melody->valueint;
-    s_alarms[idx].ramp_20s = cJSON_IsBool(ramp) ? cJSON_IsTrue(ramp) : false;
+    s_alarms[idx].ramp_enabled = cJSON_IsBool(ramp) ? cJSON_IsTrue(ramp) : false;
     snprintf(s_alarms[idx].label, sizeof(s_alarms[idx].label), "%s",
              cJSON_IsString(label) && label->valuestring ? label->valuestring : "");
 

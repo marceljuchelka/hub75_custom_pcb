@@ -2,6 +2,35 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-03 - `alarm-v2` (zvuk/UX vyladeni: rampa, composer klavesy, test hlasitosti)
+
+### Co je nove
+- Nastaveni hodin ma nove tlacitko `Test hlasitosti`, ktere prehraje default melodii.
+- Pri pohybu slideru hlasitosti v Nastaveni hodin se posila live preview na backend (`/alarm/volume_preview`).
+- Composer podporuje klavesy `Space` (prehrat/stop), `P` (pauza) a sipky vlevo/vpravo pro pohyb po krocich s preview.
+
+### Zmeneno
+- Rampa hlasitosti budiku je prodlouzena z 20s na 30s (`ramp_enabled` interni pole, JSON kompatibilita pres `ramp_20s` zachovana).
+- Bez rampy se tony prehravaji souvisle bez rusivych useku.
+- Zkracena mezera mezi opakovanim patternu (120 ms -> 10 ms) pro plynulejsi zvoneni.
+- Pri otevreni Budiku je defaultne zvoleno `Kazdy den` misto `Pracovni dny`.
+- Composer ma jasnejsi rezim prepisu kroku (armed replace) a lepsi reset vyberu.
+
+### UI/obsah
+- `composer.html` ma doplneny help text pro nove klavesove zkratky.
+- `watch_setting.html` ma novy radek tlacitek `Ulozit hlasitost` + `Test hlasitosti`.
+- `style.css` doplneno o layout `.ws-btn-row` (1 sloupec mobil, 2 sloupce desktop).
+
+### Dotcene soubory
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/alarm_types.h`
+- `spiffs/alarm.js`
+- `spiffs/composer.html`
+- `spiffs/composer.js`
+- `spiffs/script.js`
+- `spiffs/style.css`
+- `spiffs/watch_setting.html`
+
 ## 2026-02-27 - `alarm-v2` (OTA upload + ochrana uzivatelskych dat)
 
 ### Co je nove
