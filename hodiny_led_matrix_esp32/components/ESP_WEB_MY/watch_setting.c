@@ -10,6 +10,7 @@
 #include "../CONFIG/include/CONFIG.h"
 #include "../MK_WIFI/include/MK_WIFI.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "../COMMAND/include/COMMAND.h"
 #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_web_my.h"
@@ -101,13 +102,14 @@ static esp_err_t send_clock_settings_json(httpd_req_t *req) {
     const char *mdns_out = registry.mdns_host[0] ? registry.mdns_host : "hodiny2";
     int n = snprintf(json,
                      sizeof(json),
-                     "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"scroll_speed\":%u,"
+                     "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"hourly_chime_enable\":%s,\"scroll_speed\":%u,"
                      "\"night_mode_enable\":%s,\"night_start_hh\":%u,\"night_start_mm\":%u,"
                      "\"night_end_hh\":%u,\"night_end_mm\":%u,"
                      "\"night_intensity\":%u,\"ambient_offset\":%d,"
                      "\"dst_mode\":%u,\"tz_rule\":\"%s\",\"mdns_host\":\"%s\"}",
                      registry.time_24h ? "true" : "false",
                      registry.show_ambient_bar ? "true" : "false",
+                     registry.hourly_chime_enable ? "true" : "false",
                      (unsigned)registry.scroll_speed,
                      registry.night_mode_enable ? "true" : "false",
                      (unsigned)registry.night_start_hh,
@@ -276,6 +278,9 @@ static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
     if (!json_get_bool01(root, "show_ambient_bar", &bval, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "show_ambient_bar")) registry.show_ambient_bar = bval;
 
+    if (!json_get_bool01(root, "hourly_chime_enable", &bval, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "hourly_chime_enable")) registry.hourly_chime_enable = bval;
+
     if (!json_get_int_range(root, "scroll_speed", &ival, 50, 300, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "scroll_speed")) registry.scroll_speed = (uint16_t)ival;
 
@@ -344,6 +349,23 @@ static esp_err_t config_save_handler(httpd_req_t *req) {
     }
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+static void tone_test_task(void *arg) {
+    (void)arg;
+    // Stejny ton jako hodinove pipnuti v main.c (v celou)
+    piezo_sound_envelope(2200, 0, 70, 0, 160);
+    vTaskDelete(NULL);
+}
+
+// POST /clock/test_tone
+static esp_err_t clock_test_tone_handler(httpd_req_t *req) {
+    BaseType_t ok = xTaskCreate(tone_test_task, "tone_test", 2048, NULL, 1, NULL);
+    if (ok != pdPASS) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "tone task failed");
+    }
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true,\"started\":true}");
 }
 
 static void delayed_restart_task(void *arg) {
@@ -540,6 +562,7 @@ void register_watch_setting_handlers(httpd_handle_t server) {
     register_api(server, "/clock/settings", HTTP_GET, clock_settings_get_handler);
     register_api(server, "/clock/settings", HTTP_POST, clock_settings_post_handler);
     register_api(server, "/clock/settings/save", HTTP_POST, config_save_handler);
+    register_api(server, "/clock/test_tone", HTTP_POST, clock_test_tone_handler);
     register_api(server, "/wifi/scan", HTTP_GET, wifi_scan_handler);
     register_api(server, "/wifi/current", HTTP_GET, wifi_current_handler);
     register_api(server, "/wifi/settings", HTTP_POST, wifi_settings_post_handler);

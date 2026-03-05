@@ -735,6 +735,7 @@ let _ambientSaveTimerV2 = null;
 let _clockSettingsSaveTimerV2 = null;
 let _watchAlarmVolumeTestResetTimer = null;
 let _watchAlarmVolumePreviewTimer = null;
+let _watchToneTestResetTimer = null;
 
 function getLastSundayOfMonth(year, monthIndex) {
   const d = new Date(year, monthIndex + 1, 0); // posledni den mesice
@@ -864,6 +865,7 @@ function scheduleClockSettingsPatchV2(patch, delay = 300) {
 function bindClockSettingsControlsV2() {
   const time24h = document.getElementById("time24h");
   const showAmbientBar = document.getElementById("showAmbientBar");
+  const hourlyChimeEnable = document.getElementById("hourlyChimeEnable");
   const scrollSpeed = document.getElementById("scrollSpeed");
   const scrollSpeedLabel = document.getElementById("scrollSpeedLabel");
   const nightEnable = document.getElementById("nightEnable");
@@ -879,6 +881,7 @@ function bindClockSettingsControlsV2() {
 
   if (time24h) time24h.addEventListener("change", () => scheduleClockSettingsPatchV2({ time_24h: !!time24h.checked }));
   if (showAmbientBar) showAmbientBar.addEventListener("change", () => scheduleClockSettingsPatchV2({ show_ambient_bar: !!showAmbientBar.checked }));
+  if (hourlyChimeEnable) hourlyChimeEnable.addEventListener("change", () => scheduleClockSettingsPatchV2({ hourly_chime_enable: !!hourlyChimeEnable.checked }));
 
   if (scrollSpeed && scrollSpeedLabel) {
     scrollSpeed.addEventListener("input", () => { scrollSpeedLabel.textContent = String(scrollSpeed.value); });
@@ -920,6 +923,7 @@ function bindClockSettingsControlsV2() {
 function applyClockSettingsToUiV2(data) {
   const time24h = document.getElementById("time24h");
   const showAmbientBar = document.getElementById("showAmbientBar");
+  const hourlyChimeEnable = document.getElementById("hourlyChimeEnable");
   const scrollSpeed = document.getElementById("scrollSpeed");
   const scrollSpeedLabel = document.getElementById("scrollSpeedLabel");
   const nightEnable = document.getElementById("nightEnable");
@@ -936,6 +940,7 @@ function applyClockSettingsToUiV2(data) {
 
   if (time24h && data.time_24h != null) time24h.checked = !!data.time_24h;
   if (showAmbientBar && data.show_ambient_bar != null) showAmbientBar.checked = !!data.show_ambient_bar;
+  if (hourlyChimeEnable && data.hourly_chime_enable != null) hourlyChimeEnable.checked = !!data.hourly_chime_enable;
   if (scrollSpeed && data.scroll_speed != null) {
     scrollSpeed.value = String(data.scroll_speed);
     if (scrollSpeedLabel) scrollSpeedLabel.textContent = String(data.scroll_speed);
@@ -1048,6 +1053,13 @@ function resetWatchAlarmVolumeTestButton() {
   if (btn) btn.textContent = "Test hlasitosti";
 }
 
+function resetWatchToneTestButton() {
+  clearTimeout(_watchToneTestResetTimer);
+  _watchToneTestResetTimer = null;
+  const btn = document.getElementById("watchToneTestBtn");
+  if (btn) btn.textContent = "Test tonu";
+}
+
 function estimateMelodyDurationMsV2(pattern) {
   let total = 0;
   String(pattern || "").split(",").forEach((part) => {
@@ -1128,6 +1140,25 @@ window.testWatchAlarmVolume = async function () {
     console.warn("watch alarm volume test fail:", e);
     resetWatchAlarmVolumeTestButton();
     if (msg) { msg.textContent = "test hlasitosti selhal"; setTimeout(() => msg.textContent = "", 2500); }
+  }
+};
+
+window.testWatchTone = async function () {
+  const btn = document.getElementById("watchToneTestBtn");
+  const msg = document.getElementById("watchToneTestMsg");
+  try {
+    await apiPostJSON("/clock/test_tone", {});
+    if (btn) btn.textContent = "Hraje...";
+    if (msg) msg.textContent = "test tonu odeslan";
+    clearTimeout(_watchToneTestResetTimer);
+    _watchToneTestResetTimer = setTimeout(() => {
+      resetWatchToneTestButton();
+      if (msg) msg.textContent = "";
+    }, 500);
+  } catch (e) {
+    console.warn("watch tone test fail:", e);
+    resetWatchToneTestButton();
+    if (msg) { msg.textContent = "test tonu selhal"; setTimeout(() => msg.textContent = "", 2500); }
   }
 };
 
