@@ -172,6 +172,8 @@ void vTaskTime_print(void *arg) {
 	const char *TAG = "Time print";
 	time_t now;
 	uint8_t last_second = 0, last_day = 0;
+	int last_chime_hour = -1;
+	int last_chime_yday = -1;
 	char buffer[MAX_RESPONS_BUFFER + 32];
 	struct tm timeinfo;
 
@@ -186,6 +188,14 @@ void vTaskTime_print(void *arg) {
 		if (last_second != timeinfo.tm_sec) {
 			last_second = timeinfo.tm_sec;
 			bool night_quiet = is_night_quiet_active_now();
+
+			if (registry.hourly_chime_enable && !night_quiet && !alarm_is_ringing() && timeinfo.tm_min == 0 && timeinfo.tm_sec == 0) {
+				if (!(last_chime_hour == timeinfo.tm_hour && last_chime_yday == timeinfo.tm_yday)) {
+					piezo_sound_envelope(2200, 0, 70, 0, 160);
+					last_chime_hour = timeinfo.tm_hour;
+					last_chime_yday = timeinfo.tm_yday;
+				}
+			}
 			int display_hour = timeinfo.tm_hour;
 			if (!registry.time_24h) {
 				display_hour = timeinfo.tm_hour % 12;

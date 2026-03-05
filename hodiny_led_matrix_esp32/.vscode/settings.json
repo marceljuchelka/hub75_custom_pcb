@@ -2,19 +2,19 @@
   "idf.customExtraVars": {
     "IDF_TARGET": "esp32s3"
   },
-  "clangd.path": "C:\\Users\\marcel\\.espressif\\tools\\esp-clang\\16.0.1-fe4f10a809\\esp-clang\\bin\\clangd.exe",
-  "clangd.arguments": [
-    "--background-index",
-    "--query-driver=**",
-    "--compile-commands-dir=c:\\esp32\\workspace\\hodiny_led_matrix_esp32\\hodiny_led_matrix_esp32\\build"
-  ],
-  "idf.portWin": "COM12",
+  "idf.portWin": "COM3",
   "idf.openOcdConfigs": [
     "board/esp32s3-builtin.cfg"
   ],
-  "idf.espIdfPathWin": "v:\\elektronika\\eclipse\\esp-idf-v5.3.3\\v5.3.4\\esp-idf",
-  "idf.toolsPathWin": "C:\\Users\\marcel\\.espressif",
-  "idf.pythonInstallPath": "C:\\Users\\marcel\\.espressif\\tools\\idf-python\\3.11.2\\python.exe",
+  "idf.espIdfPathWin": "C:\\esp32\\.espressif\\v5.3.4\\esp-idf",
+  "idf.toolsPathWin": "C:\\Users\\Marcel\\.espressif",
+  "idf.pythonInstallPath": "C:\\Users\\Marcel\\.espressif\\tools\\idf-python\\3.11.2\\python.exe",
   "idf.flashType": "UART",
-  "idf.currentSetup": "v:\\elektronika\\eclipse\\esp-idf-v5.3.3\\v5.3.4\\esp-idf"
+  "idf.currentSetup": "C:\\esp32\\.espressif\\v5.3.4\\esp-idf",
+  "clangd.path": "C:\\Users\\Marcel\\.espressif\\tools\\esp-clang\\16.0.1-fe4f10a809\\esp-clang\\bin\\clangd.exe",
+  "clangd.arguments": [
+    "--background-index",
+    "--query-driver=**",
+    "--compile-commands-dir=${workspaceFolder}\\build"
+  ]
 }
