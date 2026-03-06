@@ -2,6 +2,14 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-06 - Souhrn verze `1.58 -> 1.59` (ESP32-S3 / `hodiny_v2`)
+
+- Pokracuje Alarm + Composer + webove ovladani, doplnene UX a stabilitou.
+- Globalni hlasitost piezo je jednotna i pro hodinove pipnuti a test tonu.
+- Pridany OTA upload endpoint (`/ota_upload`) a bezpecne fallbacky melodii.
+- Ochrana uzivatelskych dat pri FS OTA: uzivatelske soubory (`config.ini`, `melodies.json`, `alarms.json`) se neprepisuji.
+- `spiffs/alarms.json` byl odstraneny z release obsahu, aby data budiku uzivateli nezmizela po update.
+
 ## 2026-03-06 - `alarm-v2` (sjednoceni globalni hlasitosti piezo)
 
 ### Zmeneno

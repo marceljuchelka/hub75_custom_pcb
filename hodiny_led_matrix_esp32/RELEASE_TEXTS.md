@@ -1,5 +1,14 @@
 # Texty pro Facebook a GitHub
 
+## Souhrn release 1.58 -> 1.59
+
+### Verze 2 (ESP32-S3 / `hodiny_v2`) - co komunikovat
+- Alarm + Composer jsou dale vyladeny (UX, prehravani, test hlasitosti, klavesove zkratky).
+- Globalni hlasitost piezo je sjednocena i pro hodinove pipnuti a test tonu.
+- OTA upload pres web funguje (`/ota_upload`) a melodie maji robustni fallbacky.
+- Uzivatelska data zustavaji po FS OTA zachovana (`config.ini`, `melodies.json`, `alarms.json`).
+- `spiffs/alarms.json` neni soucasti release obsahu, aby se pri update neprepisovala uzivatelska data.
+
 ## Social release - sjednocena hlasitost pipnuti (kratky)
 Maly update `alarm-v2`:
 
