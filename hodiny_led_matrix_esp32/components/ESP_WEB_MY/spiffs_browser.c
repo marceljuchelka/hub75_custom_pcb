@@ -10,11 +10,16 @@
 #include "esp_log.h"
 #include "esp_spiffs.h"
 #include "esp_vfs.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "esp_web_my.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "../CONFIG/include/CONFIG.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 //#define BASE_PATH "/spiffs"
 //#define BASE_PATH SPIFFS_BASE_PATH
@@ -78,6 +83,10 @@ esp_err_t spiffs_list_handler(httpd_req_t *req) {
 	closedir(dir);
 
 	char *json = cJSON_PrintUnformatted(root);
+	if (!json) {
+		cJSON_Delete(root);
+		return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json oom");
+	}
 	httpd_resp_set_type(req, "application/json");
 	httpd_resp_sendstr(req, json);
 	free(json);
@@ -179,16 +188,94 @@ esp_err_t spiffs_upload_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
+esp_err_t ota_upload_handler(httpd_req_t *req) {
+    const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+    if (!update_partition) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "No OTA partition");
+    }
+
+    if (req->content_len <= 0) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Empty body");
+    }
+
+    esp_ota_handle_t ota_handle = 0;
+    esp_err_t err = esp_ota_begin(update_partition, req->content_len, &ota_handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_begin failed: %s", esp_err_to_name(err));
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "ota_begin failed");
+    }
+
+    uint8_t *buf = (uint8_t *)malloc(2048);
+    if (!buf) {
+        esp_ota_end(ota_handle);
+        return httpd_resp_send_500(req);
+    }
+
+    size_t remaining = (size_t)req->content_len;
+    bool first_chunk = true;
+    while (remaining > 0) {
+        size_t want = (remaining > 2048) ? 2048 : remaining;
+        int r = httpd_req_recv(req, (char *)buf, want);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT) continue;
+        if (r <= 0) {
+            free(buf);
+            esp_ota_end(ota_handle);
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "recv failed");
+        }
+
+        if (first_chunk) {
+            first_chunk = false;
+            if (buf[0] != 0xE9) {
+                free(buf);
+                esp_ota_end(ota_handle);
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "not esp image");
+            }
+        }
+
+        err = esp_ota_write(ota_handle, buf, (size_t)r);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "esp_ota_write failed: %s", esp_err_to_name(err));
+            free(buf);
+            esp_ota_end(ota_handle);
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "ota_write failed");
+        }
+        remaining -= (size_t)r;
+    }
+
+    free(buf);
+
+    err = esp_ota_end(ota_handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_end failed: %s", esp_err_to_name(err));
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "ota_end failed");
+    }
+
+    err = esp_ota_set_boot_partition(update_partition);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "esp_ota_set_boot_partition failed: %s", esp_err_to_name(err));
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "set_boot failed");
+    }
+
+    ESP_LOGI(TAG, "OTA upload OK, rebooting");
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_sendstr(req, "OTA OK");
+    vTaskDelay(pdMS_TO_TICKS(200));
+    esp_restart();
+    return ESP_OK;
+}
+
 esp_err_t cors_preflight_handler(httpd_req_t *req) {
 //	add_cors_headers(req);
 	return httpd_resp_send(req, NULL, 0);
 }
 
 void register_spiffs_handlers(httpd_handle_t server) {
+	static httpd_uri_t static_get_uri = {.uri = "/*", .method = HTTP_GET, .handler = static_file_handler, .user_ctx = NULL};
 	register_api(server, "/spiffs_list", HTTP_GET, spiffs_list_handler);
 	register_api(server, "/spiffs_file", HTTP_GET, spiffs_file_handler);
 	register_api(server, "/spiffs_upload", HTTP_POST, spiffs_upload_handler);
+	register_api(server, "/ota_upload", HTTP_POST, ota_upload_handler);
 	register_api(server, "/spiffs_delete", HTTP_DELETE, spiffs_delete_handler); // <<< hlavni
 	register_api(server, "/spiffs_delete", HTTP_GET, spiffs_delete_handler);    // optional: dovol i GET
-	httpd_register_uri_handler(server, &(httpd_uri_t){.uri = "/*", .method = HTTP_GET, .handler = static_file_handler});
+	httpd_register_uri_handler(server, &static_get_uri);
 }

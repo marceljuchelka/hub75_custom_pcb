@@ -1,9 +1,13 @@
 <header class="site-header">
-  <h1 class="site-title">ESP32 Dashboard</h1>
-  <p class="site-subtitle">Verze firmwaru: <span id="fw">Nacitam...</span></p>
+  <div class="site-title-wrap">
+    <h1 class="site-title">Hodiny Panel</h1>
+    <span class="site-badge">ESP32 Dashboard</span>
+  </div>
+  <p class="site-subtitle">Firmware: <span id="fw">Nacitam...</span></p>
   <nav class="site-nav">
     <button onclick="goHome()">Domu</button>
     <button onclick="Watch_setting()">Nastaveni hodin</button>
+    <button onclick="alarms()">Budiky</button>
     <button onclick="browser()">Browser</button>
     <button onclick="events()">Eventy</button>
   </nav>

@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* mereni ambientniho svetla   */
 
@@ -73,3 +74,6 @@ extern void spiffs_init(void);
 extern void events_refresh_today(void);
 extern bool events_get_next_text(char *out, size_t out_len);
 extern bool is_night_quiet_active_now(void);
+extern void piezo_sound_init(void);
+extern void piezo_sound_envelope(uint32_t freq_hz, uint32_t ramp_ms, uint32_t hold_ms, uint32_t silence_ms, uint16_t duty_max);
+extern void piezo_sound_test_cycle(void);

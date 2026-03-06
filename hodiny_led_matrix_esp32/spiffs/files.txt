@@ -1,5 +1,10 @@
-favicon.ico
+alarm.html
+alarm.js
+composer.html
+composer.js
 events.html
+files.txt
+favicon.ico
 header.html
 index.html
 script.js

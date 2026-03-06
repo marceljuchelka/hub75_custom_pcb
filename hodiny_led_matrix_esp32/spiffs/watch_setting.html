@@ -23,9 +23,28 @@
     </section>
 
     <section class="ws-card">
+      <h3>Globalni nastaveni zvuku</h3>
+      <label for="watchAlarmVolume">Nastaveni hlasitosti piezo</label>
+      <div class="ws-range-row">
+        <input id="watchAlarmVolume" type="range" min="0" max="100" step="1" value="10" oninput="onWatchAlarmVolumeInput(this.value)">
+        <span id="watchAlarmVolumeLabel" class="ws-value-pill">10%</span>
+      </div>
+      <div class="ws-btn-row">
+        <button class="ws-btn ws-btn-secondary" type="button" onclick="saveWatchAlarmVolume()">Ulozit hlasitost</button>
+        <button id="watchAlarmVolumeTestBtn" class="ws-btn ws-btn-secondary" type="button" onclick="testWatchAlarmVolume()">Test hlasitosti</button>
+      </div>
+      <span id="watchAlarmVolumeMsg" class="ws-msg"></span>
+    </section>
+
+    <section class="ws-card">
       <h3>Cas a displej</h3>
       <label class="ws-check"><input type="checkbox" id="time24h"> 24h format</label>
       <label class="ws-check"><input type="checkbox" id="showAmbientBar"> Zobrazit ambient intenzitu</label>
+      <div class="ws-inline-check-action">
+        <label class="ws-check"><input type="checkbox" id="hourlyChimeEnable"> Hodinove pipnuti (kazdou celou)</label>
+        <button id="watchToneTestBtn" class="ws-btn ws-btn-secondary ws-btn-mini" type="button" onclick="testWatchTone()">Test tonu</button>
+        <span id="watchToneTestMsg" class="ws-msg"></span>
+      </div>
       <label for="scrollSpeed">Rychlost textu (50-300)</label>
       <div class="ws-range-row">
         <input type="range" id="scrollSpeed" min="50" max="300" value="100">
@@ -35,7 +54,8 @@
       <label for="dstMode">Letni/zimni cas</label>
       <select id="dstMode">
         <option value="1">EU automaticky</option>
-        <option value="0">Bez zmeny casu</option>
+        <option value="0">Stale zimni cas (CET-1)</option>
+        <option value="3">Stale letni cas (CEST-2)</option>
         <option value="2">Vlastni pravidlo (pokrocile)</option>
       </select>
 

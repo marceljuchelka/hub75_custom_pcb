@@ -200,6 +200,9 @@ const char *mk_get_active_tz_rule(void) {
 	if (registry.dst_mode == DST_MODE_OFF) {
 		return TZ_RULE_STD;
 	}
+	if (registry.dst_mode == DST_MODE_SUMMER) {
+		return TZ_RULE_DST;
+	}
 	if (registry.dst_mode == DST_MODE_CUSTOM && mk_tz_rule_is_safe(registry.tz_rule)) {
 		return registry.tz_rule;
 	}

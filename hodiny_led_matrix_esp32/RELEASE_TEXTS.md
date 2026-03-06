@@ -1,32 +1,178 @@
-# Release Texts
+# Texty pro Facebook a GitHub
 
-## v1.58.5-esp32s3
+## Social release - sjednocena hlasitost pipnuti (kratky)
+Maly update `alarm-v2`:
 
-### GitHub release (CZ)
-Mikro aktualizace zamerena na mDNS a odolnost konfigurace.
+- hodinove pipnuti v celou ted pouziva stejnou globalni hlasitost jako budik
+- test tonu v Nastaveni hodin je na stejne hlasitosti
+- hlasitost se tedy ridi jednim nastavenim `volume_pct`
 
-#### Co je nove
-- Moznost nastavit vlastni lokalni adresu hodin ve tvaru `nazev.local`.
-- Aktualni lokalni adresa se zobrazuje primo ve WiFi nastaveni.
-- Po startu se zobrazuje napoveda, jak se na hodiny dostat (SSID, `.local`, IP).
+## Social release - sjednocena hlasitost pipnuti (delsi)
+Zvukovy update pro konzistentni chovani piezo:
 
-#### Opravy a stabilita
-- Pri chybejicim `config.ini` se soubor automaticky vytvori.
-- Pri chybejicich klicich v `config.ini` se chybejici hodnoty automaticky doplni.
-- mDNS konfigurace je prenesena do `sdkconfig.defaults` pro konzistentni build.
+1. Hodinove pipnuti v celou uz nejede na pevne duty, ale bere globalni hlasitost budiku (`volume_pct`).
+2. Test tonu v Nastaveni hodin byl sjednocen na stejnou hlasitost.
+3. V backendu ALARM je pridana helper funkce `alarm_get_volume_duty_max()`, aby se prevod hlasitosti na PWM pouzival jednotne.
 
-#### Poznamka
-- Po zmene lokalniho jmena je potreba restart, aby se nove `*.local` plne projevilo.
+## Social release - zvuk + composer UX (kratky)
+Dnesni update `alarm-v2`:
 
----
+- budik ma plynulejsi zvoneni (rampa je 30s, bez rampy hraje ton souvisle)
+- v Nastaveni hodin je nove `Test hlasitosti` + live preview pri posunu slideru
+- Composer umi `Space` (play/stop), `P` (pauza) a sipky vlevo/vpravo pro vyber kroku s preview
+- v Budicich je default predvolba dni nove `Kazdy den`
 
-### Facebook post (kratky)
-Nova mikro verze **v1.58.5 (ESP32-S3)** je venku.
+## Social release - zvuk + composer UX (delsi)
+Technicky update zamereny na pouzitelnost zvuku a rychlejsi editaci melodii:
 
-Co prinasi:
-- vlastni adresa hodin `nazev.local` v nastaveni WiFi,
-- lepsi napoveda po startu (SSID / `.local` / IP),
-- odolnejsi konfigurace (`config.ini` se umi sama obnovit a doplnit).
+1. V ALARM backendu je upravena logika prehravani:
+   - rampa hlasitosti je prodlouzena z 20s na 30s,
+   - pri vypnute rampe se ton prehrava souvisle (bez rusivych useku),
+   - mezera mezi opakovanim patternu je zkracena z 120 ms na 10 ms.
+2. V Nastaveni hodin je pridano:
+   - tlacitko `Test hlasitosti`,
+   - live preview hlasitosti pri pohybu slideru pres `/alarm/volume_preview`.
+3. Composer dostal nove klavesove ovladani:
+   - `Space` = prehrat/stop,
+   - `P` = vlozit pauzu,
+   - sipky vlevo/vpravo = pohyb po krocich + zvukovy preview.
+4. V Budicich je pri prvnim otevreni predvolena maska `Kazdy den`.
 
-Cil verze: jednodussi pristup k hodinám v siti a mene problemu po restartu/aktualizaci.
+## Social release - OTA + ochrana dat (kratky)
+Dalsi update `alarm-v2`:
 
+- opraven web OTA upload (`/ota_upload`) - uz nevraci 404
+- uzivatelska data se pri FS OTA neprepisuji (`config.ini`, `melodies.json`, `alarms.json`)
+- default melodie jsou nove ve firmware (embedded `melodies_def.json` v komponente ALARM)
+- kdyz `melodies.json` chybi/je rozbita, hodiny ji samy obnovi z defaultu
+
+Commit: `87b7283`
+
+## Social release - OTA + ochrana dat (delsi)
+Technicky update zamereny na OTA stabilitu a ochranu uzivatelskych dat:
+
+1. Doplnen backend endpoint `POST /ota_upload`, aby web OTA upload fungoval primo z prohlizece.
+2. Default melodie jsme presunuli ze SPIFFS do komponenty `ALARM` (`EMBED_TXTFILES`), takze jsou soucasti firmware.
+3. Pri startu plati bezpecny fallback melodii:
+   - nejdriv `melodies.json` (uzivatel),
+   - pak embedded `melodies_def.json`,
+   - nakonec hardcoded fallback.
+4. Kdyz `melodies.json` chybi nebo je nevalidni, automaticky se znovu vytvori.
+5. `spiffs/files.txt` je vycisteny od uzivatelskych JSON/INI souboru, takze FS OTA neprepisuje osobni nastaveni.
+
+Commit: `87b7283`
+
+## Social release - dnesni update (kratky)
+Dnesni update `alarm-v2`:
+
+- hlasitost piezo je nove oddelena do samostatneho globalniho ramecku na strance Budiky
+- stejny globalni ramecek hlasitosti je i v Nastaveni hodin (pod Kalibraci podsviceni)
+- oprava tlacitka testu melodie: po dohrani se vrati zpet na `Test vybrane melodie`
+- dny v budiku jsou sjednocene od pondeli
+
+Commit: `3be4b04`
+
+## Social release - dnesni update (delsi)
+Vyladen UX po release Budiku a Composeru:
+
+1. Globalni hlasitost piezo jsme oddelili od editoru budiku do vlastniho ramecku, aby bylo jasne, ze nejde o nastaveni jednoho konkretniho budiku.
+2. Stejne globalni nastaveni hlasitosti je nove i na strance Nastaveni hodin, hned pod Kalibraci podsviceni.
+3. Opravili jsme test melodie na strance Budiky: po dohrani se tlacitko korektne prepne zpet na `Test vybrane melodie`.
+4. Poradi dni je vsude sjednoceno od pondeli, aby to odpovidalo beznemu CZ pouziti.
+
+Technicky je to commit `3be4b04` na vetvi `alarm-v2`.
+
+## Facebook - kratky post
+Na vetvi `alarm-v2` je hotovy velky update Budiku + Composeru.
+
+- nove Budiky (vice alarmu, dny v tydnu, test melodie, hlasitost, nabeh 20s)
+- samostatny Composer melodii (klaviatura, tempo, editace kroku)
+- opravene tempo (BPM) + max tempo az 600 BPM
+- nacitani melodii bez restartu ESP (`/melody/reload`)
+- prehravani od oznacene noty a lepsi UX ukladani
+
+Po zmene `melodies.json` uz neni potreba restart. Staci znovu otevrit Budiky nebo Composer.
+
+## Facebook - delsi post
+Dokoncili jsme celou vetev `alarm-v2` - od prvni verze Budiku az po plny Composer.
+
+Co je nove v Budicich:
+- pohodlna editace vice budiku pod sebou
+- vyber dni v tydnu + rychle predvolby
+- test vybrane melodie
+- nastaveni hlasitosti piezo a volitelny nabeh 20s
+- nazev budiku a lepsi zobrazeni pri zvoneni
+
+Co je nove v Composeru:
+- klaviatura + delky not + pauza + tempo
+- kontextove menu kroku (insert pred, duplikace, smazani, zmena delky)
+- drag&drop presuny kroku
+- transpozice +1 oktava
+- prehravani od oznacene noty
+- chytre ukladani:
+  - stejny nazev = prepis puvodni melodie
+  - zmeneny nazev = ulozeni jako nova melodie
+
+Technicky:
+- opravene BPM prepocitavani (tempo sedi)
+- max tempo navyseno na 600 BPM
+- pridany endpoint `/melody/reload` pro nacitani melodii bez restartu
+- stabilnejsi endpointy a buffery pro delsi skladby
+
+## GitHub - release notes
+### Scope
+Full `alarm-v2` branch summary (Alarm page + Composer page + backend APIs).
+
+### Highlights (Alarm)
+- Multi-alarm management UI.
+- Day-of-week scheduling with presets.
+- Melody test from alarm page.
+- Piezo volume control and optional 20s ramp-up.
+- Alarm label support and display-related UX fixes.
+- Improved ring lifecycle and stop behavior.
+
+### Highlights (Composer)
+- Dedicated melody composer page.
+- Piano keyboard input, note lengths, rest, BPM control.
+- Context actions: edit/insert/duplicate/delete step.
+- Drag & drop step reorder.
+- Octave transpose (+1 octave).
+- Playback from selected step.
+- Improved save semantics after template load:
+  - same name -> overwrite source melody
+  - changed name -> create new melody
+
+### Timing and stability
+- Fixed BPM timing (removed double scaling issue).
+- Increased supported BPM range to `600`.
+- Added tiny gap for same consecutive notes to improve piezo articulation.
+- Increased limits/buffers for longer melody patterns.
+- More robust `/melody/list` memory allocation fallback.
+
+### Hot reload of melodies (no reboot)
+- Added `POST /melody/reload`.
+- `composer.html` and `alarm.html` reload melodies from SPIFFS on page open.
+- Editing `melodies.json` no longer requires ESP reboot.
+
+### Changed files
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/ALARM.h`
+- `components/ALARM/include/alarm_types.h`
+- `components/ESP_WEB_MY/alarm_web.c`
+- `sdkconfig.defaults`
+- `spiffs/alarm.html`
+- `spiffs/alarm.js`
+- `spiffs/composer.html`
+- `spiffs/composer.js`
+- `spiffs/melodies.json`
+- `spiffs/style.css`
+
+### Reference
+- Branch: `alarm-v2`
+- Key commits:
+  - `101a1f6`
+  - `51dd569`
+  - `7d581ae`
+  - `5cecaa2`
+  - `c468a4c`
+  - `752ea66`

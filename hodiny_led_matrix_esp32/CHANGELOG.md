@@ -1,19 +1,151 @@
 # Changelog
 
-Vsechny dulezite zmeny projektu jsou uvedene v tomto souboru.
+Vsechny vyznamne zmeny projektu.
 
-## [v1.58.5-esp32s3] - 2026-02-27
-
-### Pridano
-- Nastaveni vlastniho mDNS jmena (`*.local`) ve WiFi nastaveni na webu.
-- Zobrazeni aktualni lokalni adresy (`mdns_host.local`) ve webovem rozhrani.
-- Po startu hodin se ve vypisu zobrazuje navod pro pristup (SSID / `.local` / IP).
+## 2026-03-06 - `alarm-v2` (sjednoceni globalni hlasitosti piezo)
 
 ### Zmeneno
-- mDNS konfigurace byla presunuta do `sdkconfig.defaults` (soubor `sdkconfig` se necommituje).
+- Hodinove pipnuti v celou uz pouziva stejnou globalni hlasitost piezo jako budik (`volume_pct`).
+- Test tonu v Nastaveni hodin byl sjednocen na stejnou globalni hlasitost.
+- Pridana helper funkce `alarm_get_volume_duty_max()` pro jednotny prevod hlasitosti na PWM duty.
 
-### Opraveno
-- Pri chybejicim `config.ini` se soubor automaticky vytvori s defaultnimi hodnotami.
-- Pri chybejicich klicich v `config.ini` se chybejici hodnoty automaticky doplni.
-- Opraveno aplikovani `mdns_host` z konfigurace po startu.
+### Dotcene soubory
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/ALARM.h`
+- `components/ESP_WEB_MY/watch_setting.c`
+- `main/main.c`
 
+## 2026-03-03 - `alarm-v2` (zvuk/UX vyladeni: rampa, composer klavesy, test hlasitosti)
+
+### Co je nove
+- Nastaveni hodin ma nove tlacitko `Test hlasitosti`, ktere prehraje default melodii.
+- Pri pohybu slideru hlasitosti v Nastaveni hodin se posila live preview na backend (`/alarm/volume_preview`).
+- Composer podporuje klavesy `Space` (prehrat/stop), `P` (pauza) a sipky vlevo/vpravo pro pohyb po krocich s preview.
+
+### Zmeneno
+- Rampa hlasitosti budiku je prodlouzena z 20s na 30s (`ramp_enabled` interni pole, JSON kompatibilita pres `ramp_20s` zachovana).
+- Bez rampy se tony prehravaji souvisle bez rusivych useku.
+- Zkracena mezera mezi opakovanim patternu (120 ms -> 10 ms) pro plynulejsi zvoneni.
+- Pri otevreni Budiku je defaultne zvoleno `Kazdy den` misto `Pracovni dny`.
+- Composer ma jasnejsi rezim prepisu kroku (armed replace) a lepsi reset vyberu.
+
+### UI/obsah
+- `composer.html` ma doplneny help text pro nove klavesove zkratky.
+- `watch_setting.html` ma novy radek tlacitek `Ulozit hlasitost` + `Test hlasitosti`.
+- `style.css` doplneno o layout `.ws-btn-row` (1 sloupec mobil, 2 sloupce desktop).
+
+### Dotcene soubory
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/alarm_types.h`
+- `spiffs/alarm.js`
+- `spiffs/composer.html`
+- `spiffs/composer.js`
+- `spiffs/script.js`
+- `spiffs/style.css`
+- `spiffs/watch_setting.html`
+
+## 2026-02-27 - `alarm-v2` (OTA upload + ochrana uzivatelskych dat)
+
+### Co je nove
+- Pridany backend endpoint `POST /ota_upload` pro OTA upload firmware primo z webu.
+- Default melodie presunuty do komponenty `ALARM` jako embedded soubor `components/ALARM/melodies_def.json`.
+
+### Zmeneno
+- Nacitani melodii ma nove poradi fallbacku:
+  1. `melodies.json` (uzivatelska data),
+  2. embedded `melodies_def.json`,
+  3. hardcoded posledni fallback.
+- Kdyz `melodies.json` chybi nebo je nevalidni, automaticky se znovu vytvori z defaultu.
+
+### Ochrana dat pri FS OTA
+- `spiffs/files.txt` je serazeny a neobsahuje uzivatelske soubory:
+  - `config.ini`
+  - `melodies.json`
+  - `alarms.json`
+- Tim se pri FS OTA neprepisuje uzivatelska konfigurace, melodie ani budiky.
+
+### Commit
+- `87b7283` - OTA web upload fix and move default melodies into ALARM component
+
+## 2026-02-27 - `alarm-v2` (UI oddeleni globalni hlasitosti + opravy UX)
+
+### Co je nove
+- Budiky: globalni hlasitost piezo je oddelena do vlastniho ramecku `Globalni nastaveni zvuku` (uz nepusobi jako nastaveni jednoho budiku).
+- Nastaveni hodin: stejny samostatny ramecek `Globalni nastaveni zvuku` je pridan pod `Kalibrace podsviceni` (bez tlacitka Composer).
+- Nastaveni hodin: nova obsluha nacteni/ulozeni hlasitosti alarma primo z teto stranky (`/alarm/volume`).
+- Budiky: po dohrani testovane melodie se tlacitko vraci ze stavu `Stop prehravani` zpet na `Test vybrane melodie`.
+- Budiky: poradi dni je sjednoceno od pondeli (Po, Ut, St, Ct, Pa, So, Ne) i ve vypisu.
+
+### Commit
+- `3be4b04` - UI: oddeleni globalni hlasitosti + fix test tlacitka melodie
+
+## 2026-02-26 - `alarm-v2` (Budiky + Composer, souhrn od zacatku vetve)
+
+### 1) Budiky (alarmy)
+- Pridane webove API a uloziste pro budiky a melodie (`alarms.json`, `melodies.json`).
+- Stranka Budiky rozsirena o:
+  - editaci vice budiku pod sebou
+  - zap/vyp budiku primo v seznamu
+  - mazani a rychle upravy
+  - dny v tydnu + predvolby (pracovni dny, vikend, kazdy den)
+  - test vybrane melodie
+  - nastaveni hlasitosti piezo z webu
+- Pridany nazev budiku (label) a zobrazeni na LED pri zvoneni.
+- Pridane potvrzene chovani zvoneni:
+  - opakovane prehravani s timeoutem
+  - moznost zastaveni tlacitkem
+  - plynuly nabeh hlasitosti (ramp 20s) na budik.
+- Opravy UI/UX:
+  - lepsi rozlozeni editoru budiku desktop/mobil
+  - tlacitko `+` pro novy budik
+  - odstraneni matoucich stavu pri ukladani/editaci.
+
+### 2) Composer melodii
+- Vytvorena samostatna stranka Composeru.
+- Pridana klaviatura s notami, pauzou, delkami not (1/8, 1/4, 1/2, 1/1), tempem a testem prehrani.
+- Rozsirene ovladani:
+  - klavesnice PC
+  - dlouhy stisk / prave tlacitko (kontextove menu)
+  - insert pred, duplikace, mazani, zmena delky kroku
+  - drag&drop presun kroku
+  - transpozice +1 oktava
+  - prehrani od oznacene noty
+  - vizualni highlight prehravane noty.
+- Opravy logiky ukladani:
+  - po nacteni sablony: stejny nazev prepise puvodni melodii
+  - zmeneny nazev ulozi novou melodii.
+
+### 3) Tempo, prehravani, stabilita
+- Opraven dvojity prepocet delky not (BPM se chova realne).
+- Zvyseny maximalni BPM limit na `600`.
+- Pridana kratka mezera mezi stejnymi po sobe jdoucimi tony (lepsi citelnost piezo).
+- Rozsirene limity pro delsi skladby:
+  - delka patternu
+  - vetsi buffery pro list/upsert/test endpointy.
+- Opraveno nacitani seznamu melodii fallbackem bufferu (64k -> 32k -> 16k -> ...).
+
+### 4) Reload bez restartu ESP
+- Pridan endpoint `POST /melody/reload`.
+- Pri otevreni `composer.html` i `alarm.html` se melodie automaticky znovu nacitaji ze SPIFFS.
+- Po zmene `melodies.json` uz neni nutny restart ESP.
+
+### Hlavni commity teto vetve
+- `101a1f6` - alarm v2: web piano composer, volume control and alarm API
+- `51dd569` - Alarm UI polish + composer page + alarm timeout fix
+- `7d581ae` - Alarm labels, UTF-8 display text, and alarm page layout fixes
+- `5cecaa2` - Alarm UX polish: test toggle stop, label layout, bpm-ready melody playback
+- `c468a4c` - WIP: composer UI/UX and playback editing groundwork
+- `752ea66` - Composer a alarm: reload melodii bez restartu, opravy BPM a UX
+
+### Dotcene soubory
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/ALARM.h`
+- `components/ALARM/include/alarm_types.h`
+- `components/ESP_WEB_MY/alarm_web.c`
+- `sdkconfig.defaults`
+- `spiffs/alarm.html`
+- `spiffs/alarm.js`
+- `spiffs/composer.html`
+- `spiffs/composer.js`
+- `spiffs/melodies.json`
+- `spiffs/style.css`
