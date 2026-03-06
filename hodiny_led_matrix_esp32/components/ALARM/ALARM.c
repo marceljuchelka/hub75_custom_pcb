@@ -862,6 +862,10 @@ uint8_t alarm_get_volume_percent(void) {
     return v;
 }
 
+uint16_t alarm_get_volume_duty_max(void) {
+    return alarm_volume_to_duty(alarm_get_volume_percent());
+}
+
 esp_err_t alarm_set_volume_percent(uint8_t volume_pct) {
     if (volume_pct > 100) return ESP_ERR_INVALID_ARG;
     if (!s_alarm_mutex) return ESP_ERR_INVALID_STATE;

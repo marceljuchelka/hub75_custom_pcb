@@ -1,5 +1,19 @@
 # Texty pro Facebook a GitHub
 
+## Social release - sjednocena hlasitost pipnuti (kratky)
+Maly update `alarm-v2`:
+
+- hodinove pipnuti v celou ted pouziva stejnou globalni hlasitost jako budik
+- test tonu v Nastaveni hodin je na stejne hlasitosti
+- hlasitost se tedy ridi jednim nastavenim `volume_pct`
+
+## Social release - sjednocena hlasitost pipnuti (delsi)
+Zvukovy update pro konzistentni chovani piezo:
+
+1. Hodinove pipnuti v celou uz nejede na pevne duty, ale bere globalni hlasitost budiku (`volume_pct`).
+2. Test tonu v Nastaveni hodin byl sjednocen na stejnou hlasitost.
+3. V backendu ALARM je pridana helper funkce `alarm_get_volume_duty_max()`, aby se prevod hlasitosti na PWM pouzival jednotne.
+
 ## Social release - zvuk + composer UX (kratky)
 Dnesni update `alarm-v2`:
 

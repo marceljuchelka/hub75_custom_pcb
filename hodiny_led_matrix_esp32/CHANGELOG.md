@@ -2,6 +2,19 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-06 - `alarm-v2` (sjednoceni globalni hlasitosti piezo)
+
+### Zmeneno
+- Hodinove pipnuti v celou uz pouziva stejnou globalni hlasitost piezo jako budik (`volume_pct`).
+- Test tonu v Nastaveni hodin byl sjednocen na stejnou globalni hlasitost.
+- Pridana helper funkce `alarm_get_volume_duty_max()` pro jednotny prevod hlasitosti na PWM duty.
+
+### Dotcene soubory
+- `components/ALARM/ALARM.c`
+- `components/ALARM/include/ALARM.h`
+- `components/ESP_WEB_MY/watch_setting.c`
+- `main/main.c`
+
 ## 2026-03-03 - `alarm-v2` (zvuk/UX vyladeni: rampa, composer klavesy, test hlasitosti)
 
 ### Co je nove

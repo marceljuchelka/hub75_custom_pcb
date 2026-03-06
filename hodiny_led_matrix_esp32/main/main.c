@@ -189,13 +189,13 @@ void vTaskTime_print(void *arg) {
 			last_second = timeinfo.tm_sec;
 			bool night_quiet = is_night_quiet_active_now();
 
-			if (registry.hourly_chime_enable && !night_quiet && !alarm_is_ringing() && timeinfo.tm_min == 0 && timeinfo.tm_sec == 0) {
-				if (!(last_chime_hour == timeinfo.tm_hour && last_chime_yday == timeinfo.tm_yday)) {
-					piezo_sound_envelope(2200, 0, 70, 0, 160);
-					last_chime_hour = timeinfo.tm_hour;
-					last_chime_yday = timeinfo.tm_yday;
+				if (registry.hourly_chime_enable && !night_quiet && !alarm_is_ringing() && timeinfo.tm_min == 0 && timeinfo.tm_sec == 0) {
+					if (!(last_chime_hour == timeinfo.tm_hour && last_chime_yday == timeinfo.tm_yday)) {
+						piezo_sound_envelope(2200, 0, 70, 0, alarm_get_volume_duty_max());
+						last_chime_hour = timeinfo.tm_hour;
+						last_chime_yday = timeinfo.tm_yday;
+					}
 				}
-			}
 			int display_hour = timeinfo.tm_hour;
 			if (!registry.time_24h) {
 				display_hour = timeinfo.tm_hour % 12;
