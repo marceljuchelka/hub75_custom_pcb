@@ -867,6 +867,10 @@ uint8_t alarm_get_volume_percent(void) {
     return v;
 }
 
+uint16_t alarm_get_volume_duty_max(void) {
+    return alarm_volume_to_duty(alarm_get_volume_percent());
+}
+
 uint8_t alarm_get_piezo_idle_high(void) {
     return registry.piezo_idle_high ? 1 : 0;
 }

@@ -15,6 +15,8 @@ Vsechny dulezite zmeny projektu jsou uvedene v tomto souboru.
 - Ve webovem nastaveni zvuku je nova volba klidoveho stavu piezo (`HIGH`/`LOW`).
 - Klidovy stav piezo se uklada do `config.ini` (`piezo_idle_high`), ne do `alarms.json`.
 - Pro low-level trigger zapojeni je upravene invertovane PWM pri `idle=HIGH`, aby byl cistsi zvuk i na nizke hlasitosti.
+- Hodinove pipnuti (v celou) pouziva stejnou globalni hlasitost jako budik.
+- Test tonu v Nastaveni hodin pouziva stejnou globalni hlasitost jako budik.
 
 ### Verze 2 (ESP32-S3)
 - Moznost nastavit vlastni lokalni adresu `nazev.local` ve WiFi nastaveni.

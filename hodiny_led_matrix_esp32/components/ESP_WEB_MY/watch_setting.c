@@ -11,6 +11,7 @@
 #include "../MK_WIFI/include/MK_WIFI.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
 #include "../COMMAND/include/COMMAND.h"
+#include "../ALARM/include/ALARM.h"
 #include "esp_system.h"
 #include "esp_log.h"
 #include "esp_web_my.h"
@@ -354,7 +355,7 @@ static esp_err_t config_save_handler(httpd_req_t *req) {
 static void tone_test_task(void *arg) {
     (void)arg;
     // Stejny ton jako hodinove pipnuti v main.c (v celou)
-    piezo_sound_envelope(2200, 0, 70, 0, 160);
+    piezo_sound_envelope(2200, 0, 70, 0, alarm_get_volume_duty_max());
     vTaskDelete(NULL);
 }
 
