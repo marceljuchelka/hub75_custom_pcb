@@ -19,12 +19,6 @@ Souhrn zmen mezi verzemi **1.58 -> 1.59** pro ESP32 (`alarm-v1`).
 - Ukladani klidoveho stavu piezo presunuto do `config.ini` (`piezo_idle_high`), aby se nepremazavalo pri praci s budikem.
 - U low-level trigger zapojeni piezo upravene invertovane PWM (mene lupani na nizke hlasitosti).
 
-#### Verze 2 (ESP32-S3) - souhrn zmen v rade 1.58
-- Vlastni `nazev.local` ve WiFi nastaveni.
-- Zobrazeni aktualni lokalni adresy ve webu.
-- Lepsi napoveda po startu (SSID / `.local` / IP).
-- Opravy konfigurace a aplikace mDNS po startu.
-
 ---
 
 ### Facebook post (kratky)

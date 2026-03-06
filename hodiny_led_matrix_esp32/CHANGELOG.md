@@ -18,9 +18,3 @@ Vsechny dulezite zmeny projektu jsou uvedene v tomto souboru.
 - Hodinove pipnuti (v celou) pouziva stejnou globalni hlasitost jako budik.
 - Test tonu v Nastaveni hodin pouziva stejnou globalni hlasitost jako budik.
 
-### Verze 2 (ESP32-S3)
-- Moznost nastavit vlastni lokalni adresu `nazev.local` ve WiFi nastaveni.
-- Zobrazeni aktualni lokalni adresy primo ve webovem rozhrani.
-- Lepsi napoveda po startu (SSID / `.local` / IP).
-- Opravy kolem konfigurace (`config.ini`) a aplikace mDNS po startu.
-
