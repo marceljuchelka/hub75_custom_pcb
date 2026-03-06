@@ -26,6 +26,7 @@
 #include "COMMAND.h"
 #include "COMUNICATION.h"
 #include "MK_WIFI.h"
+#include "ALARM.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
 #include "OTA_PATHS.h"
@@ -88,7 +89,7 @@ void mk_got_ip_cb(char *ip) {
 	const char *TAG = "CB WIFI pripojeno";
 
 	// Pokud bezime ve SmartConfig flow, nechceme rozjizdet bezny rezim hodin.
-	// Jen zalogujeme IP a pockame na dokonceni SmartConfig tasku (WIFI CONNECTED + restart).
+	// Jen zalogujeme IP a pockame na dokonceni SmartConfig tasku (WiFi OK + restart).
 	if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on)) {
 		ESP_LOGI(TAG, "SmartConfig mode: got IP %s", ip ? ip : "");
 		return;
@@ -171,6 +172,8 @@ void vTaskTime_print(void *arg) {
 	const char *TAG = "Time print";
 	time_t now;
 	uint8_t last_second = 0, last_day = 0;
+	int last_chime_hour = -1;
+	int last_chime_yday = -1;
 	char buffer[MAX_RESPONS_BUFFER + 32];
 	struct tm timeinfo;
 
@@ -185,6 +188,14 @@ void vTaskTime_print(void *arg) {
 		if (last_second != timeinfo.tm_sec) {
 			last_second = timeinfo.tm_sec;
 			bool night_quiet = is_night_quiet_active_now();
+
+			if (registry.hourly_chime_enable && !night_quiet && !alarm_is_ringing() && timeinfo.tm_min == 0 && timeinfo.tm_sec == 0) {
+				if (!(last_chime_hour == timeinfo.tm_hour && last_chime_yday == timeinfo.tm_yday)) {
+					piezo_sound_envelope(2200, 0, 70, 0, 160);
+					last_chime_hour = timeinfo.tm_hour;
+					last_chime_yday = timeinfo.tm_yday;
+				}
+			}
 			int display_hour = timeinfo.tm_hour;
 			if (!registry.time_24h) {
 				display_hour = timeinfo.tm_hour % 12;
@@ -397,6 +408,7 @@ void app_main(void) {
 	mk_mdns_apply_hostname_from_registry();
 	mk_apply_timezone_from_registry();
 	events_refresh_today();
+	alarm_init();
 
 	// >>> FS OTA: zpracuj flag nastaveny po FW OTA
 	uint8_t need = check_fs_ota_flag();
@@ -435,7 +447,9 @@ void app_main(void) {
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
 
 	uint32_t starystatus = uxFlagStatus.Status_flags;
-	char buffer[33], buffer_out[33];
+	char buffer[64], buffer_out[33];
+	bool alarm_ui_active = false;
+	int64_t alarm_banner_last_us = 0;
 
 	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
 
@@ -451,6 +465,44 @@ void app_main(void) {
 	ESP_LOGI("OTA", "fw name: %s", OTA_FW_NAME);
 
 	while (true) {
+		if (alarm_is_ringing()) {
+			int64_t now_us = esp_timer_get_time();
+			if (!alarm_ui_active) {
+				alarm_ui_active = true;
+				alarm_banner_last_us = 0;
+				xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_on));
+			}
+			if ((now_us - alarm_banner_last_us) > 3000000) {
+				uint8_t ah = 0, am = 0;
+				char alarm_label[32] = {0};
+				alarm_get_active_label(alarm_label, sizeof(alarm_label));
+				if (alarm_get_active_time(&ah, &am) == ESP_OK) {
+					if (alarm_label[0] != '\0') {
+						snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u %s", (unsigned)ah, (unsigned)am, alarm_label);
+					} else {
+						snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u", (unsigned)ah, (unsigned)am);
+					}
+				} else {
+					if (alarm_label[0] != '\0') {
+						snprintf(buffer, sizeof(buffer), "BUDIK %s", alarm_label);
+					} else {
+						snprintf(buffer, sizeof(buffer), "BUDIK");
+					}
+				}
+				max7219_str_utf8_roll(1, buffer, 1, 50, 3);
+				alarm_banner_last_us = now_us;
+			}
+
+			EventBits_t bits = xEventGroupGetBits(xEventStatusHandle);
+			if (bits & (uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_5s))) {
+				alarm_request_stop();
+				xEventGroupClearBits(xEventStatusHandle,
+				    uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_5s));
+			}
+		} else if (alarm_ui_active) {
+			alarm_ui_active = false;
+			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_on) | uxSetFlag(flag_time_first));
+		}
 
 		/*
 		 * cekani na stisk tglacitek

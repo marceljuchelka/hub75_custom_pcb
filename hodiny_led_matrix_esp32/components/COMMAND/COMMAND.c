@@ -16,6 +16,7 @@
 #include "esp_vfs.h"
 #include "esp_vfs_fat.h"
 #include "esp_wifi.h"
+#include "driver/ledc.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/projdefs.h"
@@ -32,12 +33,14 @@
 #include <cJSON.h>
 
 #include "../../main/main.h"
+#include "../../main/board.h"
 #include "../COMUNICATION/include/COMUNICATION.h"
 #include "../MJ_HDC1080/hdc1080.h"
 #include "../MK_WIFI/include/MK_WIFI.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
 #include "../MY_OTA/include/MY_OTA.h"
 #include "../CONFIG/include/CONFIG.h"
+#include "../ALARM/include/ALARM.h"
 #include "COMMAND.h"
 
 #include "soc/gpio_num.h"
@@ -88,6 +91,76 @@ static int calc_display_intensity(int base_intensity) {
 	return corrected;
 }
 
+void piezo_sound_init(void) {
+	ledc_timer_config_t timer_cfg = {
+		.speed_mode = LEDC_LOW_SPEED_MODE,
+		.duty_resolution = LEDC_TIMER_10_BIT,
+		.timer_num = LEDC_TIMER_1,
+		.freq_hz = 2000,
+		.clk_cfg = LEDC_AUTO_CLK,
+	};
+	ESP_ERROR_CHECK(ledc_timer_config(&timer_cfg));
+
+	ledc_channel_config_t ch_cfg = {
+		.gpio_num = PIEZO,
+		.speed_mode = LEDC_LOW_SPEED_MODE,
+		.channel = LEDC_CHANNEL_0,
+		.intr_type = LEDC_INTR_DISABLE,
+		.timer_sel = LEDC_TIMER_1,
+		.duty = 0,
+		.hpoint = 0,
+	};
+	ESP_ERROR_CHECK(ledc_channel_config(&ch_cfg));
+}
+
+static void piezo_set_duty(uint32_t duty, uint32_t duty_max) {
+	if (duty > duty_max) duty = duty_max;
+	ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+	ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+
+void piezo_sound_envelope(uint32_t freq_hz, uint32_t ramp_ms, uint32_t hold_ms, uint32_t silence_ms, uint16_t duty_max) {
+	if (freq_hz == 0) return;
+
+	const uint32_t step_ms = 50;
+	ledc_set_freq(LEDC_LOW_SPEED_MODE, LEDC_TIMER_1, freq_hz);
+
+	// Fast path: bez nabehu/utlumu hraj presne hold_ms.
+	// Pouziva se hlavne pro prehravani melodie, aby delka tonu odpovidala zadani.
+	if (ramp_ms == 0) {
+		piezo_set_duty(duty_max, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(hold_ms));
+		piezo_set_duty(0, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(silence_ms));
+		return;
+	}
+
+	uint32_t steps = ramp_ms / step_ms;
+	if (steps == 0) steps = 1;
+
+	for (uint32_t i = 0; i <= steps; ++i) {
+		uint32_t duty = ((uint32_t)duty_max * i) / steps;
+		piezo_set_duty(duty, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(step_ms));
+	}
+
+	vTaskDelay(pdMS_TO_TICKS(hold_ms));
+
+	for (int32_t i = (int32_t)steps; i >= 0; --i) {
+		uint32_t duty = ((uint32_t)duty_max * (uint32_t)i) / steps;
+		piezo_set_duty(duty, duty_max);
+		vTaskDelay(pdMS_TO_TICKS(step_ms));
+	}
+
+	piezo_set_duty(0, duty_max);
+	vTaskDelay(pdMS_TO_TICKS(silence_ms));
+}
+
+void piezo_sound_test_cycle(void) {
+	/* 5s nabeh, 1s plna hlasitost, 5s utlum, 1s ticho; max 50% duty */
+	piezo_sound_envelope(2200, 5000, 1000, 1000, 512);
+}
+
 bool is_night_quiet_active_now(void) {
 	if (!registry.night_mode_enable) return false;
 	time_t now = 0;
@@ -107,7 +180,7 @@ void vTaskScLine(void *arg) {
 			sc_line_task = NULL;
 			vTaskDelete(NULL);
 		}
-		max7219_str_roll(1, "mobil start esp touch!", 1, 100, 4); // napise hlasku na diplej
+		max7219_str_roll(1, "mobil start esp config!", 1, 100, 4); // napise hlasku na diplej
 		for (uint8_t x = 1; x < 30; x++) {
 			if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
 				max7219_display_clear();
@@ -317,8 +390,9 @@ void vTaskSwitchControl(void *arg) {
 	gpio_config_t pGPIOConfig = {
 	    .pin_bit_mask = ((1ULL << SW_1) | (1ULL << SW_2)),
 	    .mode = GPIO_MODE_INPUT,
-//	    .pull_up_en = GPIO_PULLUP_ENABLE,
-//	    .pull_down_en = GPIO_PULLDOWN_DISABLE,
+	    // GPIO34/35 jsou input-only a nemaji interni pull-up.
+	    .pull_up_en = GPIO_PULLUP_DISABLE,
+	    .pull_down_en = GPIO_PULLDOWN_DISABLE,
 	    .intr_type = GPIO_INTR_NEGEDGE,
 	};
 	gpio_config(&pGPIOConfig);
@@ -334,6 +408,12 @@ void vTaskSwitchControl(void *arg) {
 
 		do {
 			if (!gpio_get_level(SW_1)) {
+				// Pri zvoneni budiku ma SW1 prioritu: okamzite stop, bez dalsich akci.
+				if (alarm_is_ringing()) {
+					alarm_request_stop();
+					while (!gpio_get_level(SW_1)) vTaskDelay(10);
+					break;
+				}
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
 				stopky.start = esp_timer_get_time() / 1000;
 				if (counter_sw1++ % 10 == 0) {
@@ -346,6 +426,12 @@ void vTaskSwitchControl(void *arg) {
 			}
 
 			if (!gpio_get_level(SW_2)) {
+				// Pri zvoneni budiku ma SW2 prioritu: okamzite stop, bez dalsich akci.
+				if (alarm_is_ringing()) {
+					alarm_request_stop();
+					while (!gpio_get_level(SW_2)) vTaskDelay(10);
+					break;
+				}
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
 				if (counter_sw2++ % 10 == 0) {
 					ESP_LOGW(TAG, "SW2 ON %d", counter_sw2);

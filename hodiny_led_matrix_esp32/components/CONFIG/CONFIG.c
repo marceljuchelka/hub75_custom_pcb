@@ -24,6 +24,7 @@ static const REGISTRY_T default_registry = {
     .ambient_offset       = 0,
     .time_24h             = 1,
     .show_ambient_bar     = 1,
+    .hourly_chime_enable  = 1,
     .scroll_speed         = 100,
     .night_mode_enable    = 0,
     .night_start_hh       = 22,
@@ -55,6 +56,7 @@ const cfg_desc_t g_cfg_descs[] = {
     { "ambient_offset",    CFG_I8,  offsetof(REGISTRY_T, ambient_offset),   -15,   15, 0 },
     { "time_24h",          CFG_BOOL,offsetof(REGISTRY_T, time_24h),          0,     1,  0 },
     { "show_ambient_bar",  CFG_BOOL,offsetof(REGISTRY_T, show_ambient_bar),  0,     1,  0 },
+    { "hourly_chime_enable", CFG_BOOL,offsetof(REGISTRY_T, hourly_chime_enable), 0, 1,  0 },
     { "scroll_speed",      CFG_U16, offsetof(REGISTRY_T, scroll_speed),      50,    300,0 },
     { "night_mode_enable", CFG_BOOL,offsetof(REGISTRY_T, night_mode_enable), 0,     1,  0 },
     { "night_start_hh",    CFG_U8,  offsetof(REGISTRY_T, night_start_hh),    0,     23, 0 },
@@ -236,27 +238,11 @@ void config_init(void) {
         } else {
             ESP_LOGE(TAG, "chyba pri tvorbe default config.ini");
         }
-    } else {
-        bool needs_save = s_cfg_missing_keys;
-
-        // OTA migrace: legacy mdns_host premapuj na nove v1 jmeno.
-        if (registry.mdns_host[0] == '\0' ||
-            strcmp(registry.mdns_host, "hodiny") == 0 ||
-            strcmp(registry.mdns_host, "hodiny.local") == 0) {
-            strncpy(registry.mdns_host, "hodiny1", sizeof(registry.mdns_host) - 1);
-            registry.mdns_host[sizeof(registry.mdns_host) - 1] = '\0';
-            needs_save = true;
-            ESP_LOGW(TAG, "mdns_host migrovan na hodiny1");
-        }
-
-        if (needs_save) {
-            if (config_save() == ESP_OK) {
-                if (s_cfg_missing_keys) {
-                    ESP_LOGW(TAG, "config.ini doplnen o chybejici klice");
-                }
-            } else {
-                ESP_LOGE(TAG, "chyba pri ulozeni config.ini po migraci/doplneni");
-            }
+    } else if (s_cfg_missing_keys) {
+        if (config_save() == ESP_OK) {
+            ESP_LOGW(TAG, "config.ini doplnen o chybejici klice");
+        } else {
+            ESP_LOGE(TAG, "chyba pri doplneni chybejicich klicu");
         }
     }
 }

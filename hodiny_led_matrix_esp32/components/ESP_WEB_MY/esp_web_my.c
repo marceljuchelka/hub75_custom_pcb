@@ -13,6 +13,10 @@
 #include <string.h>
 
 static const char *TAG = "WEB";
+typedef struct {
+	httpd_uri_t uri;
+	route_ctx_t ctx;
+} route_entry_t;
 
 // --- CORS helper (pouzijeme pro kazdou odpoved) ---
 static inline void add_cors(httpd_req_t *req) {
@@ -37,17 +41,21 @@ static esp_err_t cors_wrapper(httpd_req_t *req) {
 
 // pohodlna registrace jedne cesty pres wrapper
 void register_api(httpd_handle_t server, const char *uri, httpd_method_t method, api_handler_t fn) {
-	static route_ctx_t ctxs[32]; // jednoduchy pool; uprav velikost dle potreby
+	static route_entry_t entries[64]; // perzistentni pool pro URI + context
 	static size_t used = 0;
-	if (used >= (sizeof(ctxs) / sizeof(ctxs[0]))) {
+	if (used >= (sizeof(entries) / sizeof(entries[0]))) {
 		ESP_LOGE(TAG, "Route ctx pool full, cannot register %s (method=%d)", uri, method);
 		return;
 	}
-	route_ctx_t *ctx = &ctxs[used++];
-	ctx->fn = fn;
+	route_entry_t *entry = &entries[used++];
+	memset(entry, 0, sizeof(*entry));
+	entry->ctx.fn = fn;
+	entry->uri.uri = uri;
+	entry->uri.method = method;
+	entry->uri.handler = cors_wrapper;
+	entry->uri.user_ctx = &entry->ctx;
 
-	httpd_uri_t u = {.uri = uri, .method = method, .handler = cors_wrapper, .user_ctx = ctx};
-	esp_err_t err = httpd_register_uri_handler(server, &u);
+	esp_err_t err = httpd_register_uri_handler(server, &entry->uri);
 	if (err != ESP_OK) {
 		ESP_LOGE(TAG, "Failed to register URI %s (method=%d): %s", uri, method, esp_err_to_name(err));
 	}
@@ -55,7 +63,7 @@ void register_api(httpd_handle_t server, const char *uri, httpd_method_t method,
 
 // zavolej pri startu serveru, jednou registruje univerzalni OPTIONS
 void register_cors_options(httpd_handle_t server) {
-	httpd_uri_t opt = {.uri = "/*", .method = HTTP_OPTIONS, .handler = cors_options_handler, .user_ctx = NULL};
+	static httpd_uri_t opt = {.uri = "/*", .method = HTTP_OPTIONS, .handler = cors_options_handler, .user_ctx = NULL};
 	httpd_register_uri_handler(server, &opt);
 }
 
@@ -77,28 +85,29 @@ static esp_err_t index_get_handler(httpd_req_t *req) {
 
 void web_server_start(void) {
 	httpd_handle_t server = NULL;
-	httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-	config.uri_match_fn = httpd_uri_match_wildcard;
-	config.max_uri_handlers = 32;
-	config.stack_size = 8192;
+		httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+		config.uri_match_fn = httpd_uri_match_wildcard;
+		config.max_uri_handlers = 48;
+		config.stack_size = 12288;
 	// dulezite proti zablokovani accept()
 	config.lru_purge_enable = true; // vyhodi nejstarsi spojeni kdyz dochazi sloty
 	config.recv_wait_timeout = 5;	// s
 	config.send_wait_timeout = 5;	// s
 	
 	if (httpd_start(&server, &config) == ESP_OK) {
+		static httpd_uri_t index_uri = {.uri = "/", .method = HTTP_GET, .handler = index_get_handler, .user_ctx = NULL};
 		// registrace cors
 		register_cors_options(server); // <<< jednou globalne
 
 		// registrace index.html
-		httpd_uri_t index_uri = {.uri = "/", .method = HTTP_GET, .handler = index_get_handler};
 		httpd_register_uri_handler(server, &index_uri);
 
 		// ostatni stranky
-		register_system_web_handlers(server);
-		register_watch_setting_handlers(server);
-		register_events_web_handlers(server);
-		register_spiffs_handlers(server); // registruje spiffs editor - musi byt vzdy posledni
+			register_system_web_handlers(server);
+			register_watch_setting_handlers(server);
+			register_events_web_handlers(server);
+			register_alarm_web_handlers(server);
+			register_spiffs_handlers(server); // registruje spiffs editor - musi byt vzdy posledni
 		ESP_LOGI(TAG, "HTTP server started");
 
 	} else {

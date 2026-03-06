@@ -40,6 +40,9 @@
 #define TIMER_BUTTON_2	GPIO_NUM_33
 
 /* pin piezo  */
+/* POZN: GPIO7 je na ESP32 vazany na SPI flash, nepouzivat pro piezo.
+ * Docasne pouzivame bezpecny volny GPIO4, finalni pin doladime dle HW. */
+#define PIEZO	GPIO_NUM_4
 
 
 
