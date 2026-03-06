@@ -9,11 +9,14 @@ Souhrn zmen mezi verzemi **1.58 -> 1.59** pro ESP32 (`alarm-v1`).
 - Hodiny ve verzi 1 nove umi budik vcetne weboveho nastaveni.
 - Pridane stranky pro budik a composer melodii.
 - Vychozi lokalni adresa je `hodiny1.local`.
+- V nastaveni zvuku je nova volba klidoveho stavu piezo (`HIGH`/`LOW`).
 
 #### Verze 1 (ESP32) - opravy
 - Opraven build na ESP-IDF 5.3.4 (`driver/ledc.h` / `esp_driver_ledc`).
 - Opravene nastaveni vstupnich GPIO na ESP32.
 - Stabilnejsi konfigurace (`config.ini` se pri potrebe doplni/vytvori).
+- Ukladani klidoveho stavu piezo presunuto do `config.ini` (`piezo_idle_high`), aby se nepremazavalo pri praci s budikem.
+- U low-level trigger zapojeni piezo upravene invertovane PWM (mene lupani na nizke hlasitosti).
 
 #### Verze 2 (ESP32-S3) - souhrn zmen v rade 1.58
 - Vlastni `nazev.local` ve WiFi nastaveni.
@@ -31,7 +34,10 @@ Co je nove oproti 1.58 ve verzi 1:
 - web pro budik a skladani melodii,
 - opraveny build na IDF 5.3.4,
 - stabilnejsi konfigurace,
-- vychozi sitove jmeno **hodiny1.local**.
+- vychozi sitove jmeno **hodiny1.local**,
+- nova volba klidoveho stavu piezo (HIGH/LOW),
+- klidovy stav piezo ulozeny v `config.ini`,
+- upravene PWM pro low-level trigger modul.
 
 Pokud pouzivate ESP32 verzi 1, tato verze je cilena primo na vas setup.
 

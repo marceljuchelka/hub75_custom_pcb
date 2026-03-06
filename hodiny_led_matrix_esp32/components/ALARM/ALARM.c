@@ -27,6 +27,7 @@
 static const char *TAG = "ALARM";
 extern const uint8_t _binary_melodies_def_json_start[] asm("_binary_melodies_def_json_start");
 extern const uint8_t _binary_melodies_def_json_end[] asm("_binary_melodies_def_json_end");
+extern REGISTRY_T registry;
 
 static void *alarm_alloc_pref_psram(size_t size) {
     void *p = NULL;
@@ -236,6 +237,7 @@ static void load_alarms_from_fs(void) {
         if (v > 100) v = 100;
         s_alarm_volume_pct = (uint8_t)v;
     }
+    piezo_set_idle_level(registry.piezo_idle_high != 0);
     if (!cJSON_IsArray(arr)) {
         cJSON_Delete(root);
         return;
@@ -865,6 +867,10 @@ uint8_t alarm_get_volume_percent(void) {
     return v;
 }
 
+uint8_t alarm_get_piezo_idle_high(void) {
+    return registry.piezo_idle_high ? 1 : 0;
+}
+
 esp_err_t alarm_set_volume_percent(uint8_t volume_pct) {
     if (volume_pct > 100) return ESP_ERR_INVALID_ARG;
     if (!s_alarm_mutex) return ESP_ERR_INVALID_STATE;
@@ -883,5 +889,19 @@ esp_err_t alarm_set_volume_percent_runtime(uint8_t volume_pct) {
     xSemaphoreTake(s_alarm_mutex, portMAX_DELAY);
     s_alarm_volume_pct = volume_pct;
     xSemaphoreGive(s_alarm_mutex);
+    return ESP_OK;
+}
+
+esp_err_t alarm_set_piezo_idle_high(uint8_t piezo_idle_high) {
+    if (piezo_idle_high > 1) return ESP_ERR_INVALID_ARG;
+    registry.piezo_idle_high = piezo_idle_high ? 1 : 0;
+    piezo_set_idle_level(registry.piezo_idle_high != 0);
+    return config_save();
+}
+
+esp_err_t alarm_set_piezo_idle_high_runtime(uint8_t piezo_idle_high) {
+    if (piezo_idle_high > 1) return ESP_ERR_INVALID_ARG;
+    registry.piezo_idle_high = piezo_idle_high ? 1 : 0;
+    piezo_set_idle_level(registry.piezo_idle_high != 0);
     return ESP_OK;
 }
