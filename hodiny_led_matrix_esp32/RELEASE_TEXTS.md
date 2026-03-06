@@ -1,66 +1,38 @@
-# Release Texts
+﻿# Release Texts
 
-## v1.58.6-esp32
+## v1.59-esp32
 
 ### GitHub release (CZ)
-Vydani pro vetev `alarm-v1` prinasi port alarm funkci z `alarm-v2` na ESP32 a sjednoceni sitove identity verze 1.
+Souhrn zmen mezi verzemi **1.58 -> 1.59** pro ESP32 (`alarm-v1`).
 
-#### Co je nove
-- Alarm modul je plne prenesen do `alarm-v1` (backend + web UI).
-- Pridane stranky a skripty pro alarm a composer melodii ve SPIFFS.
-- Web a firmware jsou propojene pres nove `alarm_web` endpointy.
+#### Verze 1 (ESP32) - co je nove
+- Hodiny ve verzi 1 nove umi budik vcetne weboveho nastaveni.
+- Pridane stranky pro budik a composer melodii.
+- Vychozi lokalni adresa je `hodiny1.local`.
 
-#### Opravy a stabilita
-- Opraven build na IDF 5.3.4 (`driver/ledc.h`) pridanim `esp_driver_ledc` do komponentnich zavislosti.
-- Uklizeny neplatne symboly v `sdkconfig.defaults` (mene warningu pri konfiguraci).
-- Opraveno nastaveni tlacitek na ESP32: odstranene interni pull-up na GPIO, kde neni podporovany.
+#### Verze 1 (ESP32) - opravy
+- Opraven build na ESP-IDF 5.3.4 (`driver/ledc.h` / `esp_driver_ledc`).
+- Opravene nastaveni vstupnich GPIO na ESP32.
+- Stabilnejsi konfigurace (`config.ini` se pri potrebe doplni/vytvori).
 
-#### Sit a lokalni pristup
-- Vychozi mDNS jmeno pro tuto verzi je `hodiny1`.
-- Vychozi lokalni adresa po startu: `hodiny1.local`.
+#### Verze 2 (ESP32-S3) - souhrn zmen v rade 1.58
+- Vlastni `nazev.local` ve WiFi nastaveni.
+- Zobrazeni aktualni lokalni adresy ve webu.
+- Lepsi napoveda po startu (SSID / `.local` / IP).
+- Opravy konfigurace a aplikace mDNS po startu.
 
 ---
 
 ### Facebook post (kratky)
-Nova verze **v1.58.6 (ESP32 / alarm-v1)** je pripravena.
+Nova verze **v1.59 (ESP32 / alarm-v1)** je pripravena.
 
-Co prinasi:
-- alarm funkce prenesene z v2 do v1,
-- web pro alarm a skladani melodii,
+Co je nove oproti 1.58 ve verzi 1:
+- budik je nove i ve verzi 1,
+- web pro budik a skladani melodii,
 - opraveny build na IDF 5.3.4,
+- stabilnejsi konfigurace,
 - vychozi sitove jmeno **hodiny1.local**.
 
 Pokud pouzivate ESP32 verzi 1, tato verze je cilena primo na vas setup.
 
----
-
-## v1.58.5-esp32s3
-
-### GitHub release (CZ)
-Mikro aktualizace zamerena na mDNS a odolnost konfigurace.
-
-#### Co je nove
-- Moznost nastavit vlastni lokalni adresu hodin ve tvaru `nazev.local`.
-- Aktualni lokalni adresa se zobrazuje primo ve WiFi nastaveni.
-- Po startu se zobrazuje napoveda, jak se na hodiny dostat (SSID, `.local`, IP).
-
-#### Opravy a stabilita
-- Pri chybejicim `config.ini` se soubor automaticky vytvori.
-- Pri chybejicich klicich v `config.ini` se chybejici hodnoty automaticky doplni.
-- mDNS konfigurace je prenesena do `sdkconfig.defaults` pro konzistentni build.
-
-#### Poznamka
-- Po zmene lokalniho jmena je potreba restart, aby se nove `*.local` plne projevilo.
-
----
-
-### Facebook post (kratky)
-Nova mikro verze **v1.58.5 (ESP32-S3)** je venku.
-
-Co prinasi:
-- vlastni adresa hodin `nazev.local` v nastaveni WiFi,
-- lepsi napoveda po startu (SSID / `.local` / IP),
-- odolnejsi konfigurace (`config.ini` se umi sama obnovit a doplnit).
-
-Cil verze: jednodussi pristup k hodinám v siti a mene problemu po restartu/aktualizaci.
 

@@ -2,33 +2,20 @@
 
 Vsechny dulezite zmeny projektu jsou uvedene v tomto souboru.
 
-## [v1.58.6-esp32] - 2026-03-06
+## [v1.59-esp32] - 2026-03-06
 
-### Pridano
-- Preneseny alarm funkce z `alarm-v2` do vetve `alarm-v1` (ESP32): backend komponenta `ALARM`, web stranky alarmu a skladacek melodii.
-- Pridane API a web obsluha pro alarm (`alarm_web`) a navazani do hlavni web vrstvy.
+### Zmeny mezi 1.58 a 1.59
 
-### Zmeneno
-- Vychozi mDNS jmeno pro ESP32 verzi 1 sjednoceno na `hodiny1` (`hodiny1.local`) v backendu i webovem UI.
-- Rozsirene komponentni zavislosti pro IDF 5.3.4 (`esp_driver_ledc`) kvuli buzzer/tonu.
+### Verze 1 (ESP32)
+- Nova funkcionalita budiku vcetne weboveho nastaveni budiku a composeru melodii.
+- Vychozi lokalni adresa v siti je `hodiny1.local`.
+- Opraven build pro ESP-IDF 5.3.4 (`driver/ledc.h` / zavislost `esp_driver_ledc`).
+- Opravene nastaveni vstupnich pinu na ESP32 (bez internich pull-up tam, kde nejsou podporovane).
+- Stabilnejsi konfigurace: pri chybejicim `config.ini` se soubor vytvori a chybejici polozky se doplni.
 
-### Opraveno
-- Opraven build fail `driver/ledc.h: No such file or directory` pridanim spravne komponenty do `REQUIRES`.
-- Upraveny neplatne/nezname polozky v `sdkconfig.defaults`, ktere delaly Kconfig warningy.
-- Obnoveno bezpecne nastaveni vstupnich pinu tlacitek na ESP32 (bez internich pull-up na input-only pinech).
-
-## [v1.58.5-esp32s3] - 2026-02-27
-
-### Pridano
-- Nastaveni vlastniho mDNS jmena (`*.local`) ve WiFi nastaveni na webu.
-- Zobrazeni aktualni lokalni adresy (`mdns_host.local`) ve webovem rozhrani.
-- Po startu hodin se ve vypisu zobrazuje navod pro pristup (SSID / `.local` / IP).
-
-### Zmeneno
-- mDNS konfigurace byla presunuta do `sdkconfig.defaults` (soubor `sdkconfig` se necommituje).
-
-### Opraveno
-- Pri chybejicim `config.ini` se soubor automaticky vytvori s defaultnimi hodnotami.
-- Pri chybejicich klicich v `config.ini` se chybejici hodnoty automaticky doplni.
-- Opraveno aplikovani `mdns_host` z konfigurace po startu.
+### Verze 2 (ESP32-S3)
+- Moznost nastavit vlastni lokalni adresu `nazev.local` ve WiFi nastaveni.
+- Zobrazeni aktualni lokalni adresy primo ve webovem rozhrani.
+- Lepsi napoveda po startu (SSID / `.local` / IP).
+- Opravy kolem konfigurace (`config.ini`) a aplikace mDNS po startu.
 
