@@ -2,6 +2,45 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-10 - `hodiny_hub75_esp32s3` (prvni HUB75 bring-up na ESP32-S3)
+
+### Co je hotove
+- Zalozena nova vetev projektu pro `ESP32-S3` + `HUB75 64x32`.
+- Zavedena nova komponenta `DISPLAY` jako mezivrstva mezi aplikaci a fyzickym displejem.
+- Aplikacni cast uz nepouziva vsechna hlavni volani `max7219_*` napric projektu primo.
+- Pridana konfigurace fyzickeho panelu, viewportu a HUB75 pinoutu pres `Kconfig` a `sdkconfig.defaults`.
+- Pro `HUB75` funguje prvni provizorni backend:
+  - zobrazeni textu,
+  - zobrazeni jednoducheho casu,
+  - overene mapovani na realnem `64x32` panelu.
+
+### Aktualni omezeni
+- Aktualni `HUB75` backend je jen bring-up implementace pres GPIO scan.
+- Obraz muze problikavat a neni to jeste finalni render backend.
+- Finalni krok bude nahradit tento backend rychlejsi variantou pres `I2S/parlio/DMA`.
+
+### HW / pinout
+- Vychozi HUB75 pinout pro `ESP32-S3`:
+  - `R1=4`, `G1=5`, `B1=6`
+  - `R2=7`, `G2=15`, `B2=16`
+  - `A=17`, `B=18`, `C=8`, `D=3`
+  - `CLK=9`, `LAT=10`, `OE=11`
+- Tlacitka byla presunuta mimo konflikty s HUB75:
+  - `SW_1=12`
+  - `SW_2=13`
+
+### Dotcene soubory
+- `components/DISPLAY/*`
+- `main/Kconfig.projbuild`
+- `sdkconfig.defaults`
+- `main/board.h`
+- `main/main.c`
+- `components/MK_WIFI/MK_WIFI.c`
+- `components/COMMAND/COMMAND.c`
+- `components/MY_OTA/MY_OTA.c`
+- `components/MY_OTA/COPY_WEB2SPIFFS.c`
+- `components/ESP_WEB_MY/watch_setting.c`
+
 ## 2026-03-06 - Souhrn verze `1.58 -> 1.59` (ESP32-S3 / `hodiny_v2`)
 
 - Pokracuje Alarm + Composer + webove ovladani, doplnene UX a stabilitou.

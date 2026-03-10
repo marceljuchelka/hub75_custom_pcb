@@ -9,7 +9,7 @@
 #include "../../main/main.h"
 #include "../CONFIG/include/CONFIG.h"
 #include "../MK_WIFI/include/MK_WIFI.h"
-#include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "display.h"
 #include "../COMMAND/include/COMMAND.h"
 #include "../ALARM/include/ALARM.h"
 #include "esp_system.h"
@@ -71,7 +71,7 @@ static void apply_current_intensity(void) {
         corrected = clamp_int(registry.night_intensity, 0, INTENSITY_HI);
     }
 
-    max7219_intensity_set((uint8_t)corrected);
+    display_set_brightness((uint8_t)corrected);
 }
 
 static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJSON **out_root) {

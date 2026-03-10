@@ -37,6 +37,7 @@
 #include "../COMUNICATION/include/COMUNICATION.h"
 #include "../MJ_HDC1080/hdc1080.h"
 #include "../MK_WIFI/include/MK_WIFI.h"
+#include "display.h"
 #include "../MY_MAX7219/include/MY_MAX7219.h"
 #include "../MY_OTA/include/MY_OTA.h"
 #include "../CONFIG/include/CONFIG.h"
@@ -175,24 +176,24 @@ bool is_night_quiet_active_now(void) {
 void vTaskScLine(void *arg) {
 	while (1) {
 		if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
-			max7219_display_clear();
-			max7219_send_display_buf();
+			display_clear();
+			display_render();
 			sc_line_task = NULL;
 			vTaskDelete(NULL);
 		}
-		max7219_str_roll(1, "mobil start esp config!", 1, 100, 4); // napise hlasku na diplej
+		display_text_scroll(1, "mobil start esp config!", 1, 100, 4); // napise hlasku na diplej
 		for (uint8_t x = 1; x < 30; x++) {
 			if (!(xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_smartconfig_on))) {
-				max7219_display_clear();
-				max7219_send_display_buf();
+				display_clear();
+				display_render();
 				sc_line_task = NULL;
 				vTaskDelete(NULL);
 			}
-			max7219_display_pixel(x, 4, 1);
-			max7219_send_display_buf();
+			display_pixel(x, 4, 1);
+			display_render();
 			vTaskDelay(100);
 		}
-		max7219_display_clear();
+		display_clear();
 	}
 }
 
@@ -302,7 +303,7 @@ void vTaskLightReadContinual(void *arg) {
 
 				// Nastavte intenzitu displeje
 				int corrected_intensity = calc_display_intensity(last_ambient);
-				max7219_intensity_set((uint8_t)corrected_intensity);
+				display_set_brightness((uint8_t)corrected_intensity);
 
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
@@ -366,7 +367,7 @@ void vTasklightReadOneShot(void *arg) {
 
 				// Nastavte intenzitu displeje
 				int corrected_intensity = calc_display_intensity(last_ambient);
-				max7219_intensity_set((uint8_t)corrected_intensity);
+				display_set_brightness((uint8_t)corrected_intensity);
 			registry.ambient_sensor_light = (uint8_t)last_ambient;
 			//			max7219_intensity_set(last_ambient);
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
@@ -617,8 +618,8 @@ void func_stopky() {
 
 	/* jsou li propojeny pokracuj   */
 
-	max7219_str(1, 1, "timer");
-	max7219_send_display_buf();
+	display_text(1, 1, "timer");
+	display_render();
 
 	while (1) {
 		vTaskDelay(1);
@@ -627,7 +628,7 @@ void func_stopky() {
 			gpio_intr_enable(SW_2);
 			return;
 		}
-		max7219_set_matrix(Intensity, 10);
+		display_set_brightness(10);
 		/*               ***********   stopky rezim    *************
 		 * pro TIMER_BUTTON_1
 		 * 1. stisknuti - reset
@@ -641,7 +642,7 @@ void func_stopky() {
 		if ((!(gpio_get_level(TIMER_BUTTON_1)))) {
 			switch (status) {
 			case stopky_reset: // reset stopek
-				max7219_display_clear();
+				display_clear();
 				stopky.look = 0;
 				stopky_2_disp();
 				while (!(gpio_get_level(TIMER_BUTTON_1)))
@@ -691,20 +692,20 @@ void func_stopky() {
 				break;
 			case stopky_start:				    // pri druhem stisku
 				stopky.start = esp_timer_get_time() / 1000; // yapise hodnotu do start
-				max7219_display_clear();		    // vymaze buffer
-				max7219_str(1, 1, "start");
-				max7219_send_display_buf(); // napise start
+				display_clear();		    // vymaze buffer
+				display_text(1, 1, "start");
+				display_render(); // napise start
 				while (stopky.look < START_WAIT && (!(gpio_get_level(TIMER_BUTTON_2)))) {
 					stopky.look = esp_timer_get_time() / 1000 - stopky.start; // cekej START_WAIT (s) a dokud je v 0
 				}
 
 				if (stopky.look < START_WAIT) { // napise error kdyz je doba spusteni kratsi nez start_wait
-					max7219_str(1, 1, "error");
-					max7219_send_display_buf();
+					display_text(1, 1, "error");
+					display_render();
 					status = stopky_start; // nastavi stopky na start
 					break;
 				} else {
-					max7219_display_clear(); // nuluje displej
+					display_clear(); // nuluje displej
 					stopky.look = 0;
 					stopky_2_disp();
 				}

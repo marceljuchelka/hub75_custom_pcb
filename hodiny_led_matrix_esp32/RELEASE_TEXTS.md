@@ -1,5 +1,37 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 / ESP32-S3 - technicky checkpoint
+
+### Kratky interni souhrn
+- nova vetev `hodiny_hub75_esp32s3`
+- prvni funkcni port hodin na `HUB75 64x32`
+- nova `DISPLAY` vrstva misto prime vazby na `MAX7219`
+- overene zobrazeni textu a casu na realnem panelu
+- pinout a zakladni mapovani pro `ESP32-S3` potvrzeny na HW
+- aktualni backend je zatim jen provizorni GPIO scan, finalni krok bude `I2S/parlio/DMA`
+
+### Kratky post
+Prvni HUB75 checkpoint je hotovy.
+
+- novy smer projektu pro `ESP32-S3 + HUB75 64x32`
+- text i hodiny se uz zobrazuji na realnem panelu
+- aplikace dostala novou `DISPLAY` vrstvu misto prime vazby na `MAX7219`
+- dalsi krok je nahradit provizorni GPIO scan rychlym backendem pres `I2S/parlio/DMA`
+
+### Delsi post
+Na vetvi `hodiny_hub75_esp32s3` je hotovy prvni realny bring-up HUB75 panelu.
+
+Co se podarilo:
+1. Vznikla nova obecna `DISPLAY` vrstva, aby logika hodin nebyla natvrdo svazana s `MAX7219`.
+2. Pro `ESP32-S3` je pridany HUB75 pinout a konfigurace fyzickeho panelu i logickeho viewportu.
+3. Na realnem `64x32` panelu uz funguje zobrazeni textu i jednoducheho casu.
+4. Byly odstraneny prvni HW konflikty v pinoutu, hlavne mezi HUB75 adresami a tlacitky.
+
+Co jeste neni finalni:
+1. Aktualni backend je jen bring-up implementace pres GPIO scan.
+2. Proto muze obraz problikavat a neni to jeste cilovy renderer.
+3. Dalsi krok je prechod na rychlejsi a cistejsi variantu pres `I2S/parlio/DMA`.
+
 ## Souhrn release 1.58 -> 1.59
 
 ### Verze 2 (ESP32-S3 / `hodiny_v2`) - co komunikovat

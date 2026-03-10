@@ -27,6 +27,7 @@
 #include "COMUNICATION.h"
 #include "MK_WIFI.h"
 #include "ALARM.h"
+#include "display.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
 #include "OTA_PATHS.h"
@@ -106,8 +107,8 @@ void mk_got_ip_cb(char *ip) {
 	printf("[AP] MASK: " IPSTR "\n", IP2STR(&ip_info.netmask));
 	printf("[AP] GW: " IPSTR "\n", IP2STR(&ip_info.gw));
 
-	max7219_display_pixel(31, 8, 0);
-	max7219_send_display_buf();
+	display_pixel(31, 8, 0);
+	display_render();
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_wifi_on));
 	wifi_error_counter = 0;
 	//	mk_sntp_init(NULL);
@@ -141,12 +142,12 @@ void mk_sta_disconnected_cb(void) {
 
 	ESP_LOGE(TAG, "STA Disconnect %d\n", wifi_error_counter);
 
-	max7219_display_pixel(31, 7, 1);
-	max7219_send_display_buf();
+	display_pixel(31, 7, 1);
+	display_render();
 
 	if (wifi_error_counter++ >= wifi_error_test) {
 		uxFlagStatus.Status_flags = xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_wifi_on) | uxSetFlag(flag_sntp_ok) | uxSetFlag(flag_time_on));
-		max7219_str_roll(1, "wifi not connect!", 1, 100, 3);
+		display_text_scroll(1, "wifi not connect!", 1, 100, 3);
 		wifi_error_counter = wifi_error_test;
 	}
 
@@ -203,15 +204,16 @@ void vTaskTime_print(void *arg) {
 			}
 			//			max_7219_time_show(timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);  // ukaz hodiny
 			if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_time_first)) {
-				if (night_quiet) {
-					max_7219_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
-				} else {
-					MY_TIME my_timenow = {.hh = (uint8_t)display_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
-					max_7219_ful_time_show_anim(&my_timenow);
-				}
+					if (night_quiet) {
+						display_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+					} else {
+						display_time_t my_timenow = {.hh = (uint8_t)display_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
+						display_full_time_show_anim(&my_timenow);
+					}
 				xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_first));
-			} else
-				max_7219_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
+				} else {
+					display_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
+				}
 
 			if ((timeinfo.tm_sec == 0) && (timeinfo.tm_min % 30 == 0)) { // nacitani SNTP co 30 minut
 				mk_sntp_init(NULL);
@@ -241,7 +243,7 @@ void vTaskTime_print(void *arg) {
 				//				ESP_LOGI(TAG, "datum: %s\n", buffer);
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 												    //				max7219_str_roll_date(1, buffer);
-				max7219_str_utf8_roll_date(1, buffer);
+					display_text_utf8_scroll_date(1, buffer);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/
@@ -279,12 +281,12 @@ void vTaskTime_print(void *arg) {
 					send_data.send_data_hum = hum;
 					send_data.send_data_temp = temp;		
 //					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
-						snprintf(buffer, sizeof(buffer), "Tem:%0.1fC", temp);
-							max7219_str_roll(1, buffer, 1, registry.scroll_speed, 4);
+							snprintf(buffer, sizeof(buffer), "Tem:%0.1fC", temp);
+							display_text_scroll(1, buffer, 1, registry.scroll_speed, 4);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
-						snprintf(buffer, sizeof(buffer), "Hum:%0.f%c", hum, '%');
-					//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
-						max7219_str_roll(1, buffer, 1, registry.scroll_speed, 4);
+							snprintf(buffer, sizeof(buffer), "Hum:%0.f%c", hum, '%');
+						//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
+							display_text_scroll(1, buffer, 1, registry.scroll_speed, 4);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 				}
 			}
@@ -300,7 +302,7 @@ void print_my_ip_on_display(void) {
 	const char *local_host = "hodiny2";
 	if (mk_wifi_get_connected_ssid(ssid, sizeof(ssid)) == ESP_OK && ssid[0] != '\0') {
 		snprintf(buf, sizeof(buf), "WiFi: %s", ssid);
-		max7219_str_roll(1, buf, 3, 3, 3);
+			display_text_scroll(1, buf, 3, 3, 3);
 	}
 
 	if (registry.mdns_host[0] != '\0') {
@@ -323,12 +325,12 @@ void print_my_ip_on_display(void) {
 	}
 
 	snprintf(buf, sizeof(buf), "Web: %s.local", local_host);
-	max7219_str_roll(1, buf, 3, 3, 3);
+	display_text_scroll(1, buf, 3, 3, 3);
 
 	esp_netif_ip_info_t ip_info;
 	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
 	snprintf(buf, sizeof(buf), "IP: " IPSTR, IP2STR(&ip_info.ip));
-	max7219_str_roll(1, buf, 3, 3, 3);
+	display_text_scroll(1, buf, 3, 3, 3);
 }
 
 #ifndef APP_VERSION
@@ -341,9 +343,49 @@ void print_my_ip_on_display(void) {
 
 void print_version(void) { printf("FW version: %s\n", APP_VERSION); }
 
+static void vTaskDisplayBringup(void *arg) {
+	(void)arg;
+	const char *TAG = "display_bringup";
+	ESP_LOGI(TAG, "bring-up loop started");
+
+	display_clear();
+
+	for (int x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
+		display_pixel(x, 0, 1);
+		display_pixel(x, DISPLAY_VIEW_HEIGHT_PX - 1, 1);
+	}
+
+	for (int y = 0; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
+		display_pixel(0, y, 1);
+		display_pixel(DISPLAY_VIEW_WIDTH_PX - 1, y, 1);
+	}
+
+	for (int x = 0; x < DISPLAY_VIEW_WIDTH_PX; x += 2) {
+		display_pixel(x, DISPLAY_VIEW_HEIGHT_PX / 2, 1);
+	}
+
+	display_time_anim_vertical(12, 34, 56);
+	display_render();
+	ESP_LOGI(TAG, "static time frame drawn: 12:34:56");
+
+	while (1) {
+		vTaskDelay(pdMS_TO_TICKS(1000));
+	}
+}
+
 void app_main(void) {
 	const char *TAG = "main";
 	strcpy(device_config.device_ver, fw_version_get());
+
+#if CONFIG_DISPLAY_BRINGUP_MODE
+	ESP_LOGW(TAG, "DISPLAY_BRINGUP_MODE active: display-only boot");
+	display_init();
+	ESP_LOGI(TAG, "build %s: %s | %s : %s", buildate, builtime,  fw_version_get(), GIT_BRANCH);
+	vTaskDisplayBringup(NULL);
+	while (1) {
+		vTaskDelay(pdMS_TO_TICKS(1000));
+	}
+#endif
 	
 	/*vytvoreni status handle  */
 	xEventStatusHandle = xEventGroupCreate();
@@ -352,21 +394,23 @@ void app_main(void) {
 	else
 		ESP_LOGI(TAG, "status handler byl vytvoren");
 
+#if !CONFIG_DISPLAY_BRINGUP_MODE
 	// spusteni kontroly stisku tlacitek
 	xTaskCreate(vTaskSwitchControl, "READ SWITCH", 4000, NULL, 1, &read_switch);
+#endif
 
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_end));
 
 	/* inicializace display init */
-	max7219_init();
+	display_init();
 
 	// vypsani verze do logu
 	ESP_LOGI(TAG, "build %s: %s | %s : %s", buildate, builtime,  fw_version_get(), GIT_BRANCH);
 
 	//	max7219_str_roll(1, (char*) builtime );
-	max7219_display_clear();
-	max7219_str(1, 1, (char *)device_config.device_ver);
-	max7219_send_display_buf();
+	display_clear();
+	display_text(1, 1, (char *)device_config.device_ver);
+	display_render();
 
 	vTaskDelay(100);
 
@@ -374,9 +418,9 @@ void app_main(void) {
 	func_stopky();
 	
 	
-	max7219_display_clear();
-	max7219_str(0, 1, "wifi?");
-	max7219_send_display_buf();
+	display_clear();
+	display_text(0, 1, "wifi?");
+	display_render();
 	vTaskDelay(100);
 
 	//	max7219_display_clear();
@@ -414,7 +458,7 @@ void app_main(void) {
 	uint8_t need = check_fs_ota_flag();
 
 	if (need) {
-		max7219_str_roll(1, "update web site", 2, 30, 4);
+			display_text_scroll(1, "update web site", 2, 30, 4);
 		xTaskCreatePinnedToCore(vTaskFsUpdate, "FS_OTA", 12288, NULL, 5, NULL, tskNO_AFFINITY);
 
 		// a tady uz nic nepoustej (web server apod.), cekej na restart
@@ -430,15 +474,16 @@ void app_main(void) {
 	/* inicializace teplotniho a tlakoveho sensoru	*/
 	hdc1080_init();
 
-	max7219_display_clear();
+	display_clear();
 
 	//	max7219_str_utf8_roll(1, "příliš žluťoučký kůň úpěl ďábelské ódy", 1, 100, 4);
 	//	vTaskDelay(200);
 
-	/* spousti nacitani adc prevodniku s ledkou aby mohl nastavovat jas podle okolniho svetla  */
-	//	adc_cont_init();
-	//	xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
-	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
+	/* Ambient read je pro HUB75 variantu zatim vypnute.
+	 * Puvodni ADC pin kolidoval s adresovou linkou panelu a novy ADC pin jeste neni zvoleny.
+	 */
+	// adc_cont_init();
+	// xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 
 	// ukaze na disleji IPadresu
 	print_my_ip_on_display();
@@ -489,7 +534,7 @@ void app_main(void) {
 						snprintf(buffer, sizeof(buffer), "BUDIK");
 					}
 				}
-				max7219_str_utf8_roll(1, buffer, 1, 50, 3);
+					display_text_utf8_scroll(1, buffer, 1, 50, 3);
 				alarm_banner_last_us = now_us;
 			}
 
@@ -523,18 +568,18 @@ void app_main(void) {
 			printf("buffer otp in = %s\n", buffer);
 			memset(buffer_out, 0, sizeof(buffer_out));
 			http_post(ESP_VIPRO_OTP, device_config.device_key, device_config.device_name, buffer, buffer_out);
-			max7219_display_clear();
+			display_clear();
 			uint32_t num = (uint32_t)strtoul(buffer_out, NULL, 10);
-			uint8_t sub_x = DISPLAY_X_PIXEL;
+			uint8_t sub_x = DISPLAY_VIEW_WIDTH_PX;
 			for (uint8_t pozice = 1; pozice < 7; pozice++) {
 				uint8_t posic_num = num % 10;
 				if (pozice == 4) sub_x--;
-				max7219_send_char4x8(sub_x - (pozice * 5), 0, posic_num);
+				display_char4x8(sub_x - (pozice * 5), 0, posic_num);
 				num /= 10;
 			}
-			max7219_send_display_buf();
+			display_render();
 			vTaskDelay(1000);
-			max7219_display_clear();
+			display_clear();
 			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_on));
 			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first));
 		}

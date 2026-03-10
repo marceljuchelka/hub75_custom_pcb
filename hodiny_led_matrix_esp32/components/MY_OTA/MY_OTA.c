@@ -25,7 +25,7 @@
 // #include "freertos/semphr.h"
 #include "../../main/main.h"
 #include "../MK_WIFI/include/MK_WIFI.h"
-#include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "display.h"
 #include "freertos/event_groups.h"
 
 
@@ -117,16 +117,16 @@ void custom_ota_update(void) {
 		total_written += bytes_read;
 		int percent = (total_written * 100) / content_length;
 
-		max_729_send_percent(percent);
+		display_set_percent(percent);
 
 		//		ESP_LOGI(TAG, "Written: %d / %d", total_written, content_length);
 	}
 
 	if (bytes_read < 0) {
 		ESP_LOGE(TAG, "esp_http_client_read failed");
-		max7219_display_clear();
-		max7219_str(1, 1, "Err");
-		max7219_send_display_buf();
+		display_clear();
+		display_text(1, 1, "Err");
+		display_render();
 		esp_ota_end(ota_handle);
 		esp_http_client_cleanup(client);
 		return;
@@ -155,7 +155,7 @@ void vTaskRunOta(void *params) {
 	const char *TAG = "FOTA_RUN";
 
 	xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_on));
-	max7219_str_roll(1, "search new fw", 1, 100, 3);
+	display_text_scroll(1, "search new fw", 1, 100, 3);
 
 	while (1) {
 

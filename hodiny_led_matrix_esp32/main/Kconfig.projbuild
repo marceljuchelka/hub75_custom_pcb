@@ -1,14 +1,160 @@
-# put here your custom config value
-menu "Example Configuration"
-config ESP_WIFI_SSID
-    string "WiFi SSID"
-    default "myssid"
-    help
-	SSID (network name) for the example to connect to.
+menu "Clock Display Configuration"
 
-config ESP_WIFI_PASSWORD
-    string "WiFi Password"
-    default "mypassword"
+choice DISPLAY_BACKEND
+    prompt "Display backend"
+    default DISPLAY_BACKEND_MAX7219
     help
-	WiFi password (WPA or WPA2) for the example to use.
+        Select the rendering backend used by the display abstraction layer.
+
+    config DISPLAY_BACKEND_MAX7219
+        bool "Legacy MAX7219 backend"
+
+    config DISPLAY_BACKEND_HUB75
+        bool "HUB75 backend"
+endchoice
+
+choice DISPLAY_PANEL_TYPE
+    prompt "Physical display panel type"
+    default DISPLAY_PANEL_64X32_16SCAN
+    help
+        Select the physically connected panel. This describes the actual HUB75
+        hardware, not the logical drawing area used by the application.
+
+    config DISPLAY_PANEL_32X16_8SCAN
+        bool "HUB75 32x16 1/8 scan"
+
+    config DISPLAY_PANEL_64X32_16SCAN
+        bool "HUB75 64x32 1/16 scan"
+endchoice
+
+config DISPLAY_PANEL_WIDTH
+    int "Physical panel width"
+    default 32 if DISPLAY_PANEL_32X16_8SCAN
+    default 64 if DISPLAY_PANEL_64X32_16SCAN
+    range 16 128
+    help
+        Width of the physically connected panel in pixels.
+
+config DISPLAY_PANEL_HEIGHT
+    int "Physical panel height"
+    default 16 if DISPLAY_PANEL_32X16_8SCAN
+    default 32 if DISPLAY_PANEL_64X32_16SCAN
+    range 16 128
+    help
+        Height of the physically connected panel in pixels.
+
+config DISPLAY_VIEW_WIDTH
+    int "Logical viewport width"
+    default 32 if DISPLAY_PANEL_32X16_8SCAN
+    default 64 if DISPLAY_PANEL_64X32_16SCAN
+    range 1 128
+    help
+        Width of the application drawing area. It can be smaller than the
+        physical panel width.
+
+config DISPLAY_VIEW_HEIGHT
+    int "Logical viewport height"
+    default 16
+    range 1 128
+    help
+        Height of the application drawing area. For the current 64x32 panel you
+        can keep 16 here and render only to the upper half.
+
+config DISPLAY_VIEW_OFFSET_X
+    int "Logical viewport offset X"
+    default 0
+    range 0 127
+    help
+        Horizontal offset of the logical drawing area within the physical panel.
+
+config DISPLAY_VIEW_OFFSET_Y
+    int "Logical viewport offset Y"
+    default 0
+    range 0 127
+    help
+        Vertical offset of the logical drawing area within the physical panel.
+
+config DISPLAY_BRINGUP_MODE
+    bool "Display bring-up mode"
+    default y
+    help
+        Start only a small display test loop after display initialization.
+        This is useful during HUB75 wiring and first panel bring-up.
+
+menu "HUB75 GPIO Mapping"
+
+config HUB75_R1_GPIO
+    int "GPIO for HUB75 R1"
+    default 4
+    range 0 48
+
+config HUB75_G1_GPIO
+    int "GPIO for HUB75 G1"
+    default 5
+    range 0 48
+
+config HUB75_B1_GPIO
+    int "GPIO for HUB75 B1"
+    default 6
+    range 0 48
+
+config HUB75_R2_GPIO
+    int "GPIO for HUB75 R2"
+    default 7
+    range 0 48
+
+config HUB75_G2_GPIO
+    int "GPIO for HUB75 G2"
+    default 15
+    range 0 48
+
+config HUB75_B2_GPIO
+    int "GPIO for HUB75 B2"
+    default 16
+    range 0 48
+
+config HUB75_A_GPIO
+    int "GPIO for HUB75 A"
+    default 17
+    range 0 48
+
+config HUB75_B_GPIO
+    int "GPIO for HUB75 B"
+    default 18
+    range 0 48
+
+config HUB75_C_GPIO
+    int "GPIO for HUB75 C"
+    default 8
+    range 0 48
+
+config HUB75_D_GPIO
+    int "GPIO for HUB75 D"
+    default 3
+    range 0 48
+
+config HUB75_E_GPIO
+    int "GPIO for HUB75 E"
+    default -1
+    range -1 48
+    help
+        Leave at -1 for 32x16 and 64x32 panels. Use only for 1/32 scan panels.
+
+config HUB75_CLK_GPIO
+    int "GPIO for HUB75 CLK"
+    default 9
+    range 0 48
+
+config HUB75_LAT_GPIO
+    int "GPIO for HUB75 LAT"
+    default 10
+    range 0 48
+
+config HUB75_OE_GPIO
+    int "GPIO for HUB75 OE"
+    default 11
+    range 0 48
+
+endmenu
+
 endmenu

@@ -53,7 +53,7 @@
 #include <sys/time.h>
 #include "esp_smartconfig.h"
 #include "../../main/main.h"
-#include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "display.h"
 #include "../COMUNICATION/include/COMUNICATION.h"
 
 
@@ -624,8 +624,8 @@ void smartconfig_task(void * parm)
 		            		vTaskDelete(sc_line_task);
 		            		sc_line_task = NULL;
 		            	}
-		            	max7219_display_clear();
-		            	max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+			            	display_clear();
+			            	display_text_scroll(1, "WIFI CONNECTED", 1, 100, 4);
 		            	wifi_ok_shown = true;
 		            }
 		        }
@@ -652,16 +652,16 @@ void smartconfig_task(void * parm)
 				    			vTaskDelete(sc_line_task);
 				    			sc_line_task = NULL;
 				    		}
-					    		max7219_display_clear();
-					    		max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+					    		display_clear();
+					    		display_text_scroll(1, "WIFI CONNECTED", 1, 100, 4);
 					    		wifi_ok_shown = true;
 				    	} else {
 				    		ESP_LOGW(TAG, "WiFi not connected before restart");
 				    	}
 					}
 					    if (connected && !wifi_ok_shown) {
-					    	max7219_display_clear();
-					    	max7219_str_roll(1, "WIFI CONNECTED", 1, 100, 4);
+						    	display_clear();
+						    	display_text_scroll(1, "WIFI CONNECTED", 1, 100, 4);
 					    	wifi_ok_shown = true;
 					    }
 				    if (wifi_ok_shown) {

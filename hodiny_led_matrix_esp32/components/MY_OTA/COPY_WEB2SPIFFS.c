@@ -23,7 +23,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 
-#include "../MY_MAX7219/include/MY_MAX7219.h"
+#include "display.h"
 #include "MY_OTA.h"
 #include "OTA_PATHS.h"
 
@@ -408,12 +408,12 @@ esp_err_t copy_files_from_list(const char *list_url, const char *base_url, const
 	
 	
 	if (total_all <= 0) {
-		max_729_send_percent(100);
+		display_set_percent(100);
 		free(txt);
 		return ESP_OK;
 	}
 	
-	max_729_send_percent(0);                       // pocatecni 0 %
+	display_set_percent(0);                       // pocatecni 0 %
 
 	int ok = 0, fail = 0, skip = 0;
 	int processed = 0;    // kolik uz jsme zkusili zapsat (ok + fail)
@@ -475,7 +475,7 @@ esp_err_t copy_files_from_list(const char *list_url, const char *base_url, const
 		
 		ESP_LOGI(TAG_LIST, "PCT %d", pct);
 		if (pct != last_pct) { // zobraz jen kdyz se hodnota zmeni
-			max_729_send_percent(pct);
+				display_set_percent(pct);
 			last_pct = pct;
 		}
 	}
