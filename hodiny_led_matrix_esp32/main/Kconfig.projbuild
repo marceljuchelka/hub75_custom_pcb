@@ -81,6 +81,24 @@ config DISPLAY_BRINGUP_MODE
         Start only a small display test loop after display initialization.
         This is useful during HUB75 wiring and first panel bring-up.
 
+choice HUB75_IMPL
+    prompt "HUB75 implementation"
+    default HUB75_IMPL_GPIO
+    depends on DISPLAY_BACKEND_HUB75
+    help
+        Select the low-level implementation used by the HUB75 backend.
+
+    config HUB75_IMPL_GPIO
+        bool "GPIO fallback scan"
+        help
+            Simple software-scanned fallback used for bring-up and pinout checks.
+
+    config HUB75_IMPL_S3_PARALLEL
+        bool "ESP32-S3 parallel engine"
+        help
+            New ESP32-S3-specific HUB75 engine. This is the long-term target backend.
+endchoice
+
 menu "HUB75 GPIO Mapping"
 
 config HUB75_R1_GPIO
