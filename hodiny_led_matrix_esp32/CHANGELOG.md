@@ -2,7 +2,7 @@
 
 Vsechny vyznamne zmeny projektu.
 
-## 2026-03-11 - `hodiny_hub75_esp32s3` (HUB75 orientace + debug markery + WDT fix)
+## 2026-03-11 - `hodiny_hub75_esp32s3` (HUB75 S3 LCD_CAM DMA + bring-up zlepseni)
 
 ### Zmeneno / opraveno
 - HUB75 GPIO backend: opraveno mapovani hornich/spodnich radku (spravne prirazeni `R1/G1/B1` vs `R2/G2/B2`).
@@ -13,10 +13,25 @@ Vsechny vyznamne zmeny projektu.
   - `CONFIG_DISPLAY_DEBUG_CORNER_MARKER`
 - HUB75 refresh task: oprava `task_wdt` (zajisteni minimalne 1 tick delay i pri nizkem `configTICK_RATE_HZ`).
 - `DISPLAY` konfigurace: fallbacky pro pripad, ze nove `CONFIG_*` nejsou vygenerovane (stabilnejsi build po zmenach Kconfigu).
+- HUB75 na ESP32-S3: pridany backend pres `LCD_CAM` (i80) + DMA (`ESP32-S3 parallel engine`).
+- Kconfig: pridane ladici volby pro S3 parallel engine:
+   - frekvence `CLK` (2/5/10 MHz)
+   - `PCLK` hrana a idle uroven
+   - `Hold row address until LAT` (pro panely citlive na A/B/C/D/E behem shiftovani)
+- Bring-up: pridana volba obrazce pro `DISPLAY_BRINGUP_MODE` (napr. `RGB squares 4x4`) pro rychlou kontrolu zarovnani.
+- HUB75 S3 parallel: pridan `ROWSCAN_DMA` rezim (DMA shift dat po radcich, ale `LAT/OE/A..E` jako GPIO) pro stabilni latch/blank timing.
+- HUB75 S3 parallel: pridany double buffer (swap v `display_render()`), aby se zmensilo tearing pri animacich/rolovani.
 
 ### Poznamka ke konfiguraci
 - Aktualni `sdkconfig.defaults` pro tuto vetev pocita s otocenim o 180° (`FLIP_X=y` + `FLIP_Y=y`), protoze panel je fyzicky otoceny.
 - Debug marker je urceny jen pro kalibraci; pred releasem ho doporucuju vypnout.
+- Default pro HUB75 S3 je ted `ROWSCAN_DMA` + `ROW_HOLD_US=80`. Duvod: `FULLSTREAM` (LAT/OE v datovem streamu) muze na nekterych panelech delat cervene linky (typicky radek 1 a 17) kvuli tomu, ze behem OE=0 stale bezi CLK pulzy.
+
+### Znamy stav / na co navazat (HUB75 S3)
+- `FULLSTREAM` rezim je rychly a CPU-friendly, ale panel-specificky citlivy na LAT/OE timing; pri problemu testuj `Hold row address until LAT` a nizsi `CLK`.
+- `ROWSCAN_DMA` resi posun o sloupec a cervene linky tim, ze LAT pulz jde jako GPIO az po dokonceni DMA shiftu bez dalsich CLK pulzu.
+- Obcasne "bliknuti celeho obrazu" v `ROWSCAN_DMA` bylo vyvolane `vTaskDelay(1)` na konci framu (blank pri OE=1); nahradeno `taskYIELD()` po radku.
+- Pokud se objevi "row sparkle" (kratke artefakty), typicky pomuze nizsi `CLK` a kratke prodlevy kolem LAT/OE (v kodu uz jsou).
 
 ## 2026-03-10 - `hodiny_hub75_esp32s3` (prvni HUB75 bring-up na ESP32-S3)
 

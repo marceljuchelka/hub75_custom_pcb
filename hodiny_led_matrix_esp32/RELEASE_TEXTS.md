@@ -8,7 +8,8 @@
 - nova `DISPLAY` vrstva misto prime vazby na `MAX7219`
 - overene zobrazeni textu a casu na realnem panelu
 - pinout a zakladni mapovani pro `ESP32-S3` potvrzeny na HW
-- aktualni backend je zatim jen provizorni GPIO scan, finalni krok bude `I2S/parlio/DMA`
+- aktualni HUB75 backend pro S3 jede pres `LCD_CAM` (i80) + DMA (`ESP32-S3 parallel engine`)
+- doporuceny rezim pro stabilitu panelu: `ROWSCAN_DMA` (DMA shift, ale `LAT/OE/A..E` jako GPIO)
 
 ### Update (2026-03-11) - orientace a kalibrace
 - oprava prohozeni hornich/spodnich radku HUB75 (spravne `R1/R2` mapovani)
@@ -16,13 +17,21 @@
 - debug markery 4x4 v rozich pro kontrolu posunu a orientace (`DISPLAY_DEBUG_CORNER_MARKER`)
 - oprava watchdog resetu u refresh tasku (IDLE0 dostane cas)
 
+### Update (2026-03-11) - LCD_CAM DMA + stabilita
+- pridan HUB75 backend pro ESP32-S3 pres `LCD_CAM i80+DMA` (ne `PARLIO`)
+- v `menuconfig` pribyly volby pro ladeni `CLK` (2/5/10 MHz) a `PCLK` hrany/idle
+- pridan `ROWSCAN_DMA` rezim, ktery resi posun o sloupec a cervene linky na nekterych panelech
+- v bring-up rezimu pribyl obrazec `RGB squares 4x4` pro kontrolu zarovnani
+- pridan double buffer (swap v `display_render()`), aby se zmensilo tearing pri rolovani
+
 ### Kratky post
 Prvni HUB75 checkpoint je hotovy.
 
 - novy smer projektu pro `ESP32-S3 + HUB75 64x32`
 - text i hodiny se uz zobrazuji na realnem panelu
 - aplikace dostala novou `DISPLAY` vrstvu misto prime vazby na `MAX7219`
-- dalsi krok je nahradit provizorni GPIO scan rychlym backendem pres `I2S/parlio/DMA`
+- bezi S3 parallel backend pres `LCD_CAM i80+DMA`
+- doporuceny rezim pro stabilitu: `ROWSCAN_DMA` (DMA shift, ale `LAT/OE/A..E` jako GPIO)
 
 ### Delsi post
 Na vetvi `hodiny_hub75_esp32s3` je hotovy prvni realny bring-up HUB75 panelu.
@@ -34,9 +43,9 @@ Co se podarilo:
 4. Byly odstraneny prvni HW konflikty v pinoutu, hlavne mezi HUB75 adresami a tlacitky.
 
 Co jeste neni finalni:
-1. Aktualni backend je jen bring-up implementace pres GPIO scan.
-2. Proto muze obraz problikavat a neni to jeste cilovy renderer.
-3. Dalsi krok je prechod na rychlejsi a cistejsi variantu pres `I2S/parlio/DMA`.
+1. `FULLSTREAM` rezim (LAT/OE v datovem streamu) je panel-specificky a na nekterych panelech dela cervene linky (typicky radek 1 a 17).
+2. V `ROWSCAN_DMA` muze nastaveni `ROW_HOLD_US` ovlivnit stabilitu/refresh (prilis vysoka hodnota -> nizky refresh, kamera vidi blikani).
+3. Dalsi krok je doladit `FULLSTREAM`, aby byl stabilni i bez `ROWSCAN_DMA`.
 
 ## Souhrn release 1.58 -> 1.59
 
