@@ -5,6 +5,10 @@ Tento projekt je firmware pro **ESP32-S3** s **8MB PSRAM** **16MB FLASH**.
 ## komunikace: informuj uzivatele
 - nez zmenis soubor napis duvod proc ho menis
 
+## Git: interaktivnes  uzivatelem 
+- vzdy se dotazat zda comitnout
+- pred comitnutim vzdy pripsat zmeny i do CHANGELOG.md a RELEASE_TEXT.md aby slo videt co se zmenilo
+
 ## Priorita: jednoduchost a spolehlivost
 - Preferuj jednoduche a spolehlive C reseni pred slozitymi abstrakcemi.
 - Vyhybej se velkym refaktoringum; opravuj jen to, co je nutne.
