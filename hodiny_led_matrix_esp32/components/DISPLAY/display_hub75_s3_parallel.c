@@ -119,10 +119,19 @@ static void display_hub75_s3_parallel_build_stream(void) {
     size_t idx = 0;
 
     for (int row = 0; row < row_pairs; row++) {
-        uint16_t row_addr = display_hub75_s3_parallel_row_addr_bits(row);
+        // Nektere panely chteji drzet adresu radku stabilni az do LAT pulsu.
+        // Inspirace: tetris/leddisplay DMA driver (addr hold do latch).
+        int shift_row = row;
+#if defined(CONFIG_HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH) && CONFIG_HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH
+        shift_row = (row == 0) ? (row_pairs - 1) : (row - 1);
+#endif
+        uint16_t row_addr_shift = display_hub75_s3_parallel_row_addr_bits(shift_row);
+        uint16_t row_addr_latch = display_hub75_s3_parallel_row_addr_bits(row);
 
         for (int x = DISPLAY_PANEL_WIDTH_PX - 1; x >= 0; x--) {
-            uint16_t word = row_addr | HUB75_BIT_OE;
+            // Behem shiftovani drz adresu podle row_addr_shift, na poslednim taktu prepneme na row_addr_latch a pulsneme LAT.
+            uint16_t addr = (x == 0) ? row_addr_latch : row_addr_shift;
+            uint16_t word = addr | HUB75_BIT_OE;
 
             uint8_t top_on = s_hub75_s3.mono[row][x] ? 1U : 0U;
             uint8_t bot_on = ((row + row_pairs) < DISPLAY_PANEL_HEIGHT_PX && s_hub75_s3.mono[row + row_pairs][x]) ? 1U : 0U;
@@ -143,18 +152,18 @@ static void display_hub75_s3_parallel_build_stream(void) {
 
         // Po LAT drzime OE=1 par taktu, aby se neprojevily prechodove jevy na LAT/OE.
         for (int g = 0; g < HUB75_S3_PAR_LAT_GUARD_CLKS; g++) {
-            display_hub75_s3_parallel_push_word(&idx, row_addr | HUB75_BIT_OE);
+            display_hub75_s3_parallel_push_word(&idx, row_addr_latch | HUB75_BIT_OE);
         }
 
         // Hold faze: konstantni delka; jas resime OE=0 jen na zacatku.
         for (size_t hold = 0; hold < s_hub75_s3.hold_clocks_max; hold++) {
-            uint16_t hold_word = row_addr;
+            uint16_t hold_word = row_addr_latch;
             if (hold >= s_hub75_s3.hold_clocks_on) hold_word |= HUB75_BIT_OE;
             display_hub75_s3_parallel_push_word(&idx, hold_word);
         }
 
         // Na konci radku blank.
-        display_hub75_s3_parallel_push_word(&idx, row_addr | HUB75_BIT_OE);
+        display_hub75_s3_parallel_push_word(&idx, row_addr_latch | HUB75_BIT_OE);
     }
 
     // Dorovnej velikost prenosu na pozadovane zarovnani (esp_lcd kontroluje size alignment).

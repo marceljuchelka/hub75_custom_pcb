@@ -109,16 +109,33 @@ choice HUB75_IMPL
     help
         Select the low-level implementation used by the HUB75 backend.
 
-    config HUB75_IMPL_GPIO
-        bool "GPIO fallback scan"
-        help
-            Simple software-scanned fallback used for bring-up and pinout checks.
+config HUB75_IMPL_GPIO
+    bool "GPIO fallback scan"
+    help
+        Simple software-scanned fallback used for bring-up and pinout checks.
 
-    config HUB75_IMPL_S3_PARALLEL
-        bool "ESP32-S3 parallel engine"
-        help
-            New ESP32-S3-specific HUB75 engine. This is the long-term target backend.
+config HUB75_IMPL_S3_PARALLEL
+    bool "ESP32-S3 parallel engine"
+    help
+        New ESP32-S3-specific HUB75 engine. This is the long-term target backend.
 endchoice
+
+menu "HUB75 S3 parallel options"
+    depends on HUB75_IMPL_S3_PARALLEL
+
+config HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH
+    bool "Hold row address until LAT"
+    default n
+    help
+        Nektere HUB75 panely nemaji (nebo nespolehlive drzi) latched adresu radku.
+        V takovem pripade muze prepinani A/B/C/D(/E) behem shiftovani zpusobovat
+        glitch (napr. jasne horizontalni linky).
+
+        Kdyz je volba zapnuta, drzi se adresa predchoziho radku po celou dobu
+        shiftovani pixelu a prepnuti na aktualni radek se udela az na poslednim
+        taktu spolu s LAT pulsem (a s OE=1).
+
+endmenu
 
 menu "HUB75 GPIO Mapping"
 
