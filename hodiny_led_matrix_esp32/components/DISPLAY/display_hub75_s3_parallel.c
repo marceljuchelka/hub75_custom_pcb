@@ -344,9 +344,16 @@ static void display_hub75_s3_parallel_refresh_task(void *arg) {
             }
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_LAT_GPIO, 1);
+            // Kratka prodleva po DMA, at se ustali data/CLK pred LAT.
             esp_rom_delay_us(1);
+
+            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_LAT_GPIO, 1);
+            // LAT pulz - delsi kvuli panelum, ktere obcas "minou" kratky pulz.
+            esp_rom_delay_us(2);
             display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_LAT_GPIO, 0);
+
+            // Kratka prodleva po LAT pred zapnutim OE.
+            esp_rom_delay_us(1);
 
             display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_OE_GPIO, 0);
             if (s_hub75_s3.row_hold_us) {
@@ -430,10 +437,12 @@ esp_err_t display_hub75_s3_parallel_init(void) {
         .lcd_cmd_bits = 8,
         .lcd_param_bits = 8,
         .dc_levels = {
-            .dc_idle_level = 0,
-            .dc_cmd_level = 0,
-            .dc_dummy_level = 0,
-            .dc_data_level = 0,
+            // V ROWSCAN_DMA nechceme, aby esp_lcd "omylem" pulzovalo OE (dc_gpio_num) mezi transakcemi.
+            // Takze nastavime vsechny DC urovne na 1 (stale blank) a OE si ridime rucne.
+            .dc_idle_level = HUB75_S3_PAR_ROWSCAN_DMA ? 1 : 0,
+            .dc_cmd_level = HUB75_S3_PAR_ROWSCAN_DMA ? 1 : 0,
+            .dc_dummy_level = HUB75_S3_PAR_ROWSCAN_DMA ? 1 : 0,
+            .dc_data_level = HUB75_S3_PAR_ROWSCAN_DMA ? 1 : 0,
         },
         .flags = {
             .cs_active_high = 0,
