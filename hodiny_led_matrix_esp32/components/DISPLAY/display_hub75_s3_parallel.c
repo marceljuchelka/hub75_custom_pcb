@@ -147,10 +147,13 @@ static inline uint16_t display_hub75_s3_parallel_color_bits(int top_half, uint8_
     return HUB75_BIT_R2 | HUB75_BIT_G2 | HUB75_BIT_B2;
 }
 
-static inline uint8_t display_hub75_s3_parallel_selftest_color(int y) {
-    // Prouzky 32x5 (R,B,G) pres celou plochu.
-    uint8_t stripe = (uint8_t)((y / 5) % 3);
-    return (stripe == 0) ? 2U : (stripe == 1) ? 3U : 4U; // R, B, G
+static inline uint8_t display_hub75_s3_parallel_selftest_color(int x, int y) {
+    // Ctverce 4x4 po cele plose: R, G, B (opakujici se vzor).
+    // To je dobre na kontrolu zarovnani (posun o 1 px je hned videt).
+    int bx = x / 4;
+    int by = y / 4;
+    int sel = (bx + by) % 3;
+    return (sel == 0) ? 2U : (sel == 1) ? 4U : 3U; // R, G, B
 }
 
 #if HUB75_S3_PAR_ROWSCAN_DMA
@@ -167,8 +170,8 @@ static void display_hub75_s3_parallel_build_row_words(int row) {
         uint8_t top_color = top_on ? 1U : 0U; // white
         uint8_t bot_color = bot_on ? 1U : 0U; // white
 #if HUB75_S3_PAR_SELFTEST
-        top_color = display_hub75_s3_parallel_selftest_color(row);
-        bot_color = display_hub75_s3_parallel_selftest_color(row + row_pairs);
+        top_color = display_hub75_s3_parallel_selftest_color(x, row);
+        bot_color = display_hub75_s3_parallel_selftest_color(x, row + row_pairs);
 #endif
         word |= display_hub75_s3_parallel_color_bits(1, top_color);
         word |= display_hub75_s3_parallel_color_bits(0, bot_color);
@@ -202,8 +205,8 @@ static void display_hub75_s3_parallel_build_stream(void) {
             uint8_t top_color = top_on ? 1U : 0U; // white
             uint8_t bot_color = bot_on ? 1U : 0U; // white
 #if HUB75_S3_PAR_SELFTEST
-            top_color = display_hub75_s3_parallel_selftest_color(row);
-            bot_color = display_hub75_s3_parallel_selftest_color(row + row_pairs);
+            top_color = display_hub75_s3_parallel_selftest_color(x, row);
+            bot_color = display_hub75_s3_parallel_selftest_color(x, row + row_pairs);
 #endif
             word |= display_hub75_s3_parallel_color_bits(1, top_color);
             word |= display_hub75_s3_parallel_color_bits(0, bot_color);
