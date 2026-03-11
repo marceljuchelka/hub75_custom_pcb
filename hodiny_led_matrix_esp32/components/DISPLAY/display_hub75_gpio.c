@@ -76,9 +76,9 @@ static inline void hub75_set_addr(int row) {
     if ((row >> 1) & 0x01) set_mask |= (1UL << CONFIG_HUB75_B_GPIO);
     if ((row >> 2) & 0x01) set_mask |= (1UL << CONFIG_HUB75_C_GPIO);
     if ((row >> 3) & 0x01) set_mask |= (1UL << CONFIG_HUB75_D_GPIO);
-    if (CONFIG_HUB75_E_GPIO >= 0) {
-        if ((row >> 4) & 0x01) set_mask |= (1UL << CONFIG_HUB75_E_GPIO);
-    }
+#if CONFIG_HUB75_E_GPIO >= 0
+    if ((row >> 4) & 0x01) set_mask |= (1UL << CONFIG_HUB75_E_GPIO);
+#endif
 
     hub75_write_mask(set_mask, s_addr_mask & ~set_mask);
 }
@@ -109,9 +109,9 @@ static void hub75_gpio_init(void) {
         (1ULL << CONFIG_HUB75_LAT_GPIO) |
         (1ULL << CONFIG_HUB75_OE_GPIO);
 
-    if (CONFIG_HUB75_E_GPIO >= 0) {
-        pin_mask |= (1ULL << CONFIG_HUB75_E_GPIO);
-    }
+#if CONFIG_HUB75_E_GPIO >= 0
+    pin_mask |= (1ULL << CONFIG_HUB75_E_GPIO);
+#endif
 
     gpio_config_t cfg = {
         .pin_bit_mask = pin_mask,
@@ -134,9 +134,9 @@ static void hub75_gpio_init(void) {
         (1UL << CONFIG_HUB75_B_GPIO) |
         (1UL << CONFIG_HUB75_C_GPIO) |
         (1UL << CONFIG_HUB75_D_GPIO);
-    if (CONFIG_HUB75_E_GPIO >= 0) {
-        s_addr_mask |= (1UL << CONFIG_HUB75_E_GPIO);
-    }
+#if CONFIG_HUB75_E_GPIO >= 0
+    s_addr_mask |= (1UL << CONFIG_HUB75_E_GPIO);
+#endif
     s_clk_mask = (1UL << CONFIG_HUB75_CLK_GPIO);
     s_lat_mask = (1UL << CONFIG_HUB75_LAT_GPIO);
     s_oe_mask = (1UL << CONFIG_HUB75_OE_GPIO);

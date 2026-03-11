@@ -1,13 +1,19 @@
 #include "display_hub75.h"
 #include "display_hub75_gpio.h"
 #include "display_hub75_s3_parallel.h"
+#include "esp_log.h"
+
+static const char *TAG = "DISPLAY_HUB75";
 
 esp_err_t display_hub75_init(void) {
 #if CONFIG_HUB75_IMPL_GPIO
+    ESP_LOGW(TAG, "HUB75 impl = GPIO");
     return display_hub75_gpio_init();
 #elif CONFIG_HUB75_IMPL_S3_PARALLEL
+    ESP_LOGW(TAG, "HUB75 impl = S3_PARALLEL (LCD_CAM i80+DMA)");
     return display_hub75_s3_parallel_init();
 #else
+    ESP_LOGE(TAG, "HUB75 impl = none (not supported)");
     return ESP_ERR_NOT_SUPPORTED;
 #endif
 }
