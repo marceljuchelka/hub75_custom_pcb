@@ -67,7 +67,10 @@
 #define HUB75_BIT_E   (1U << 12)
 
 typedef struct {
-    uint8_t mono[DISPLAY_PANEL_HEIGHT_PX][DISPLAY_PANEL_WIDTH_PX];
+    uint8_t buf_a[DISPLAY_PANEL_HEIGHT_PX][DISPLAY_PANEL_WIDTH_PX];
+    uint8_t buf_b[DISPLAY_PANEL_HEIGHT_PX][DISPLAY_PANEL_WIDTH_PX];
+    uint8_t (*draw)[DISPLAY_PANEL_WIDTH_PX];
+    uint8_t (*scan)[DISPLAY_PANEL_WIDTH_PX];
     uint8_t brightness;
     uint8_t percent;
     uint8_t initialized;
@@ -152,6 +155,12 @@ static inline uint8_t display_hub75_s3_parallel_clamp_color(uint8_t c) {
     return (c <= 4U) ? c : 1U;
 }
 
+static inline void display_hub75_s3_parallel_swap_buffers(void) {
+    uint8_t (*tmp)[DISPLAY_PANEL_WIDTH_PX] = s_hub75_s3.scan;
+    s_hub75_s3.scan = s_hub75_s3.draw;
+    s_hub75_s3.draw = tmp;
+}
+
 static inline uint8_t display_hub75_s3_parallel_selftest_color(int x, int y) {
     // Ctverce 4x4 po cele plose: R, G, B (opakujici se vzor).
     // To je dobre na kontrolu zarovnani (posun o 1 px je hned videt).
@@ -170,9 +179,9 @@ static void display_hub75_s3_parallel_build_row_words(int row) {
     for (int x = DISPLAY_PANEL_WIDTH_PX - 1; x >= 0; x--) {
         uint16_t word = 0;
 
-        uint8_t top_color = display_hub75_s3_parallel_clamp_color(s_hub75_s3.mono[row][x]);
+        uint8_t top_color = display_hub75_s3_parallel_clamp_color(s_hub75_s3.scan[row][x]);
         uint8_t bot_color = display_hub75_s3_parallel_clamp_color(
-            ((row + row_pairs) < DISPLAY_PANEL_HEIGHT_PX) ? s_hub75_s3.mono[row + row_pairs][x] : 0U
+            ((row + row_pairs) < DISPLAY_PANEL_HEIGHT_PX) ? s_hub75_s3.scan[row + row_pairs][x] : 0U
         );
 #if HUB75_S3_PAR_SELFTEST
         top_color = display_hub75_s3_parallel_selftest_color(x, row);
@@ -205,9 +214,9 @@ static void display_hub75_s3_parallel_build_stream(void) {
             uint16_t addr = (x == 0) ? row_addr_latch : row_addr_shift;
             uint16_t word = addr | HUB75_BIT_OE;
 
-            uint8_t top_color = display_hub75_s3_parallel_clamp_color(s_hub75_s3.mono[row][x]);
+            uint8_t top_color = display_hub75_s3_parallel_clamp_color(s_hub75_s3.scan[row][x]);
             uint8_t bot_color = display_hub75_s3_parallel_clamp_color(
-                ((row + row_pairs) < DISPLAY_PANEL_HEIGHT_PX) ? s_hub75_s3.mono[row + row_pairs][x] : 0U
+                ((row + row_pairs) < DISPLAY_PANEL_HEIGHT_PX) ? s_hub75_s3.scan[row + row_pairs][x] : 0U
             );
 #if HUB75_S3_PAR_SELFTEST
             top_color = display_hub75_s3_parallel_selftest_color(x, row);
@@ -385,6 +394,10 @@ static void display_hub75_s3_parallel_refresh_task(void *arg) {
 
 esp_err_t display_hub75_s3_parallel_init(void) {
     memset(&s_hub75_s3, 0, sizeof(s_hub75_s3));
+    s_hub75_s3.draw = s_hub75_s3.buf_a;
+    s_hub75_s3.scan = s_hub75_s3.buf_b;
+    memset(s_hub75_s3.draw, 0, sizeof(s_hub75_s3.buf_a));
+    memset(s_hub75_s3.scan, 0, sizeof(s_hub75_s3.buf_b));
     s_hub75_s3.hold_clocks_max = 1U + (size_t)DISPLAY_PANEL_WIDTH_PX;
     display_hub75_s3_parallel_set_brightness(64);
 
@@ -494,7 +507,7 @@ esp_err_t display_hub75_s3_parallel_init(void) {
 }
 
 void display_hub75_s3_parallel_clear(void) {
-    memset(s_hub75_s3.mono, 0, sizeof(s_hub75_s3.mono));
+    memset(s_hub75_s3.draw, 0, sizeof(s_hub75_s3.buf_a));
 }
 
 void display_hub75_s3_parallel_render(void) {
@@ -506,13 +519,16 @@ void display_hub75_s3_parallel_render(void) {
 
     for (int y = 0; y < marker_h; y++) {
         for (int x = 0; x < marker_w; x++) {
-            s_hub75_s3.mono[y][x] = 1U;
-            s_hub75_s3.mono[y][right_x0 + x] = 1U;
-            s_hub75_s3.mono[bottom_y0 + y][x] = 1U;
-            s_hub75_s3.mono[bottom_y0 + y][right_x0 + x] = 1U;
+            s_hub75_s3.draw[y][x] = 1U;
+            s_hub75_s3.draw[y][right_x0 + x] = 1U;
+            s_hub75_s3.draw[bottom_y0 + y][x] = 1U;
+            s_hub75_s3.draw[bottom_y0 + y][right_x0 + x] = 1U;
         }
     }
 #endif
+
+    // Double buffer: swap po dopsani celeho framu, aby se minimalizovalo tearing/artefakty.
+    display_hub75_s3_parallel_swap_buffers();
 }
 
 void display_hub75_s3_parallel_pixel(int16_t x, int16_t y, uint8_t point) {
@@ -524,7 +540,7 @@ void display_hub75_s3_parallel_pixel(int16_t x, int16_t y, uint8_t point) {
     if (panel_x < 0 || panel_x >= DISPLAY_PANEL_WIDTH_PX) return;
     if (panel_y < 0 || panel_y >= DISPLAY_PANEL_HEIGHT_PX) return;
 
-    s_hub75_s3.mono[panel_y][panel_x] = display_hub75_s3_parallel_clamp_color(point);
+    s_hub75_s3.draw[panel_y][panel_x] = display_hub75_s3_parallel_clamp_color(point);
 }
 
 void display_hub75_s3_parallel_set_brightness(uint8_t value) {
