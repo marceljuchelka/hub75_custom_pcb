@@ -16,11 +16,19 @@ static display_hub75_s3_parallel_state_t s_hub75_s3;
 static const char *TAG = "HUB75_S3_PAR";
 
 static int display_hub75_s3_parallel_map_x(int16_t x) {
-    return x + DISPLAY_VIEW_OFFSET_X;
+    int mapped = x;
+#if defined(CONFIG_DISPLAY_VIEW_FLIP_X) && CONFIG_DISPLAY_VIEW_FLIP_X
+    mapped = (DISPLAY_VIEW_WIDTH_PX - 1) - mapped;
+#endif
+    return mapped + DISPLAY_VIEW_OFFSET_X;
 }
 
 static int display_hub75_s3_parallel_map_y(int16_t y) {
-    return y + DISPLAY_VIEW_OFFSET_Y;
+    int mapped = y;
+#if defined(CONFIG_DISPLAY_VIEW_FLIP_Y) && CONFIG_DISPLAY_VIEW_FLIP_Y
+    mapped = (DISPLAY_VIEW_HEIGHT_PX - 1) - mapped;
+#endif
+    return mapped + DISPLAY_VIEW_OFFSET_Y;
 }
 
 esp_err_t display_hub75_s3_parallel_init(void) {
@@ -44,6 +52,21 @@ void display_hub75_s3_parallel_clear(void) {
 }
 
 void display_hub75_s3_parallel_render(void) {
+#if CONFIG_DISPLAY_DEBUG_CORNER_MARKER
+    int marker_w = (DISPLAY_PANEL_WIDTH_PX < 4) ? DISPLAY_PANEL_WIDTH_PX : 4;
+    int marker_h = (DISPLAY_PANEL_HEIGHT_PX < 4) ? DISPLAY_PANEL_HEIGHT_PX : 4;
+    int right_x0 = DISPLAY_PANEL_WIDTH_PX - marker_w;
+    int bottom_y0 = DISPLAY_PANEL_HEIGHT_PX - marker_h;
+
+    for (int y = 0; y < marker_h; y++) {
+        for (int x = 0; x < marker_w; x++) {
+            s_hub75_s3.mono[y][x] = 1U;
+            s_hub75_s3.mono[y][right_x0 + x] = 1U;
+            s_hub75_s3.mono[bottom_y0 + y][x] = 1U;
+            s_hub75_s3.mono[bottom_y0 + y][right_x0 + x] = 1U;
+        }
+    }
+#endif
 }
 
 void display_hub75_s3_parallel_pixel(int16_t x, int16_t y, uint8_t point) {

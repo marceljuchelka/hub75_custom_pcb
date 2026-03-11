@@ -31,11 +31,19 @@ static inline int display_hub75_row_pairs(void) {
 }
 
 static int display_hub75_map_x(int16_t x) {
-    return x + DISPLAY_VIEW_OFFSET_X;
+    int mapped = x;
+#if defined(CONFIG_DISPLAY_VIEW_FLIP_X) && CONFIG_DISPLAY_VIEW_FLIP_X
+    mapped = (DISPLAY_VIEW_WIDTH_PX - 1) - mapped;
+#endif
+    return mapped + DISPLAY_VIEW_OFFSET_X;
 }
 
 static int display_hub75_map_y(int16_t y) {
-    return y + DISPLAY_VIEW_OFFSET_Y;
+    int mapped = y;
+#if defined(CONFIG_DISPLAY_VIEW_FLIP_Y) && CONFIG_DISPLAY_VIEW_FLIP_Y
+    mapped = (DISPLAY_VIEW_HEIGHT_PX - 1) - mapped;
+#endif
+    return mapped + DISPLAY_VIEW_OFFSET_Y;
 }
 
 static inline void hub75_write_mask(uint32_t set_mask, uint32_t clear_mask) {
@@ -46,12 +54,13 @@ static inline void hub75_write_mask(uint32_t set_mask, uint32_t clear_mask) {
 static inline void hub75_set_rgb(uint8_t top_on, uint8_t bottom_on) {
     uint32_t set_mask = 0;
 
-    if (bottom_on) {
+    // HUB75: R1/G1/B1 drive the "upper" half (row), R2/G2/B2 drive the "lower" half (row + row_pairs).
+    if (top_on) {
         set_mask |= (1UL << CONFIG_HUB75_R1_GPIO);
         set_mask |= (1UL << CONFIG_HUB75_G1_GPIO);
         set_mask |= (1UL << CONFIG_HUB75_B1_GPIO);
     }
-    if (top_on) {
+    if (bottom_on) {
         set_mask |= (1UL << CONFIG_HUB75_R2_GPIO);
         set_mask |= (1UL << CONFIG_HUB75_G2_GPIO);
         set_mask |= (1UL << CONFIG_HUB75_B2_GPIO);
@@ -174,6 +183,7 @@ static void display_hub75_draw_percent_bar(uint8_t percent) {
 static void display_hub75_refresh_task(void *arg) {
     (void)arg;
     const int row_pairs = display_hub75_row_pairs();
+    const TickType_t min_delay_ticks = 1;
 
     while (1) {
         for (int row = 0; row < row_pairs; row++) {
@@ -202,7 +212,11 @@ static void display_hub75_refresh_task(void *arg) {
             }
         }
 
-        vTaskDelay(pdMS_TO_TICKS(1));
+        // pdMS_TO_TICKS(1) can become 0 on low tick rates (e.g. 100 Hz),
+        // which would prevent the task from ever blocking and can trip task_wdt (IDLE0).
+        TickType_t delay_ticks = pdMS_TO_TICKS(1);
+        if (delay_ticks < min_delay_ticks) delay_ticks = min_delay_ticks;
+        vTaskDelay(delay_ticks);
     }
 }
 
@@ -231,6 +245,22 @@ void display_hub75_gpio_clear(void) {
 }
 
 void display_hub75_gpio_render(void) {
+#if CONFIG_DISPLAY_DEBUG_CORNER_MARKER
+    int marker_w = (DISPLAY_PANEL_WIDTH_PX < 4) ? DISPLAY_PANEL_WIDTH_PX : 4;
+    int marker_h = (DISPLAY_PANEL_HEIGHT_PX < 4) ? DISPLAY_PANEL_HEIGHT_PX : 4;
+    int right_x0 = DISPLAY_PANEL_WIDTH_PX - marker_w;
+    int bottom_y0 = DISPLAY_PANEL_HEIGHT_PX - marker_h;
+
+    for (int y = 0; y < marker_h; y++) {
+        for (int x = 0; x < marker_w; x++) {
+            // Physical panel corners (ignore viewport mapping on purpose).
+            s_hub75.mono[y][x] = 1U;                               // top-left
+            s_hub75.mono[y][right_x0 + x] = 1U;                    // top-right
+            s_hub75.mono[bottom_y0 + y][x] = 1U;                   // bottom-left
+            s_hub75.mono[bottom_y0 + y][right_x0 + x] = 1U;        // bottom-right
+        }
+    }
+#endif
 }
 
 void display_hub75_gpio_pixel(int16_t x, int16_t y, uint8_t point) {

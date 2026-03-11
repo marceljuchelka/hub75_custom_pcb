@@ -10,6 +10,12 @@
 - pinout a zakladni mapovani pro `ESP32-S3` potvrzeny na HW
 - aktualni backend je zatim jen provizorni GPIO scan, finalni krok bude `I2S/parlio/DMA`
 
+### Update (2026-03-11) - orientace a kalibrace
+- oprava prohozeni hornich/spodnich radku HUB75 (spravne `R1/R2` mapovani)
+- pridane `FLIP_X/FLIP_Y` pro rychle otoceni viewportu podle montaze panelu
+- debug markery 4x4 v rozich pro kontrolu posunu a orientace (`DISPLAY_DEBUG_CORNER_MARKER`)
+- oprava watchdog resetu u refresh tasku (IDLE0 dostane cas)
+
 ### Kratky post
 Prvni HUB75 checkpoint je hotovy.
 

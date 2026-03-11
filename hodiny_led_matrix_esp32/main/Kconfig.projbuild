@@ -74,6 +74,27 @@ config DISPLAY_VIEW_OFFSET_Y
     help
         Vertical offset of the logical drawing area within the physical panel.
 
+config DISPLAY_VIEW_FLIP_X
+    bool "Flip X axis (mirror left/right)"
+    default n
+    help
+        Mirrors the logical viewport horizontally before applying offset mapping.
+        Useful when the panel is physically mounted or wired with reversed X direction.
+
+config DISPLAY_VIEW_FLIP_Y
+    bool "Flip Y axis (up/down)"
+    default n
+    help
+        Mirrors the logical viewport vertically before applying offset mapping.
+        Useful when the panel is physically mounted upside down or has inverted row order.
+
+config DISPLAY_DEBUG_CORNER_MARKER
+    bool "Debug: 4x4 corner marker"
+    default n
+    help
+        Draws a filled 4x4 marker in the physical top-left corner of the panel.
+        Useful for checking viewport offset/alignment and panel orientation.
+
 config DISPLAY_BRINGUP_MODE
     bool "Display bring-up mode"
     default y

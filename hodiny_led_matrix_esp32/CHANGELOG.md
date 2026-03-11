@@ -2,6 +2,22 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-11 - `hodiny_hub75_esp32s3` (HUB75 orientace + debug markery + WDT fix)
+
+### Zmeneno / opraveno
+- HUB75 GPIO backend: opraveno mapovani hornich/spodnich radku (spravne prirazeni `R1/G1/B1` vs `R2/G2/B2`).
+- Pridany volby pro otoceni viewportu:
+  - `CONFIG_DISPLAY_VIEW_FLIP_X`
+  - `CONFIG_DISPLAY_VIEW_FLIP_Y`
+- Pridany debug markery (4x4 LED) do fyzickych rohu panelu pro kontrolu posunu/orientace:
+  - `CONFIG_DISPLAY_DEBUG_CORNER_MARKER`
+- HUB75 refresh task: oprava `task_wdt` (zajisteni minimalne 1 tick delay i pri nizkem `configTICK_RATE_HZ`).
+- `DISPLAY` konfigurace: fallbacky pro pripad, ze nove `CONFIG_*` nejsou vygenerovane (stabilnejsi build po zmenach Kconfigu).
+
+### Poznamka ke konfiguraci
+- Aktualni `sdkconfig.defaults` pro tuto vetev pocita s otocenim o 180° (`FLIP_X=y` + `FLIP_Y=y`), protoze panel je fyzicky otoceny.
+- Debug marker je urceny jen pro kalibraci; pred releasem ho doporucuju vypnout.
+
 ## 2026-03-10 - `hodiny_hub75_esp32s3` (prvni HUB75 bring-up na ESP32-S3)
 
 ### Co je hotove
