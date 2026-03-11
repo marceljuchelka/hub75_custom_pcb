@@ -15,6 +15,7 @@
 #include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "soc/gpio_sig_map.h"
 #include "soc/lcd_periph.h"
 
 #define HUB75_S3_PAR_DATA_WIDTH 16
@@ -38,6 +39,12 @@
 #define HUB75_S3_PAR_PCLK_IDLE_LOW 1
 #else
 #define HUB75_S3_PAR_PCLK_IDLE_LOW 0
+#endif
+
+#if defined(CONFIG_HUB75_S3_PAR_ROWSCAN_DMA) && CONFIG_HUB75_S3_PAR_ROWSCAN_DMA
+#define HUB75_S3_PAR_ROWSCAN_DMA 1
+#else
+#define HUB75_S3_PAR_ROWSCAN_DMA 0
 #endif
 #if CONFIG_HUB75_E_GPIO >= 0
 #define HUB75_E_GPIO_EFFECTIVE CONFIG_HUB75_E_GPIO
@@ -71,6 +78,7 @@ typedef struct {
     size_t tx_word_count;
     size_t hold_clocks_on;
     size_t hold_clocks_max;
+    uint16_t row_hold_us;
 } display_hub75_s3_parallel_state_t;
 
 static display_hub75_s3_parallel_state_t s_hub75_s3;
@@ -109,6 +117,21 @@ static inline void display_hub75_s3_parallel_push_word(size_t *idx, uint16_t wor
     (*idx)++;
 }
 
+static inline void display_hub75_s3_parallel_gpio_set_level_if_valid(int gpio, int level) {
+    if (gpio < 0) return;
+    gpio_set_level(gpio, level ? 1 : 0);
+}
+
+static void display_hub75_s3_parallel_gpio_set_row(int row) {
+    display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_A_GPIO, (row >> 0) & 1);
+    display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_B_GPIO, (row >> 1) & 1);
+    display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_C_GPIO, (row >> 2) & 1);
+    display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_D_GPIO, (row >> 3) & 1);
+    if (CONFIG_HUB75_E_GPIO >= 0) {
+        display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_E_GPIO, (row >> 4) & 1);
+    }
+}
+
 static inline uint16_t display_hub75_s3_parallel_color_bits(int top_half, uint8_t color_sel) {
     // color_sel: 0=off, 1=white, 2=red, 3=blue, 4=green
     if (color_sel == 0) return 0;
@@ -129,6 +152,31 @@ static inline uint8_t display_hub75_s3_parallel_selftest_color(int y) {
     uint8_t stripe = (uint8_t)((y / 5) % 3);
     return (stripe == 0) ? 2U : (stripe == 1) ? 3U : 4U; // R, B, G
 }
+
+#if HUB75_S3_PAR_ROWSCAN_DMA
+static void display_hub75_s3_parallel_build_row_words(int row) {
+    const int row_pairs = DISPLAY_PANEL_HEIGHT_PX / 2;
+    size_t idx = 0;
+
+    // Shiftujeme od praveho okraje (stejne jako v puvodnim stream builderu).
+    for (int x = DISPLAY_PANEL_WIDTH_PX - 1; x >= 0; x--) {
+        uint16_t word = 0;
+
+        uint8_t top_on = s_hub75_s3.mono[row][x] ? 1U : 0U;
+        uint8_t bot_on = ((row + row_pairs) < DISPLAY_PANEL_HEIGHT_PX && s_hub75_s3.mono[row + row_pairs][x]) ? 1U : 0U;
+        uint8_t top_color = top_on ? 1U : 0U; // white
+        uint8_t bot_color = bot_on ? 1U : 0U; // white
+#if HUB75_S3_PAR_SELFTEST
+        top_color = display_hub75_s3_parallel_selftest_color(row);
+        bot_color = display_hub75_s3_parallel_selftest_color(row + row_pairs);
+#endif
+        word |= display_hub75_s3_parallel_color_bits(1, top_color);
+        word |= display_hub75_s3_parallel_color_bits(0, bot_color);
+
+        display_hub75_s3_parallel_push_word(&idx, word);
+    }
+}
+#endif
 
 static void display_hub75_s3_parallel_build_stream(void) {
     const int row_pairs = DISPLAY_PANEL_HEIGHT_PX / 2;
@@ -220,6 +268,7 @@ static void display_hub75_s3_parallel_fix_gpio_matrix(void) {
         {3,  CONFIG_HUB75_R2_GPIO},
         {4,  CONFIG_HUB75_G2_GPIO},
         {5,  CONFIG_HUB75_B2_GPIO},
+#if !HUB75_S3_PAR_ROWSCAN_DMA
         {6,  CONFIG_HUB75_LAT_GPIO},
         {7,  CONFIG_HUB75_OE_GPIO},
         {8,  CONFIG_HUB75_A_GPIO},
@@ -227,6 +276,7 @@ static void display_hub75_s3_parallel_fix_gpio_matrix(void) {
         {10, CONFIG_HUB75_C_GPIO},
         {11, CONFIG_HUB75_D_GPIO},
         {12, CONFIG_HUB75_E_GPIO},
+#endif
     };
 
     for (size_t i = 0; i < (sizeof(map) / sizeof(map[0])); i++) {
@@ -235,6 +285,31 @@ static void display_hub75_s3_parallel_fix_gpio_matrix(void) {
         gpio_set_direction(map[i].gpio, GPIO_MODE_OUTPUT);
         esp_rom_gpio_connect_out_signal(map[i].gpio, lcd_periph_i80_signals.buses[bus_id].data_sigs[map[i].idx], false, false);
     }
+
+#if HUB75_S3_PAR_ROWSCAN_DMA
+    // LAT/OE/A..E chceme ridit jako normalni GPIO (mimo data bus), takze je odpojime od LCD_CAM.
+    // Tim umoznime udelat LAT pulz bez extra CLK (reseni posunu/chybejicich sloupcu).
+    const int ctrl_gpios[] = {
+        CONFIG_HUB75_LAT_GPIO,
+        CONFIG_HUB75_OE_GPIO,
+        CONFIG_HUB75_A_GPIO,
+        CONFIG_HUB75_B_GPIO,
+        CONFIG_HUB75_C_GPIO,
+        CONFIG_HUB75_D_GPIO,
+        CONFIG_HUB75_E_GPIO,
+    };
+    for (size_t i = 0; i < (sizeof(ctrl_gpios) / sizeof(ctrl_gpios[0])); i++) {
+        int gpio = ctrl_gpios[i];
+        if (gpio < 0) continue;
+        esp_rom_gpio_pad_select_gpio(gpio);
+        gpio_set_direction(gpio, GPIO_MODE_OUTPUT);
+        esp_rom_gpio_connect_out_signal(gpio, SIG_GPIO_OUT_IDX, false, false);
+    }
+
+    // Default stavy: OE=1 (blank), LAT=0.
+    display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_OE_GPIO, 1);
+    display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_LAT_GPIO, 0);
+#endif
 
     // WR/PCLK = HUB75 CLK
     esp_rom_gpio_pad_select_gpio(CONFIG_HUB75_CLK_GPIO);
@@ -245,6 +320,38 @@ static void display_hub75_s3_parallel_fix_gpio_matrix(void) {
 static void display_hub75_s3_parallel_refresh_task(void *arg) {
     (void)arg;
     while (1) {
+#if HUB75_S3_PAR_ROWSCAN_DMA
+        const int row_pairs = DISPLAY_PANEL_HEIGHT_PX / 2;
+        for (int row = 0; row < row_pairs; row++) {
+            // Blank, nastav adresu, odshiftuj data, LAT, pak OE=0 na dobu podle jasu.
+            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_OE_GPIO, 1);
+            display_hub75_s3_parallel_gpio_set_row(row);
+            display_hub75_s3_parallel_build_row_words(row);
+
+            ulTaskNotifyTake(pdTRUE, 0);
+            esp_err_t err = esp_lcd_panel_io_tx_color(
+                s_hub75_s3.i80_io, -1,
+                s_hub75_s3.tx_words,
+                (size_t)DISPLAY_PANEL_WIDTH_PX * sizeof(uint16_t)
+            );
+            if (err != ESP_OK) {
+                ESP_LOGE(TAG, "i80 tx failed: %s", esp_err_to_name(err));
+                vTaskDelay(pdMS_TO_TICKS(10));
+                break;
+            }
+            ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_LAT_GPIO, 1);
+            esp_rom_delay_us(1);
+            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_LAT_GPIO, 0);
+
+            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_OE_GPIO, 0);
+            if (s_hub75_s3.row_hold_us) {
+                esp_rom_delay_us(s_hub75_s3.row_hold_us);
+            }
+            display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_OE_GPIO, 1);
+        }
+#else
         display_hub75_s3_parallel_build_stream();
         ulTaskNotifyTake(pdTRUE, 0);
         esp_err_t err = esp_lcd_panel_io_tx_color(s_hub75_s3.i80_io, -1, s_hub75_s3.tx_words, s_hub75_s3.tx_word_count * sizeof(uint16_t));
@@ -254,6 +361,7 @@ static void display_hub75_s3_parallel_refresh_task(void *arg) {
             continue;
         }
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+#endif
     }
 }
 
@@ -263,10 +371,14 @@ esp_err_t display_hub75_s3_parallel_init(void) {
     display_hub75_s3_parallel_set_brightness(64);
 
     const int row_pairs = DISPLAY_PANEL_HEIGHT_PX / 2;
+#if HUB75_S3_PAR_ROWSCAN_DMA
+    s_hub75_s3.tx_word_count = (size_t)DISPLAY_PANEL_WIDTH_PX;
+#else
     size_t words_per_row = (size_t)DISPLAY_PANEL_WIDTH_PX + (size_t)HUB75_S3_PAR_LAT_GUARD_CLKS + s_hub75_s3.hold_clocks_max + 1U;
     s_hub75_s3.tx_word_count = (size_t)row_pairs * words_per_row;
     // Zarovnej na 64B.
     s_hub75_s3.tx_word_count = ((s_hub75_s3.tx_word_count + HUB75_S3_PAR_TX_ALIGN_WORDS - 1) / HUB75_S3_PAR_TX_ALIGN_WORDS) * HUB75_S3_PAR_TX_ALIGN_WORDS;
+#endif
 
     esp_lcd_i80_bus_config_t bus_cfg = {
         // DC pin je povinny pro esp_lcd validaci, ale pro HUB75 ho nepouzivame (po initu je odpojen premapovanim).
@@ -348,7 +460,8 @@ esp_err_t display_hub75_s3_parallel_init(void) {
     xTaskCreatePinnedToCore(display_hub75_s3_parallel_refresh_task, "hub75_s3_par", 4096, NULL, 2, &s_hub75_s3.refresh_task, 0);
 
     ESP_LOGI(TAG,
-        "init done (LCD_CAM i80+DMA) clk=%dHz R1=%d G1=%d B1=%d R2=%d G2=%d B2=%d A=%d B=%d C=%d D=%d E=%d CLK=%d LAT=%d OE=%d",
+        "init done (LCD_CAM i80+DMA) mode=%s clk=%dHz R1=%d G1=%d B1=%d R2=%d G2=%d B2=%d A=%d B=%d C=%d D=%d E=%d CLK=%d LAT=%d OE=%d",
+        HUB75_S3_PAR_ROWSCAN_DMA ? "ROWSCAN_DMA" : "FULLSTREAM",
         HUB75_S3_PAR_CLOCK_HZ,
         CONFIG_HUB75_R1_GPIO, CONFIG_HUB75_G1_GPIO, CONFIG_HUB75_B1_GPIO,
         CONFIG_HUB75_R2_GPIO, CONFIG_HUB75_G2_GPIO, CONFIG_HUB75_B2_GPIO,
@@ -397,6 +510,11 @@ void display_hub75_s3_parallel_set_brightness(uint8_t value) {
     size_t on_clocks = 1U + ((size_t)s_hub75_s3.brightness * DISPLAY_PANEL_WIDTH_PX) / 255U;
     if (on_clocks > s_hub75_s3.hold_clocks_max) on_clocks = s_hub75_s3.hold_clocks_max;
     s_hub75_s3.hold_clocks_on = on_clocks;
+#if HUB75_S3_PAR_ROWSCAN_DMA
+    size_t hold_us = ((size_t)s_hub75_s3.brightness * (size_t)CONFIG_HUB75_S3_PAR_ROW_HOLD_US) / 255U;
+    if (hold_us > 65535U) hold_us = 65535U;
+    s_hub75_s3.row_hold_us = (uint16_t)hold_us;
+#endif
 }
 
 void display_hub75_s3_parallel_set_percent(uint8_t percent) {

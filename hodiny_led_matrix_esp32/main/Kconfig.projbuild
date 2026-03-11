@@ -153,6 +153,27 @@ config HUB75_S3_PAR_PCLK_IDLE_LOW
     help
         Nastavi klidovou uroven PCLK (CLK) mezi transakcemi.
 
+config HUB75_S3_PAR_ROWSCAN_DMA
+    bool "Row scan (DMA shift only, LAT/OE as GPIO)"
+    default n
+    help
+        Alternativni rezim pro ladeni: posilani dat po radcich pres LCD_CAM i80+DMA,
+        ale signaly LAT a OE (a radkova adresa A..E) se ridi jako normalni GPIO mimo data bus.
+
+        Vyhoda: LAT pulz jde udelat bez extra CLK, takze se dobre hledaji problemy typu
+        posun o 1 sloupec, chybejici sloupce a nahodne cervene cary.
+
+        Nevyhoda: refresh task dela kratky GPIO sekvencer pro kazdy radek (stale ale shift je DMA).
+
+config HUB75_S3_PAR_ROW_HOLD_US
+    int "Row hold time at 100% brightness (us)"
+    depends on HUB75_S3_PAR_ROWSCAN_DMA
+    range 10 2000
+    default 150
+    help
+        Doba sviceni jednoho radku pri 100% jasu v mikrosekundach (OE=0).
+        Skutecna doba se skaluje podle nastaveneho jasu.
+
 config HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH
     bool "Hold row address until LAT"
     default n
