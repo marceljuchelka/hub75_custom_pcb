@@ -1,6 +1,9 @@
 # Pokyny pro AI agenty (ESP-IDF firmware)
 
-Tento projekt je firmware pro **ESP32-S3** s **8MB PSRAM**.
+Tento projekt je firmware pro **ESP32-S3** s **8MB PSRAM** **16MB FLASH**.
+
+## komunikace: informuj uzivatele
+- nez zmenis soubor napis duvod proc ho menis
 
 ## Priorita: jednoduchost a spolehlivost
 - Preferuj jednoduche a spolehlive C reseni pred slozitymi abstrakcemi.
