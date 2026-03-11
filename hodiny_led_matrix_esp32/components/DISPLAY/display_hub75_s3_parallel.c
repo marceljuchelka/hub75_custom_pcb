@@ -18,11 +18,27 @@
 #include "soc/lcd_periph.h"
 
 #define HUB75_S3_PAR_DATA_WIDTH 16
+#if defined(CONFIG_HUB75_S3_PAR_CLK_2MHZ) && CONFIG_HUB75_S3_PAR_CLK_2MHZ
+#define HUB75_S3_PAR_CLOCK_HZ   (2 * 1000 * 1000)
+#elif defined(CONFIG_HUB75_S3_PAR_CLK_10MHZ) && CONFIG_HUB75_S3_PAR_CLK_10MHZ
+#define HUB75_S3_PAR_CLOCK_HZ   (10 * 1000 * 1000)
+#else
 #define HUB75_S3_PAR_CLOCK_HZ   (5 * 1000 * 1000)
+#endif
 #define HUB75_S3_PAR_SELFTEST   1
 #define HUB75_S3_PAR_LAT_GUARD_CLKS  2
 #define HUB75_S3_PAR_TX_ALIGN_BYTES  64
 #define HUB75_S3_PAR_TX_ALIGN_WORDS  (HUB75_S3_PAR_TX_ALIGN_BYTES / 2)
+#if defined(CONFIG_HUB75_S3_PAR_PCLK_ACTIVE_NEG) && CONFIG_HUB75_S3_PAR_PCLK_ACTIVE_NEG
+#define HUB75_S3_PAR_PCLK_ACTIVE_NEG 1
+#else
+#define HUB75_S3_PAR_PCLK_ACTIVE_NEG 0
+#endif
+#if defined(CONFIG_HUB75_S3_PAR_PCLK_IDLE_LOW) && CONFIG_HUB75_S3_PAR_PCLK_IDLE_LOW
+#define HUB75_S3_PAR_PCLK_IDLE_LOW 1
+#else
+#define HUB75_S3_PAR_PCLK_IDLE_LOW 0
+#endif
 #if CONFIG_HUB75_E_GPIO >= 0
 #define HUB75_E_GPIO_EFFECTIVE CONFIG_HUB75_E_GPIO
 #else
@@ -305,8 +321,8 @@ esp_err_t display_hub75_s3_parallel_init(void) {
             .cs_active_high = 0,
             .reverse_color_bits = 0,
             .swap_color_bytes = 0,
-            .pclk_active_neg = 0,
-            .pclk_idle_low = 1,
+            .pclk_active_neg = HUB75_S3_PAR_PCLK_ACTIVE_NEG,
+            .pclk_idle_low = HUB75_S3_PAR_PCLK_IDLE_LOW,
         },
     };
     err = esp_lcd_new_panel_io_i80(s_hub75_s3.i80_bus, &io_cfg, &s_hub75_s3.i80_io);

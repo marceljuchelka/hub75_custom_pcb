@@ -123,6 +123,36 @@ endchoice
 menu "HUB75 S3 parallel options"
     depends on HUB75_IMPL_S3_PARALLEL
 
+choice HUB75_S3_PAR_CLK
+    prompt "Pixel clock (CLK) frequency"
+    default HUB75_S3_PAR_CLK_5MHZ
+    help
+        Nastaveni frekvence CLK pro HUB75 pri S3 paralelnim driveru (LCD_CAM i80).
+        Nizsi frekvence casto pomuze s glitch/ghosting pri dlouhych vodicich nebo slabem level shifteru.
+
+    config HUB75_S3_PAR_CLK_2MHZ
+        bool "2 MHz (safe)"
+
+    config HUB75_S3_PAR_CLK_5MHZ
+        bool "5 MHz"
+
+    config HUB75_S3_PAR_CLK_10MHZ
+        bool "10 MHz (fast)"
+endchoice
+
+config HUB75_S3_PAR_PCLK_ACTIVE_NEG
+    bool "PCLK active on falling edge"
+    default n
+    help
+        Prepine vzorkovani/platnost PCLK hrany pro LCD_CAM i80. Pokud mas glitch pruhy,
+        zkus prepnout tuhle volbu.
+
+config HUB75_S3_PAR_PCLK_IDLE_LOW
+    bool "PCLK idle low"
+    default y
+    help
+        Nastavi klidovou uroven PCLK (CLK) mezi transakcemi.
+
 config HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH
     bool "Hold row address until LAT"
     default n
