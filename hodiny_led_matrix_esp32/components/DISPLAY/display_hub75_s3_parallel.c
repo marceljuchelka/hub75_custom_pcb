@@ -374,10 +374,10 @@ static void display_hub75_s3_parallel_refresh_task(void *arg) {
                 esp_rom_delay_us(s_hub75_s3.row_hold_us);
             }
             display_hub75_s3_parallel_gpio_set_level_if_valid(CONFIG_HUB75_OE_GPIO, 1);
-        }
 
-        // Pust ostatni tasky (a hlavne IDLE) at nespadne task watchdog.
-        vTaskDelay(pdMS_TO_TICKS(1));
+            // Pust scheduler/IDLE. OE uz je blank, takze pripadny prepinani tasku nema byt videt jako bliknuti celeho obrazu.
+            taskYIELD();
+        }
 #else
         display_hub75_s3_parallel_build_stream();
         ulTaskNotifyTake(pdTRUE, 0);
@@ -492,7 +492,8 @@ esp_err_t display_hub75_s3_parallel_init(void) {
 
     // V ROWSCAN_DMA rezimu je vic "bigbang" a bez delay by mohl starvovat IDLE task a spustit WDT.
     int core_id = HUB75_S3_PAR_ROWSCAN_DMA ? 1 : 0;
-    xTaskCreatePinnedToCore(display_hub75_s3_parallel_refresh_task, "hub75_s3_par", 4096, NULL, 2, &s_hub75_s3.refresh_task, core_id);
+    int prio = HUB75_S3_PAR_ROWSCAN_DMA ? 1 : 2;
+    xTaskCreatePinnedToCore(display_hub75_s3_parallel_refresh_task, "hub75_s3_par", 4096, NULL, prio, &s_hub75_s3.refresh_task, core_id);
 
     ESP_LOGI(TAG,
         "init done (LCD_CAM i80+DMA) mode=%s clk=%dHz R1=%d G1=%d B1=%d R2=%d G2=%d B2=%d A=%d B=%d C=%d D=%d E=%d CLK=%d LAT=%d OE=%d",
