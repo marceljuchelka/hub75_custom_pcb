@@ -350,6 +350,21 @@ static void vTaskDisplayBringup(void *arg) {
 
 	display_clear();
 
+#if defined(CONFIG_DISPLAY_BRINGUP_PATTERN_RGB_SQUARES_4X4) && CONFIG_DISPLAY_BRINGUP_PATTERN_RGB_SQUARES_4X4
+	// RGB ctverce 4x4 po cele plose - kontrola zarovnani.
+	for (int y = 0; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
+		for (int x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
+			int bx = x / 4;
+			int by = y / 4;
+			int sel = (bx + by) % 3;
+			// 2=R, 4=G, 3=B (u HUB75 S3 backendu)
+			uint8_t c = (sel == 0) ? 2U : (sel == 1) ? 4U : 3U;
+			display_pixel(x, y, c);
+		}
+	}
+	display_render();
+	ESP_LOGI(TAG, "bring-up pattern: RGB squares 4x4");
+#else
 	for (int x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
 		display_pixel(x, 0, 1);
 		display_pixel(x, DISPLAY_VIEW_HEIGHT_PX - 1, 1);
@@ -366,7 +381,8 @@ static void vTaskDisplayBringup(void *arg) {
 
 	display_time_anim_vertical(12, 34, 56);
 	display_render();
-	ESP_LOGI(TAG, "static time frame drawn: 12:34:56");
+	ESP_LOGI(TAG, "bring-up pattern: time frame 12:34:56");
+#endif
 
 	while (1) {
 		vTaskDelay(pdMS_TO_TICKS(1000));

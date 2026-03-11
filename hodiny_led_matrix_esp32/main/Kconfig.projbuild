@@ -102,6 +102,21 @@ config DISPLAY_BRINGUP_MODE
         Start only a small display test loop after display initialization.
         This is useful during HUB75 wiring and first panel bring-up.
 
+choice DISPLAY_BRINGUP_PATTERN
+    prompt "Bring-up pattern"
+    depends on DISPLAY_BRINGUP_MODE
+    default DISPLAY_BRINGUP_PATTERN_TIME
+    help
+        Vyber obrazec pro bring-up rezim. Urceno pro rychlou kontrolu zarovnani,
+        orientace a stabilitu zobrazeni.
+
+    config DISPLAY_BRINGUP_PATTERN_TIME
+        bool "Time frame (12:34:56)"
+
+    config DISPLAY_BRINGUP_PATTERN_RGB_SQUARES_4X4
+        bool "RGB squares 4x4"
+endchoice
+
 choice HUB75_IMPL
     prompt "HUB75 implementation"
     default HUB75_IMPL_GPIO
