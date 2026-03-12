@@ -40,6 +40,17 @@ Vsechny vyznamne zmeny projektu.
 - V `menuconfig` zustava vendor volba `Adafruit GFX`, ale pro tenhle projekt je zatim zamerne vypnuta, protoze render bezi pres vlastni `DISPLAY` vrstvu.
 - Tato vetev je eval / experiment a zatim neslouzi jako definitivni nahrada puvodniho backendu.
 
+### Zaver aktualniho testu / dalsi ukoly
+- Matrix DMA backend se osvedcil jako funkcni low-level zaklad:
+  - bring-up obrazec sedi
+  - nezhasina ani neproblikava pri `WiFi`
+  - problem uz neni primarne v DMA driveru
+- Dalsi prace se ma presunout z low-level driveru na vyssi vrstvu vykreslovani:
+  - navrhnout novy font pro hodiny primo pro `64x16` viewport
+  - prepracovat scroll tak, aby jel nad bitmap bufferem a ne jen stylem puvodniho `MAX7219` rendereru
+  - oddelit ladici cervene pozadi od bezneho provozniho rezimu
+  - doladit barvy/kontrast pro lepsi citelnost na HUB75 panelu
+
 ## 2026-03-11 - `hodiny_hub75_esp32s3` (HUB75 S3 LCD_CAM DMA + bring-up zlepseni)
 
 ### Zmeneno / opraveno

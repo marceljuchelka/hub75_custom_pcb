@@ -28,6 +28,14 @@
    - barevna hloubka
 3. Rozhodnout, jestli z toho bude novy hlavni HUB75 backend, nebo jen dalsi experiment v samostatne vetvi.
 
+### Aktualni technicky zaver
+- Driver uz nevypada jako hlavni problem. Matrix DMA backend je pro tenhle panel pouzitelny a stabilnejsi nez puvodni lokalni S3 backend.
+- Dalsi etapa uz neni "opravit DMA", ale "prepsat vykreslovaci vrstvu pro HUB75":
+  - novy font pro hodiny
+  - novy scroll renderer
+  - lepsi barevna strategie a kontrast
+  - oddeleni ladiciho pozadi od normalniho provozu
+
 ## HUB75 / ESP32-S3 - technicky checkpoint
 
 ### Kratky interni souhrn
