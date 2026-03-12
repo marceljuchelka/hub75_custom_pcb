@@ -10,6 +10,7 @@
 - test na realnem panelu ukazuje, ze pri tomto backendu uz neblika obraz pri `WiFi`
 - `menuconfig` je uklizeny tak, aby Matrix DMA byla hlavni volba teto vetve a legacy S3 driver byl jasne oddeleny
 - `sdkconfig.defaults` uz odpovida aktualne funkcni Matrix DMA konfiguraci
+- mapovani dostalo korekci X s wrap-around, ktera opravila bring-up obrazec bez ztraty posledniho sloupce
 
 ### Co je ted dulezite
 - aktualni vykreslovani HUB75 bezi pres externi `MatrixPanel_I2S_DMA`, ne pres puvodni `display_hub75_s3_parallel`

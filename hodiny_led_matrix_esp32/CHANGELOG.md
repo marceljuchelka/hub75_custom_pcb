@@ -22,6 +22,8 @@ Vsechny vyznamne zmeny projektu.
   - puvodni `ESP32-S3 parallel` je oznaceny jako `legacy`
   - Matrix DMA ma vlastni blok voleb pro `clock`, `latch blanking`, `clkphase`, `double buffer`, `color depth` a `min refresh`
 - `sdkconfig.defaults` je prepsany podle aktualne funkcni Matrix DMA konfigurace, aby slo projekt obnovit bez commitovani `sdkconfig`.
+- Matrix DMA adapter dostal korekci mapovani v ose X s wrap-around pres sirku panelu.
+  Duvod: bring-up obrazec byl systematicky posunuty o 1 sloupec a bez wrapu se ztracel posledni sloupec vpravo.
 
 ### Proc se to menilo
 - Puvodni `FULLSTREAM` backend pres `LCD_CAM i80+DMA` zustaval panel-specificky problemovy:

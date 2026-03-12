@@ -26,6 +26,10 @@
 #define CONFIG_HUB75_MATRIX_DMA_MIN_REFRESH 120
 #endif
 
+#ifndef CONFIG_HUB75_MATRIX_DMA_X_SHIFT
+#define CONFIG_HUB75_MATRIX_DMA_X_SHIFT 1
+#endif
+
 typedef struct {
     MatrixPanel_I2S_DMA *panel;
     uint8_t initialized;
@@ -52,7 +56,17 @@ static int display_hub75_matrix_dma_map_x(int16_t x) {
 #if defined(CONFIG_DISPLAY_VIEW_FLIP_X) && CONFIG_DISPLAY_VIEW_FLIP_X
     mapped = (DISPLAY_VIEW_WIDTH_PX - 1) - mapped;
 #endif
-    return mapped + DISPLAY_VIEW_OFFSET_X;
+    // Tato korekce je az na fyzicke vrstve panelu. Resi pripad,
+    // kdy Matrix DMA backend posouva obraz o pevny pocet sloupcu.
+    // Delame wrap pres sirku panelu, aby se neztratil posledni sloupec.
+    mapped += DISPLAY_VIEW_OFFSET_X + CONFIG_HUB75_MATRIX_DMA_X_SHIFT;
+    while (mapped < 0) {
+        mapped += DISPLAY_PANEL_WIDTH_PX;
+    }
+    while (mapped >= DISPLAY_PANEL_WIDTH_PX) {
+        mapped -= DISPLAY_PANEL_WIDTH_PX;
+    }
+    return mapped;
 }
 
 static int display_hub75_matrix_dma_map_y(int16_t y) {
@@ -148,10 +162,11 @@ extern "C" esp_err_t display_hub75_matrix_dma_init(void) {
     display_hub75_matrix_dma_clear();
     display_hub75_matrix_dma_render();
 
-    ESP_LOGI(TAG, "init done panel=%dx%d viewport=%dx%d@(%d,%d) dbl=%u latblk=%u clkphase=%u depth=%u refresh=%u",
+    ESP_LOGI(TAG, "init done panel=%dx%d viewport=%dx%d@(%d,%d) xshift=%d dbl=%u latblk=%u clkphase=%u depth=%u refresh=%u",
         DISPLAY_PANEL_WIDTH_PX, DISPLAY_PANEL_HEIGHT_PX,
         DISPLAY_VIEW_WIDTH_PX, DISPLAY_VIEW_HEIGHT_PX,
         DISPLAY_VIEW_OFFSET_X, DISPLAY_VIEW_OFFSET_Y,
+        CONFIG_HUB75_MATRIX_DMA_X_SHIFT,
         (unsigned)s_matrix_dma.double_buffer,
         (unsigned)CONFIG_HUB75_MATRIX_DMA_LATCH_BLANKING,
         (unsigned)CONFIG_HUB75_MATRIX_DMA_CLK_PHASE,

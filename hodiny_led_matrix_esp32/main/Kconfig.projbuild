@@ -200,6 +200,15 @@ config HUB75_MATRIX_DMA_MIN_REFRESH
         Cilova minimalni obnovovaci frekvence predanych konfiguraci knihovne.
         Knihovna ji pouziva pri vypoctu BCM vah.
 
+config HUB75_MATRIX_DMA_X_SHIFT
+    int "Korekce mapovani v ose X"
+    default 1
+    range -4 4
+    help
+        Jemna korekce mapovani pro Matrix DMA backend.
+        Kladna hodnota posune vykresleni doprava, zaporna doleva.
+        Pouziva se pro panely, kde je obraz systematicky posunuty o jeden sloupec.
+
 endmenu
 
 menu "Volby legacy HUB75 S3 parallel"
