@@ -243,7 +243,7 @@ void vTaskTime_print(void *arg) {
 				//				ESP_LOGI(TAG, "datum: %s\n", buffer);
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 												    //				max7219_str_roll_date(1, buffer);
-					display_text_utf8_scroll_date(1, buffer);
+					display_text_utf8_scroll_date(4, buffer);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/
@@ -526,8 +526,9 @@ void app_main(void) {
 	ESP_LOGI("OTA", "fw name: %s", OTA_FW_NAME);
 
 	while (true) {
-		if (alarm_is_ringing()) {
+		if (alarm_is_ringing() || alarm_is_test_playing()) {
 			int64_t now_us = esp_timer_get_time();
+			bool alarm_test_active = alarm_is_test_playing() && !alarm_is_ringing();
 			if (!alarm_ui_active) {
 				alarm_ui_active = true;
 				alarm_banner_last_us = 0;
@@ -536,27 +537,32 @@ void app_main(void) {
 			if ((now_us - alarm_banner_last_us) > 3000000) {
 				uint8_t ah = 0, am = 0;
 				char alarm_label[32] = {0};
-				alarm_get_active_label(alarm_label, sizeof(alarm_label));
-				if (alarm_get_active_time(&ah, &am) == ESP_OK) {
-					if (alarm_label[0] != '\0') {
-						snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u %s", (unsigned)ah, (unsigned)am, alarm_label);
-					} else {
-						snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u", (unsigned)ah, (unsigned)am);
-					}
+				if (alarm_test_active) {
+					snprintf(buffer, sizeof(buffer), "BUDIK TEST");
 				} else {
-					if (alarm_label[0] != '\0') {
-						snprintf(buffer, sizeof(buffer), "BUDIK %s", alarm_label);
+					alarm_get_active_label(alarm_label, sizeof(alarm_label));
+					if (alarm_get_active_time(&ah, &am) == ESP_OK) {
+						if (alarm_label[0] != '\0') {
+							snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u %s", (unsigned)ah, (unsigned)am, alarm_label);
+						} else {
+							snprintf(buffer, sizeof(buffer), "BUDIK %02u:%02u", (unsigned)ah, (unsigned)am);
+						}
 					} else {
-						snprintf(buffer, sizeof(buffer), "BUDIK");
+						if (alarm_label[0] != '\0') {
+							snprintf(buffer, sizeof(buffer), "BUDIK %s", alarm_label);
+						} else {
+							snprintf(buffer, sizeof(buffer), "BUDIK");
+						}
 					}
 				}
-					display_text_utf8_scroll(1, buffer, 1, 50, 3);
+					display_text_utf8_scroll(4, buffer, 1, 50, 3);
 				alarm_banner_last_us = now_us;
 			}
 
 			EventBits_t bits = xEventGroupGetBits(xEventStatusHandle);
 			if (bits & (uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_5s))) {
 				alarm_request_stop();
+				alarm_request_test_stop();
 				xEventGroupClearBits(xEventStatusHandle,
 				    uxSetFlag(flag_switch_1_1s) | uxSetFlag(flag_switch_2_1s) | uxSetFlag(flag_switch_1_5s) | uxSetFlag(flag_switch_2_5s));
 			}

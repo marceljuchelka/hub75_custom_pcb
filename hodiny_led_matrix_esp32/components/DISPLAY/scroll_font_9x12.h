@@ -1,0 +1,23 @@
+#ifndef DISPLAY_SCROLL_FONT_9X12_H_
+#define DISPLAY_SCROLL_FONT_9X12_H_
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define DISPLAY_SCROLL_FONT_9X12_FIRST_CHAR 33
+#define DISPLAY_SCROLL_FONT_9X12_LAST_CHAR  129
+#define DISPLAY_SCROLL_FONT_9X12_WIDTH      9
+#define DISPLAY_SCROLL_FONT_9X12_HEIGHT     12
+#define DISPLAY_SCROLL_FONT_9X12_BYTES_PER_ROW 2
+#define DISPLAY_SCROLL_FONT_9X12_BYTES_PER_GLYPH (DISPLAY_SCROLL_FONT_9X12_HEIGHT * DISPLAY_SCROLL_FONT_9X12_BYTES_PER_ROW)
+
+extern const uint8_t scroll_9x129x12[];
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

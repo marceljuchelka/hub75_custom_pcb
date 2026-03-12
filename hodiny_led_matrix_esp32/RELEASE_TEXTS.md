@@ -1,5 +1,24 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 / ESP32-S3 - render checkpoint s novym scroll fontem
+
+### Kratky interni souhrn
+- HUB75 render pipeline uz bezi pres novy framebuffer a scene vrstvu, ne jen primym kreslenim do backendu
+- scroll text byl predelan na bitmap buffer misto puvodniho prekreslovani frame po frame
+- pro scroll je novy font `fixedisk 9x12`
+- budik uz pouziva UTF-8 scroll, takze je mozne realne testovat CZ texty pri zvoneni
+- webovy test melodie umi zobrazit `BUDIK TEST`, aby se dal ladit alarm banner i bez cekani na realny alarm
+
+### Co je ted dulezite
+- low-level Matrix DMA backend zustava funkcni zaklad; zmeny se soustredily na vrstvu vykreslovani
+- novy `fixedisk` font vypada na panelu lepe nez puvodni drobny text a je vhodny jako smer pro dalsi ladeni
+- UTF-8 parser a skladana diakritika zustaly zachovane, ale diakritika na HUB75 jeste neni finalne doladena
+
+### Na co navazat
+1. Doresit finalni geometrii diakritiky pro novy scroll font.
+2. Prevest dalsi textove call sites na UTF-8 tam, kde ma byt podporena cestina.
+3. Navrhnout samostatny velky clock font pro `64x16`.
+
 ## HUB75 / ESP32-S3 - Matrix DMA eval
 
 ### Kratky interni souhrn

@@ -2,6 +2,47 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (render vrstva, framebuffer, novy scroll font)
+
+### Zmeneno / pridano
+- `DISPLAY` vrstva uz nepripravuje frame primo do fyzickeho backendu, ale pres novy logicky framebuffer:
+  - `display_framebuffer.c/.h`
+  - `display_palette.c/.h`
+  - `display_scene.c/.h`
+  - `display_renderer_clock.c/.h`
+- `display.c` bylo upraveno tak, aby HUB75 hodiny bezely pres framebuffer + scene + clock renderer.
+- `display_hub75_matrix_dma.cpp` uz nebarvi body natvrdo v adapteru, ale pouziva sdilenou paletu.
+- Scroll uz neni kreslen stylem "prekreslit cely text v kazdem frame", ale nad pomocnym bitmap bufferem v `display_text.c`.
+- Do `DISPLAY` vrstvy byl napojen novy scroll font `fixedisk 9x12`:
+  - zdrojovy AVR export je ulozeny jako `scroll_font_fixedisk_9x12.c`
+  - pro build je vytvorena cista ESP-IDF kopie `scroll_font_fixedisk_9x12_idf.c`
+  - hlavicka `scroll_font_fixedisk_9x12.h` zavadí explicitni pojmenovani `FIXEDISK`
+- Budikovy banner byl prepojen na UTF-8 scroll (`display_text_utf8_scroll()`), aby slo realne testovat novy font i CZ text v rezimu budiku.
+- Pri webovem testu melodie se na panelu zobrazi `BUDIK TEST`, aby slo render budiku ladit i bez cekani na realne zazvoneni.
+
+### Proc se to menilo
+- Matrix DMA backend se ukazal jako dostatecne stabilni low-level vrstva, takze dalsi prace se presunula do vykreslovaci vrstvy.
+- Puvodni textovy renderer byl porad svazany s `MAX7219` stylem a blokujicim prekreslovanim po framech.
+- Pro `64x16` viewport bylo potreba oddelit:
+  - driver / refresh
+  - render pipeline
+  - font a scroll logiku
+
+### Aktualni stav / omezeni
+- Hodiny i scroll bezi pres novou framebufferovou pipeline a na HW se overilo, ze render vrstva opravdu bezi nad Matrix DMA backendem.
+- `fixedisk` font je na panelu citelnejsi nez puvodni drobny font a je pouzitelny jako novy smer pro scroll.
+- UTF-8 dekoder a skladani diakritiky v `display_text.c` zustava zachovane, ale diakritika na HUB75 panelu zatim neni finalne doladena:
+  - narazi se na konflikt mezi horni rezervou pro hacek/carku a spodnimi ocasky znaku
+  - aktualni commit je checkpoint funkcniho fontu a rendereru, ne finalni typograficke reseni
+- `sdkconfig` nebyl zamerne zahrnut do tohoto checkpointu, aby se nedotkla konfigurace bez explicitniho zadani.
+
+### Na co navazat
+- Dodelat finalni geometrii diakritiky pro HUB75 scroll:
+  - bud upravou fontu do boxu `9x16` s horni rezervou
+  - nebo cistsim usazenim glyphu + diakritiky v rendereru
+- Postupne prevest dalsi scroll call sites v aplikaci z ASCII varianty na UTF-8 tam, kde se ma zobrazovat text s diakritikou.
+- Po stabilizaci scrollu navrhnout samostatny velky font pro hodiny.
+
 ## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (eval externi HUB75 DMA knihovny)
 
 ### Zmeneno / pridano

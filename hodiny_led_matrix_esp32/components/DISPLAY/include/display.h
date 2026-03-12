@@ -63,6 +63,7 @@ void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay
 void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
 void display_text_utf8_scroll_date(int16_t y, const char *text);
 void display_char4x8(int8_t x, int8_t y, uint8_t character);
+void display_char4x8_color(int16_t x, int16_t y, uint8_t character, uint8_t color);
 void display_time_anim_vertical(uint8_t hh, uint8_t mm, uint8_t ss);
 void display_full_time_show_anim(display_time_t *time_anim);
 

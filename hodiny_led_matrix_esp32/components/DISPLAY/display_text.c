@@ -1,29 +1,135 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "display.h"
 #include "MY_MAX7219.h"
 #include "../../main/main.h"
+#include "display_palette.h"
+#include "scroll_font_fixedisk_9x12.h"
+#include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define CHAR_OFFSET 6
+#define CHAR_OFFSET (DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH + 1)
+#define DISPLAY_TEXT_DIAK_TOP_ROWS 4
+#define DISPLAY_TEXT_BITMAP_HEIGHT (DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT + DISPLAY_TEXT_DIAK_TOP_ROWS)
+
+typedef struct {
+    uint8_t *pixels;
+    int16_t width;
+    int16_t height;
+} display_text_bitmap_t;
+
+static int display_text_font_get_index(uint8_t ascii) {
+    if (ascii < DISPLAY_SCROLL_FONT_FIXEDISK_FIRST_CHAR || ascii > DISPLAY_SCROLL_FONT_FIXEDISK_LAST_CHAR) {
+        return -1;
+    }
+    return (int)(ascii - DISPLAY_SCROLL_FONT_FIXEDISK_FIRST_CHAR);
+}
+
+static uint16_t display_text_font_get_row(uint8_t ascii, uint8_t row) {
+    int index = display_text_font_get_index(ascii);
+    if (index < 0 || row >= DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT) {
+        return 0;
+    }
+
+    size_t base = ((size_t)index * DISPLAY_SCROLL_FONT_FIXEDISK_BYTES_PER_GLYPH) + ((size_t)row * DISPLAY_SCROLL_FONT_FIXEDISK_BYTES_PER_ROW);
+    return (uint16_t)fixedisk9x12[base] | ((uint16_t)fixedisk9x12[base + 1] << 8);
+}
 
 static void display_draw_char4x8_impl(int16_t x, int16_t y, uint8_t character) {
+    display_char4x8_color(x, y, character, 1);
+}
+
+void display_char4x8_color(int16_t x, int16_t y, uint8_t character, uint8_t color) {
     if (character > 12) return;
     for (uint8_t col = 0; col < 4; col++) {
         uint8_t col_byte = stopky4x8[(character * 4) + col];
         for (uint8_t row = 0; row < 8; row++) {
-            display_pixel(x + col, y + row, (uint8_t)((col_byte >> row) & 0x01));
+            if ((col_byte >> row) & 0x01) {
+                display_pixel(x + col, y + row, color);
+            }
         }
     }
 }
 
-static void display_draw_char5x5_diak_impl(int16_t x, int16_t y, uint8_t num, uint8_t diak) {
-    for (uint8_t col = 0; col < 5; col++) {
-        uint8_t col_byte = square5x8_diak[num * 5 + col];
-        if (diak) col_byte |= (uint8_t)(diakritiky[diak][col] >> 1);
-        for (uint8_t row = 0; row < 7; row++) {
-            display_pixel(x + col, y + row, (uint8_t)((col_byte >> row) & 0x01));
+static inline void display_text_bitmap_pixel(display_text_bitmap_t *bitmap, int16_t x, int16_t y, uint8_t color) {
+    if (!bitmap || !bitmap->pixels) return;
+    if (x < 0 || y < 0) return;
+    if (x >= bitmap->width || y >= bitmap->height) return;
+    bitmap->pixels[((size_t)y * (size_t)bitmap->width) + (size_t)x] = color;
+}
+
+static display_text_bitmap_t display_text_bitmap_alloc(int16_t width, int16_t height) {
+    display_text_bitmap_t bitmap = {0};
+    if (width <= 0 || height <= 0) {
+        return bitmap;
+    }
+
+    size_t size = (size_t)width * (size_t)height;
+    bitmap.pixels = (uint8_t *)heap_caps_calloc(size, sizeof(uint8_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!bitmap.pixels) {
+        bitmap.pixels = (uint8_t *)heap_caps_calloc(size, sizeof(uint8_t), MALLOC_CAP_8BIT);
+    }
+    if (!bitmap.pixels) {
+        return bitmap;
+    }
+
+    bitmap.width = width;
+    bitmap.height = height;
+    return bitmap;
+}
+
+static void display_text_bitmap_free(display_text_bitmap_t *bitmap) {
+    if (!bitmap) return;
+    if (bitmap->pixels) {
+        free(bitmap->pixels);
+    }
+    bitmap->pixels = NULL;
+    bitmap->width = 0;
+    bitmap->height = 0;
+}
+
+static void display_text_bitmap_blit(const display_text_bitmap_t *bitmap, int16_t dst_x, int16_t dst_y) {
+    if (!bitmap || !bitmap->pixels) return;
+    for (int16_t y = 0; y < bitmap->height; y++) {
+        for (int16_t x = 0; x < bitmap->width; x++) {
+            uint8_t color = bitmap->pixels[((size_t)y * (size_t)bitmap->width) + (size_t)x];
+            if (color) {
+                display_pixel(dst_x + x, dst_y + y, color);
+            }
+        }
+    }
+}
+
+static void display_text_bitmap_draw_char5x5_diak(display_text_bitmap_t *bitmap, int16_t x, int16_t y, uint8_t num, uint8_t diak, uint8_t color) {
+    if (!bitmap || !bitmap->pixels) return;
+    uint8_t ascii = (uint8_t)(num + 32U);
+    int glyph_index = display_text_font_get_index(ascii);
+    int16_t glyph_y = (int16_t)(y + DISPLAY_TEXT_DIAK_TOP_ROWS);
+    if (glyph_index < 0) {
+        return;
+    }
+
+    for (uint8_t row = 0; row < DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT; row++) {
+        uint16_t row_bits = display_text_font_get_row(ascii, row);
+        for (uint8_t col = 0; col < DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH; col++) {
+            if ((row_bits >> col) & 0x01) {
+                uint8_t dst_row = (uint8_t)(DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT - 1U - row);
+                display_text_bitmap_pixel(bitmap, x + col, glyph_y + dst_row, color);
+            }
+        }
+    }
+
+    if (diak) {
+        // Diakritika se kresli do horni rezervy nad glyph, aby se neorezala.
+        for (uint8_t col = 0; col < 5; col++) {
+            uint8_t diak_bits = (uint8_t)(diakritiky[diak][col] >> 1);
+            for (uint8_t row = 0; row < 4; row++) {
+                if ((diak_bits >> row) & 0x01) {
+                    display_text_bitmap_pixel(bitmap, x + 2 + col, y + row, color);
+                }
+            }
         }
     }
 }
@@ -42,27 +148,6 @@ static utf8_cz_char_t decode_utf8_cz_char_impl(const char **str) {
         uint16_t code = (uint16_t)(((s[0] & 0x1F) << 6) | (s[1] & 0x3F));
         *str += 2;
         switch (code) {
-            case 0x00E1: out = (utf8_cz_char_t){'a', DIAC_CARKA}; break;
-            case 0x00E9: out = (utf8_cz_char_t){'e', DIAC_CARKA}; break;
-            case 0x00ED: out = (utf8_cz_char_t){'i', DIAC_CARKA}; break;
-            case 0x00F3: out = (utf8_cz_char_t){'o', DIAC_CARKA}; break;
-            case 0x00FA: out = (utf8_cz_char_t){'u', DIAC_CARKA}; break;
-            case 0x00FD: out = (utf8_cz_char_t){'y', DIAC_CARKA}; break;
-            case 0x00C1: out = (utf8_cz_char_t){'A', DIAC_CARKA}; break;
-            case 0x00C9: out = (utf8_cz_char_t){'E', DIAC_CARKA}; break;
-            case 0x00CD: out = (utf8_cz_char_t){'I', DIAC_CARKA}; break;
-            case 0x00D3: out = (utf8_cz_char_t){'O', DIAC_CARKA}; break;
-            case 0x00DA: out = (utf8_cz_char_t){'U', DIAC_CARKA}; break;
-            case 0x00DD: out = (utf8_cz_char_t){'Y', DIAC_CARKA}; break;
-            default: break;
-        }
-        return out;
-    }
-
-    if ((s[0] & 0xF0) == 0xE0 && s[1] && s[2]) {
-        uint16_t code = (uint16_t)(((s[0] & 0x0F) << 12) | ((s[1] & 0x3F) << 6) | (s[2] & 0x3F));
-        *str += 3;
-        switch (code) {
             case 0x010D: out = (utf8_cz_char_t){'c', DIAC_HACEK}; break;
             case 0x010F: out = (utf8_cz_char_t){'d', DIAC_HACEK}; break;
             case 0x011B: out = (utf8_cz_char_t){'e', DIAC_HACEK}; break;
@@ -71,6 +156,12 @@ static utf8_cz_char_t decode_utf8_cz_char_impl(const char **str) {
             case 0x0161: out = (utf8_cz_char_t){'s', DIAC_HACEK}; break;
             case 0x0165: out = (utf8_cz_char_t){'t', DIAC_HACEK}; break;
             case 0x017E: out = (utf8_cz_char_t){'z', DIAC_HACEK}; break;
+            case 0x00E1: out = (utf8_cz_char_t){'a', DIAC_CARKA}; break;
+            case 0x00E9: out = (utf8_cz_char_t){'e', DIAC_CARKA}; break;
+            case 0x00ED: out = (utf8_cz_char_t){'i', DIAC_CARKA}; break;
+            case 0x00F3: out = (utf8_cz_char_t){'o', DIAC_CARKA}; break;
+            case 0x00FA: out = (utf8_cz_char_t){'u', DIAC_CARKA}; break;
+            case 0x00FD: out = (utf8_cz_char_t){'y', DIAC_CARKA}; break;
             case 0x016F: out = (utf8_cz_char_t){'u', DIAC_KROUZEK}; break;
             case 0x013E: out = (utf8_cz_char_t){'l', DIAC_MEKCEN_L}; break;
             case 0x0155: out = (utf8_cz_char_t){'r', DIAC_CARKA}; break;
@@ -83,6 +174,12 @@ static utf8_cz_char_t decode_utf8_cz_char_impl(const char **str) {
             case 0x0160: out = (utf8_cz_char_t){'S', DIAC_HACEK}; break;
             case 0x0164: out = (utf8_cz_char_t){'T', DIAC_HACEK}; break;
             case 0x017D: out = (utf8_cz_char_t){'Z', DIAC_HACEK}; break;
+            case 0x00C1: out = (utf8_cz_char_t){'A', DIAC_CARKA}; break;
+            case 0x00C9: out = (utf8_cz_char_t){'E', DIAC_CARKA}; break;
+            case 0x00CD: out = (utf8_cz_char_t){'I', DIAC_CARKA}; break;
+            case 0x00D3: out = (utf8_cz_char_t){'O', DIAC_CARKA}; break;
+            case 0x00DA: out = (utf8_cz_char_t){'U', DIAC_CARKA}; break;
+            case 0x00DD: out = (utf8_cz_char_t){'Y', DIAC_CARKA}; break;
             case 0x016E: out = (utf8_cz_char_t){'U', DIAC_KROUZEK}; break;
             case 0x013D: out = (utf8_cz_char_t){'L', DIAC_MEKCEN_L}; break;
             case 0x0154: out = (utf8_cz_char_t){'R', DIAC_CARKA}; break;
@@ -105,51 +202,43 @@ static int16_t display_count_utf8_chars(const char *str) {
     return count;
 }
 
-void display_text(int16_t x, int16_t y, char *text) {
-    int16_t xx = x;
+static display_text_bitmap_t display_text_bitmap_from_ascii(const char *text, uint8_t color) {
     int16_t len = (int16_t)strlen(text);
-    int16_t i = len;
-    while (i) {
-        display_draw_char5x5_diak_impl(xx, y, (uint8_t)(text[len - (i--)] - 32), DIAC_NONE);
-        xx += CHAR_OFFSET;
+    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(len * CHAR_OFFSET), DISPLAY_TEXT_BITMAP_HEIGHT);
+    if (!bitmap.pixels) return bitmap;
+
+    int16_t x = 0;
+    for (int16_t i = 0; i < len; i++) {
+        uint8_t c = (uint8_t)text[i];
+        if (c >= 32 && c <= 127) {
+            display_text_bitmap_draw_char5x5_diak(&bitmap, x, 0, (uint8_t)(c - 32), DIAC_NONE, color);
+        }
+        x += CHAR_OFFSET;
     }
+    return bitmap;
 }
 
-void display_text_utf8(int16_t x, int16_t y, const char *text) {
+static display_text_bitmap_t display_text_bitmap_from_utf8(const char *text, uint8_t color) {
+    int16_t count = display_count_utf8_chars(text);
+    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(count * CHAR_OFFSET), DISPLAY_TEXT_BITMAP_HEIGHT);
+    if (!bitmap.pixels) return bitmap;
+
+    int16_t x = 0;
     while (*text) {
         utf8_cz_char_t znak = decode_utf8_cz_char_impl(&text);
         if (znak.base_ascii >= 32 && znak.base_ascii <= 127) {
-            display_draw_char5x5_diak_impl(x, y, (uint8_t)(znak.base_ascii - 32), znak.diakritika);
+            display_text_bitmap_draw_char5x5_diak(&bitmap, x, 0, (uint8_t)(znak.base_ascii - 32), znak.diakritika, color);
             x += CHAR_OFFSET;
         }
     }
+    return bitmap;
 }
 
-void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
-    int16_t len_px = 0 - ((int16_t)strlen(text) * CHAR_OFFSET);
+static void display_text_scroll_bitmap(int16_t y, const display_text_bitmap_t *bitmap, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
+    int16_t len_px = 0 - (bitmap ? bitmap->width : 0);
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
         display_prepare_frame();
-        display_text(pixel_x, y, text);
-        if (pixel_x > 0) vTaskDelay(incoming);
-        if (pixel_x == 0) vTaskDelay(stay);
-        if (pixel_x < 0) vTaskDelay(outgoing);
-        display_render();
-    }
-}
-
-void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
-    int16_t len_px = 0 - (display_count_utf8_chars(text) * CHAR_OFFSET);
-    for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
-        display_prepare_frame();
-        const char *p = text;
-        int16_t x = pixel_x;
-        while (*p) {
-            utf8_cz_char_t znak = decode_utf8_cz_char_impl(&p);
-            if (znak.base_ascii >= 32 && znak.base_ascii <= 127) {
-                display_draw_char5x5_diak_impl(x, y, (uint8_t)(znak.base_ascii - 32), znak.diakritika);
-                x += CHAR_OFFSET;
-            }
-        }
+        display_text_bitmap_blit(bitmap, pixel_x, (int16_t)(y - DISPLAY_TEXT_DIAK_TOP_ROWS));
         if (pixel_x > 0) vTaskDelay(incoming);
         else if (pixel_x == 0) vTaskDelay(stay);
         else vTaskDelay(outgoing);
@@ -157,27 +246,37 @@ void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, ui
     }
 }
 
+void display_text(int16_t x, int16_t y, char *text) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_ascii(text, DISPLAY_COLOR_WHITE);
+    display_text_bitmap_blit(&bitmap, x, (int16_t)(y - DISPLAY_TEXT_DIAK_TOP_ROWS));
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8(int16_t x, int16_t y, const char *text) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
+    display_text_bitmap_blit(&bitmap, x, (int16_t)(y - DISPLAY_TEXT_DIAK_TOP_ROWS));
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_ascii(text, DISPLAY_COLOR_WHITE);
+    display_text_scroll_bitmap(y, &bitmap, incoming, stay, outgoing);
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
+    display_text_scroll_bitmap(y, &bitmap, incoming, stay, outgoing);
+    display_text_bitmap_free(&bitmap);
+}
+
 void display_text_utf8_scroll_date(int16_t y, const char *text) {
     uint16_t stay = registry.scroll_speed;
     if (stay < 50) stay = 50;
     if (stay > 300) stay = 300;
-    int16_t len_px = 0 - (display_count_utf8_chars(text) * CHAR_OFFSET);
-    for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
-        display_prepare_frame();
-        const char *p = text;
-        int16_t x = pixel_x;
-        while (*p) {
-            utf8_cz_char_t znak = decode_utf8_cz_char_impl(&p);
-            if (znak.base_ascii >= 32 && znak.base_ascii <= 127) {
-                display_draw_char5x5_diak_impl(x, y, (uint8_t)(znak.base_ascii - 32), znak.diakritika);
-                x += CHAR_OFFSET;
-            }
-        }
-        if (pixel_x > 0) vTaskDelay(2);
-        else if (pixel_x == 0) vTaskDelay(stay);
-        else vTaskDelay(3);
-        display_render();
-    }
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
+    display_text_scroll_bitmap(y, &bitmap, 2, stay, 3);
+    display_text_bitmap_free(&bitmap);
 }
 
 void display_char4x8(int8_t x, int8_t y, uint8_t character) {

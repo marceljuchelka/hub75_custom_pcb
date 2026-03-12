@@ -2,6 +2,7 @@
 
 #include "display.h"
 #include "display_hub75_matrix_dma.h"
+#include "display_palette.h"
 
 #include "ESP32-HUB75-MatrixPanel-I2S-DMA.h"
 #include "esp_log.h"
@@ -78,32 +79,7 @@ static int display_hub75_matrix_dma_map_y(int16_t y) {
 }
 
 static void display_hub75_matrix_dma_color_from_point(uint8_t point, uint8_t *r, uint8_t *g, uint8_t *b) {
-    uint8_t rr = 0;
-    uint8_t gg = 0;
-    uint8_t bb = 0;
-
-    switch (point) {
-        case 1:
-            rr = 255;
-            gg = 255;
-            bb = 255;
-            break;
-        case 2:
-            rr = 255;
-            break;
-        case 3:
-            bb = 255;
-            break;
-        case 4:
-            gg = 255;
-            break;
-        default:
-            break;
-    }
-
-    *r = rr;
-    *g = gg;
-    *b = bb;
+    display_palette_color_to_rgb(point, r, g, b);
 }
 
 extern "C" esp_err_t display_hub75_matrix_dma_init(void) {
