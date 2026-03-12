@@ -128,18 +128,19 @@ void display_text_utf8(int16_t x, int16_t y, const char *text) {
 void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
     int16_t len_px = 0 - ((int16_t)strlen(text) * CHAR_OFFSET);
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
+        display_prepare_frame();
         display_text(pixel_x, y, text);
         if (pixel_x > 0) vTaskDelay(incoming);
         if (pixel_x == 0) vTaskDelay(stay);
         if (pixel_x < 0) vTaskDelay(outgoing);
         display_render();
-        display_clear();
     }
 }
 
 void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
     int16_t len_px = 0 - (display_count_utf8_chars(text) * CHAR_OFFSET);
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
+        display_prepare_frame();
         const char *p = text;
         int16_t x = pixel_x;
         while (*p) {
@@ -153,7 +154,6 @@ void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, ui
         else if (pixel_x == 0) vTaskDelay(stay);
         else vTaskDelay(outgoing);
         display_render();
-        display_clear();
     }
 }
 
@@ -163,6 +163,7 @@ void display_text_utf8_scroll_date(int16_t y, const char *text) {
     if (stay > 300) stay = 300;
     int16_t len_px = 0 - (display_count_utf8_chars(text) * CHAR_OFFSET);
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
+        display_prepare_frame();
         const char *p = text;
         int16_t x = pixel_x;
         while (*p) {
@@ -176,7 +177,6 @@ void display_text_utf8_scroll_date(int16_t y, const char *text) {
         else if (pixel_x == 0) vTaskDelay(stay);
         else vTaskDelay(3);
         display_render();
-        display_clear();
     }
 }
 

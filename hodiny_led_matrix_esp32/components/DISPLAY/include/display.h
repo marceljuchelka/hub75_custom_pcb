@@ -56,6 +56,7 @@ void display_render(void);
 void display_pixel(int16_t x, int16_t y, uint8_t point);
 void display_set_brightness(uint8_t value);
 void display_set_percent(uint8_t percent);
+void display_prepare_frame(void);
 void display_text(int16_t x, int16_t y, char *text);
 void display_text_utf8(int16_t x, int16_t y, const char *text);
 void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);

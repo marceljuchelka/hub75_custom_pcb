@@ -1,5 +1,29 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 / ESP32-S3 - Matrix DMA eval
+
+### Kratky interni souhrn
+- zalozena experiment vetva `hodiny_hub75_matrix_dma_eval`
+- do projektu je pridana knihovna `ESP32-HUB75-MatrixPanel-DMA`
+- je vytvoren adapter pod stavajici `DISPLAY` vrstvu, aby aplikace nemusela menit API
+- build vendor knihovny je upraven pro cisty `ESP-IDF` bez `arduino` / `Adafruit-GFX`
+- test na realnem panelu ukazuje, ze pri tomto backendu uz neblika obraz pri `WiFi`
+
+### Co je ted dulezite
+- aktualni vykreslovani HUB75 bezi pres externi `MatrixPanel_I2S_DMA`, ne pres puvodni `display_hub75_s3_parallel`
+- orientace se porad ridi pres `DISPLAY_VIEW_FLIP_X/FLIP_Y`
+- cervene ladici pozadi bylo vratene pod cas i rolovany text
+- pri rolovani jsou zatim videt tecky pred textem, takze bude potreba doladit parametry knihovny
+
+### Na co navazat
+1. Overit, ze stabilita pri `WiFi` plati i pri delsim provozu.
+2. Doladit artefakty pred rolovanym textem:
+   - `latch blanking`
+   - `clkphase`
+   - `double buffer`
+   - barevna hloubka
+3. Rozhodnout, jestli z toho bude novy hlavni HUB75 backend, nebo jen dalsi experiment v samostatne vetvi.
+
 ## HUB75 / ESP32-S3 - technicky checkpoint
 
 ### Kratky interni souhrn

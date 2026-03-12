@@ -2,6 +2,36 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (eval externi HUB75 DMA knihovny)
+
+### Zmeneno / pridano
+- Zalozena experiment vetva `hodiny_hub75_matrix_dma_eval` pro oddelene otestovani externi HUB75 DMA knihovny bez dalsiho rozkopavani puvodniho S3 backendu.
+- Do projektu je pridana vendor komponenta `ESP32-HUB75-MatrixPanel-DMA`.
+- Vendor komponenta je upravena pro cisty `ESP-IDF` build bez `arduino` a `Adafruit-GFX` (`NO_GFX` rezim).
+- V `DISPLAY` vrstve je pridany novy adapter `display_hub75_matrix_dma.cpp/.h`, ktery obaluje `MatrixPanel_I2S_DMA` a napojuje ho na existujici API:
+  - `init`
+  - `clear`
+  - `pixel`
+  - `render`
+  - `set_brightness`
+  - `set_percent`
+- Pri `CONFIG_HUB75_IMPL_S3_PARALLEL` je HUB75 routovan do noveho `MATRIX_DMA` adapteru misto puvodniho `display_hub75_s3_parallel`.
+- Vratilo se cervene ladici pozadi pod cas a rolovany text pres sdilenou pripravu framu (`display_prepare_frame()`).
+
+### Proc se to menilo
+- Puvodni `FULLSTREAM` backend pres `LCD_CAM i80+DMA` zustaval panel-specificky problemovy:
+  - horni cervena linka
+  - artefakty na radcich
+  - horsi chovani pri ladeni timing edge-case
+- Externi DMA knihovna se ukazala jako rychly zpusob, jak overit, jestli je problem v nasem low-level driveru nebo v panelu / pristupu.
+- Prakticky vysledek prvniho testu: s Matrix DMA backendem zmizelo problikavani pri `WiFi` zatezi.
+
+### Aktualni stav / omezeni
+- Obraz bezi pres externi DMA backend, ne pres puvodni `display_hub75_s3_parallel.c`.
+- Orientace je ted resena pres stejne `DISPLAY_VIEW_FLIP_X/Y` mapovani jako v puvodni `DISPLAY` vrstve.
+- Pri rolovani se zatim objevuji tecky pred textem; to bude potreba doladit parametry knihovny (`latch blanking`, `clkphase`, `double buffer`, barevna hloubka).
+- Tato vetev je eval / experiment a zatim neslouzi jako definitivni nahrada puvodniho backendu.
+
 ## 2026-03-11 - `hodiny_hub75_esp32s3` (HUB75 S3 LCD_CAM DMA + bring-up zlepseni)
 
 ### Zmeneno / opraveno

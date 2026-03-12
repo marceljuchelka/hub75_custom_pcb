@@ -7,6 +7,23 @@
 
 #define DISPLAY_DIGIT_WIDTH 4
 #define DISPLAY_DIGIT_STEP  5
+#define DISPLAY_HUB75_BG_COLOR 2
+
+static void display_fill_background(uint8_t color) {
+    for (int16_t y = 0; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
+        for (int16_t x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
+            display_pixel(x, y, color);
+        }
+    }
+}
+
+void display_prepare_frame(void) {
+    display_clear();
+#if CONFIG_DISPLAY_BACKEND_HUB75
+    // Slabe cervene pozadi pomuze pri ladeni artefaktu a zustane pod casem i textem.
+    display_fill_background(DISPLAY_HUB75_BG_COLOR);
+#endif
+}
 
 static void display_draw_time_basic(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds) {
     uint8_t digits[6] = {
@@ -26,7 +43,7 @@ static void display_draw_time_basic(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t 
         x = 0;
     }
 
-    display_clear();
+    display_prepare_frame();
 
     display_char4x8(x, y, digits[0]);
     x += DISPLAY_DIGIT_STEP;
