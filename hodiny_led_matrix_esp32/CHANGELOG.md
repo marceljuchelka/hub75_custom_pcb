@@ -17,6 +17,11 @@ Vsechny vyznamne zmeny projektu.
   - `set_percent`
 - Pri `CONFIG_HUB75_IMPL_S3_PARALLEL` je HUB75 routovan do noveho `MATRIX_DMA` adapteru misto puvodniho `display_hub75_s3_parallel`.
 - Vratilo se cervene ladici pozadi pod cas a rolovany text pres sdilenou pripravu framu (`display_prepare_frame()`).
+- `menuconfig` je uklizeny pro tuto vetvu:
+  - nova explicitni volba `HUB75_IMPL_MATRIX_DMA`
+  - puvodni `ESP32-S3 parallel` je oznaceny jako `legacy`
+  - Matrix DMA ma vlastni blok voleb pro `clock`, `latch blanking`, `clkphase`, `double buffer`, `color depth` a `min refresh`
+- `sdkconfig.defaults` je prepsany podle aktualne funkcni Matrix DMA konfigurace, aby slo projekt obnovit bez commitovani `sdkconfig`.
 
 ### Proc se to menilo
 - Puvodni `FULLSTREAM` backend pres `LCD_CAM i80+DMA` zustaval panel-specificky problemovy:
@@ -30,6 +35,7 @@ Vsechny vyznamne zmeny projektu.
 - Obraz bezi pres externi DMA backend, ne pres puvodni `display_hub75_s3_parallel.c`.
 - Orientace je ted resena pres stejne `DISPLAY_VIEW_FLIP_X/Y` mapovani jako v puvodni `DISPLAY` vrstve.
 - Pri rolovani se zatim objevuji tecky pred textem; to bude potreba doladit parametry knihovny (`latch blanking`, `clkphase`, `double buffer`, barevna hloubka).
+- V `menuconfig` zustava vendor volba `Adafruit GFX`, ale pro tenhle projekt je zatim zamerne vypnuta, protoze render bezi pres vlastni `DISPLAY` vrstvu.
 - Tato vetev je eval / experiment a zatim neslouzi jako definitivni nahrada puvodniho backendu.
 
 ## 2026-03-11 - `hodiny_hub75_esp32s3` (HUB75 S3 LCD_CAM DMA + bring-up zlepseni)

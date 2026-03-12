@@ -6,6 +6,26 @@
 #include "ESP32-HUB75-MatrixPanel-I2S-DMA.h"
 #include "esp_log.h"
 
+#ifndef CONFIG_HUB75_MATRIX_DMA_LATCH_BLANKING
+#define CONFIG_HUB75_MATRIX_DMA_LATCH_BLANKING 2
+#endif
+
+#ifndef CONFIG_HUB75_MATRIX_DMA_CLK_PHASE
+#define CONFIG_HUB75_MATRIX_DMA_CLK_PHASE 1
+#endif
+
+#ifndef CONFIG_HUB75_MATRIX_DMA_DOUBLE_BUFFER
+#define CONFIG_HUB75_MATRIX_DMA_DOUBLE_BUFFER 1
+#endif
+
+#ifndef CONFIG_HUB75_MATRIX_DMA_COLOR_DEPTH
+#define CONFIG_HUB75_MATRIX_DMA_COLOR_DEPTH 6
+#endif
+
+#ifndef CONFIG_HUB75_MATRIX_DMA_MIN_REFRESH
+#define CONFIG_HUB75_MATRIX_DMA_MIN_REFRESH 120
+#endif
+
 typedef struct {
     MatrixPanel_I2S_DMA *panel;
     uint8_t initialized;
@@ -16,6 +36,16 @@ typedef struct {
 
 static display_hub75_matrix_dma_state_t s_matrix_dma;
 static const char *TAG = "HUB75_MATRIX_DMA";
+
+static HUB75_I2S_CFG::clk_speed display_hub75_matrix_dma_clock_cfg(void) {
+#if defined(CONFIG_HUB75_MATRIX_DMA_CLK_20MHZ) && CONFIG_HUB75_MATRIX_DMA_CLK_20MHZ
+    return HUB75_I2S_CFG::HZ_20M;
+#elif defined(CONFIG_HUB75_MATRIX_DMA_CLK_16MHZ) && CONFIG_HUB75_MATRIX_DMA_CLK_16MHZ
+    return HUB75_I2S_CFG::HZ_16M;
+#else
+    return HUB75_I2S_CFG::HZ_8M;
+#endif
+}
 
 static int display_hub75_matrix_dma_map_x(int16_t x) {
     int mapped = x;
@@ -89,12 +119,12 @@ extern "C" esp_err_t display_hub75_matrix_dma_init(void) {
         pins,
         HUB75_I2S_CFG::SHIFTREG,
         HUB75_I2S_CFG::TYPE_DIRECT,
-        true,
-        HUB75_I2S_CFG::HZ_8M,
-        2,
-        true,
-        120,
-        6
+        CONFIG_HUB75_MATRIX_DMA_DOUBLE_BUFFER,
+        display_hub75_matrix_dma_clock_cfg(),
+        CONFIG_HUB75_MATRIX_DMA_LATCH_BLANKING,
+        CONFIG_HUB75_MATRIX_DMA_CLK_PHASE,
+        CONFIG_HUB75_MATRIX_DMA_MIN_REFRESH,
+        CONFIG_HUB75_MATRIX_DMA_COLOR_DEPTH
     );
 
     s_matrix_dma.panel = new MatrixPanel_I2S_DMA(cfg);
@@ -110,16 +140,23 @@ extern "C" esp_err_t display_hub75_matrix_dma_init(void) {
         return ESP_FAIL;
     }
 
-    s_matrix_dma.double_buffer = 1;
+    // Double buffer nechavame ridit z menuconfig, at se da ladit tearing
+    // bez zasahu do adapteru.
+    s_matrix_dma.double_buffer = CONFIG_HUB75_MATRIX_DMA_DOUBLE_BUFFER ? 1U : 0U;
     s_matrix_dma.initialized = 1;
     display_hub75_matrix_dma_set_brightness(64);
     display_hub75_matrix_dma_clear();
     display_hub75_matrix_dma_render();
 
-    ESP_LOGI(TAG, "init done panel=%dx%d viewport=%dx%d@(%d,%d)",
+    ESP_LOGI(TAG, "init done panel=%dx%d viewport=%dx%d@(%d,%d) dbl=%u latblk=%u clkphase=%u depth=%u refresh=%u",
         DISPLAY_PANEL_WIDTH_PX, DISPLAY_PANEL_HEIGHT_PX,
         DISPLAY_VIEW_WIDTH_PX, DISPLAY_VIEW_HEIGHT_PX,
-        DISPLAY_VIEW_OFFSET_X, DISPLAY_VIEW_OFFSET_Y);
+        DISPLAY_VIEW_OFFSET_X, DISPLAY_VIEW_OFFSET_Y,
+        (unsigned)s_matrix_dma.double_buffer,
+        (unsigned)CONFIG_HUB75_MATRIX_DMA_LATCH_BLANKING,
+        (unsigned)CONFIG_HUB75_MATRIX_DMA_CLK_PHASE,
+        (unsigned)CONFIG_HUB75_MATRIX_DMA_COLOR_DEPTH,
+        (unsigned)CONFIG_HUB75_MATRIX_DMA_MIN_REFRESH);
     return ESP_OK;
 }
 

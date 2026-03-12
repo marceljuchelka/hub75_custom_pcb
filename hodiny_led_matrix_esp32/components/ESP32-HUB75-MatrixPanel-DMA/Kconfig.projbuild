@@ -1,9 +1,11 @@
-menu "ESP32 HUB75 Configuration"
+menu "Konfigurace ESP32 HUB75 knihovny"
 
   config ESP32_HUB75_USE_GFX
-      bool "Use Adafruit GFX library."
+      bool "Pouzit knihovnu Adafruit GFX"
       default n
       help
-          This option enables use of the Adafruit GFX library using the `Adafruit-GFX-Library` component.
+          Zapne API knihovny Adafruit GFX nad vendor HUB75 knihovnou.
+          V tomto projektu je aktualne backend napojeny pres vlastni DISPLAY vrstvu,
+          takze tato volba neni pro bezny provoz nutna.
 
 endmenu

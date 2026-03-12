@@ -8,12 +8,15 @@
 - je vytvoren adapter pod stavajici `DISPLAY` vrstvu, aby aplikace nemusela menit API
 - build vendor knihovny je upraven pro cisty `ESP-IDF` bez `arduino` / `Adafruit-GFX`
 - test na realnem panelu ukazuje, ze pri tomto backendu uz neblika obraz pri `WiFi`
+- `menuconfig` je uklizeny tak, aby Matrix DMA byla hlavni volba teto vetve a legacy S3 driver byl jasne oddeleny
+- `sdkconfig.defaults` uz odpovida aktualne funkcni Matrix DMA konfiguraci
 
 ### Co je ted dulezite
 - aktualni vykreslovani HUB75 bezi pres externi `MatrixPanel_I2S_DMA`, ne pres puvodni `display_hub75_s3_parallel`
 - orientace se porad ridi pres `DISPLAY_VIEW_FLIP_X/FLIP_Y`
 - cervene ladici pozadi bylo vratene pod cas i rolovany text
 - pri rolovani jsou zatim videt tecky pred textem, takze bude potreba doladit parametry knihovny
+- vendor volba `Adafruit GFX` zustava vypnuta, protoze projekt aktualne kresli pres vlastni `DISPLAY` vrstvu
 
 ### Na co navazat
 1. Overit, ze stabilita pri `WiFi` plati i pri delsim provozu.

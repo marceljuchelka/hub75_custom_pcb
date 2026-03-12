@@ -1,24 +1,24 @@
 menu "Clock Display Configuration"
 
 choice DISPLAY_BACKEND
-    prompt "Display backend"
+    prompt "Backend displeje"
     default DISPLAY_BACKEND_MAX7219
     help
-        Select the rendering backend used by the display abstraction layer.
+        Vyber render backend, ktery pouziva vrstva DISPLAY.
 
     config DISPLAY_BACKEND_MAX7219
-        bool "Legacy MAX7219 backend"
+        bool "Legacy backend MAX7219"
 
     config DISPLAY_BACKEND_HUB75
-        bool "HUB75 backend"
+        bool "Backend HUB75"
 endchoice
 
 choice DISPLAY_PANEL_TYPE
-    prompt "Physical display panel type"
+    prompt "Typ fyzickeho panelu"
     default DISPLAY_PANEL_64X32_16SCAN
     help
-        Select the physically connected panel. This describes the actual HUB75
-        hardware, not the logical drawing area used by the application.
+        Vyber fyzicky pripojeny panel. Toto popisuje skutecny HUB75 hardware,
+        ne logicky viewport aplikace.
 
     config DISPLAY_PANEL_32X16_8SCAN
         bool "HUB75 32x16 1/8 scan"
@@ -28,79 +28,78 @@ choice DISPLAY_PANEL_TYPE
 endchoice
 
 config DISPLAY_PANEL_WIDTH
-    int "Physical panel width"
+    int "Sirka fyzickeho panelu"
     default 32 if DISPLAY_PANEL_32X16_8SCAN
     default 64 if DISPLAY_PANEL_64X32_16SCAN
     range 16 128
     help
-        Width of the physically connected panel in pixels.
+        Sirka fyzicky pripojeneho panelu v pixelech.
 
 config DISPLAY_PANEL_HEIGHT
-    int "Physical panel height"
+    int "Vyska fyzickeho panelu"
     default 16 if DISPLAY_PANEL_32X16_8SCAN
     default 32 if DISPLAY_PANEL_64X32_16SCAN
     range 16 128
     help
-        Height of the physically connected panel in pixels.
+        Vyska fyzicky pripojeneho panelu v pixelech.
 
 config DISPLAY_VIEW_WIDTH
-    int "Logical viewport width"
+    int "Sirka logickeho viewportu"
     default 32 if DISPLAY_PANEL_32X16_8SCAN
     default 64 if DISPLAY_PANEL_64X32_16SCAN
     range 1 128
     help
-        Width of the application drawing area. It can be smaller than the
-        physical panel width.
+        Sirka kreslici oblasti aplikace. Muze byt mensi nez fyzicka sirka panelu.
 
 config DISPLAY_VIEW_HEIGHT
-    int "Logical viewport height"
+    int "Vyska logickeho viewportu"
     default 16
     range 1 128
     help
-        Height of the application drawing area. For the current 64x32 panel you
-        can keep 16 here and render only to the upper half.
+        Vyska kreslici oblasti aplikace. Pro aktualni 64x32 panel muzes nechat
+        16 a kreslit jen do horni poloviny.
 
 config DISPLAY_VIEW_OFFSET_X
-    int "Logical viewport offset X"
+    int "Posun viewportu v ose X"
     default 0
     range 0 127
     help
-        Horizontal offset of the logical drawing area within the physical panel.
+        Horizontalni posun logicke kreslici oblasti v ramci fyzickeho panelu.
 
 config DISPLAY_VIEW_OFFSET_Y
-    int "Logical viewport offset Y"
+    int "Posun viewportu v ose Y"
     default 0
     range 0 127
     help
-        Vertical offset of the logical drawing area within the physical panel.
+        Vertikalni posun logicke kreslici oblasti v ramci fyzickeho panelu.
 
 config DISPLAY_VIEW_FLIP_X
-    bool "Flip X axis (mirror left/right)"
+    bool "Otocit osu X (zrcadleni vlevo/vpravo)"
     default n
     help
-        Mirrors the logical viewport horizontally before applying offset mapping.
-        Useful when the panel is physically mounted or wired with reversed X direction.
+        Zrcadli logicky viewport vodorovne pred aplikaci offsetu.
+        Hodi se, kdyz je panel fyzicky otoceny nebo ma obraceny smer X.
 
 config DISPLAY_VIEW_FLIP_Y
-    bool "Flip Y axis (up/down)"
+    bool "Otocit osu Y (nahoru/dolu)"
     default n
     help
-        Mirrors the logical viewport vertically before applying offset mapping.
-        Useful when the panel is physically mounted upside down or has inverted row order.
+        Zrcadli logicky viewport svisle pred aplikaci offsetu.
+        Hodi se, kdyz je panel fyzicky vzhuru nohama nebo ma obracene radky.
 
 config DISPLAY_DEBUG_CORNER_MARKER
-    bool "Debug: 4x4 corner marker"
+    bool "Debug: rohovy marker 4x4"
     default n
     help
-        Draws a filled 4x4 marker in the physical top-left corner of the panel.
-        Useful for checking viewport offset/alignment and panel orientation.
+        Vykresli plny marker 4x4 do fyzickeho leveho horniho rohu panelu.
+        Hodi se pro kontrolu offsetu, zarovnani a orientace panelu.
 
 config DISPLAY_BRINGUP_MODE
-    bool "Display bring-up mode"
+    bool "Bring-up rezim displeje"
     default y
     help
-        Start only a small display test loop after display initialization.
-        This is useful during HUB75 wiring and first panel bring-up.
+        Po inicializaci spusti jen jednoduchou testovaci smycku displeje.
+        Hodi se pri zapojovani HUB75 a prvnim ozivovani panelu.
 
 choice DISPLAY_BRINGUP_PATTERN
     prompt "Bring-up pattern"
@@ -118,28 +117,96 @@ choice DISPLAY_BRINGUP_PATTERN
 endchoice
 
 choice HUB75_IMPL
-    prompt "HUB75 implementation"
-    default HUB75_IMPL_GPIO
+    prompt "Implementace HUB75"
+    default HUB75_IMPL_MATRIX_DMA
     depends on DISPLAY_BACKEND_HUB75
     help
-        Select the low-level implementation used by the HUB75 backend.
+        Vyber low-level backend pro HUB75.
+        V teto eval vetvi je doporuceny smer Matrix DMA knihovna.
 
 config HUB75_IMPL_GPIO
-    bool "GPIO fallback scan"
+    bool "Zalozni GPIO scan"
     help
         Simple software-scanned fallback used for bring-up and pinout checks.
 
-config HUB75_IMPL_S3_PARALLEL
-    bool "ESP32-S3 parallel engine"
+config HUB75_IMPL_MATRIX_DMA
+    bool "Knihovna Matrix DMA (doporuceno v teto vetvi)"
     help
-        New ESP32-S3-specific HUB75 engine. This is the long-term target backend.
+        Aktualni hlavni smer teto vetve. Pouziva vendor knihovnu
+        ESP32-HUB75-MatrixPanel-DMA a adapter pod nasi DISPLAY vrstvou.
+
+config HUB75_IMPL_S3_PARALLEL
+    bool "Legacy ESP32-S3 parallel engine"
+    help
+        Puvodni lokalni LCD_CAM i80+DMA backend.
+        Nechano hlavne pro porovnani a pripadne pozdejsi navrat, ale
+        v teto vetvi uz neni doporuceny jako hlavni smer.
 endchoice
 
-menu "HUB75 S3 parallel options"
+menu "Volby HUB75 Matrix DMA"
+    depends on HUB75_IMPL_MATRIX_DMA
+
+choice HUB75_MATRIX_DMA_CLK
+    prompt "Rychlost DMA clocku"
+    default HUB75_MATRIX_DMA_CLK_8MHZ
+    help
+        Vyber platnou rychlost, kterou umi pouzita Matrix DMA knihovna.
+        Pro start v teto vetvi je zvoleny konzervativni default.
+
+    config HUB75_MATRIX_DMA_CLK_8MHZ
+        bool "8 MHz (bezpecny default)"
+
+    config HUB75_MATRIX_DMA_CLK_16MHZ
+        bool "16 MHz"
+
+    config HUB75_MATRIX_DMA_CLK_20MHZ
+        bool "20 MHz"
+endchoice
+
+config HUB75_MATRIX_DMA_LATCH_BLANKING
+    int "Pocet blank clocku kolem LAT"
+    default 2
+    range 1 4
+    help
+        Kolik CLK pulzu ma knihovna blankovat kolem LAT.
+        Vyssi hodnota casto pomuze s ghostingem, ale ubere trochu refresh.
+
+config HUB75_MATRIX_DMA_CLK_PHASE
+    bool "Clock phase na pozitivni hrane"
+    default y
+    help
+        Prima vazba na volbu clkphase v Matrix DMA knihovne.
+        Pokud se objevi artefakty, tohle je jedna z prvnich voleb k testu.
+
+config HUB75_MATRIX_DMA_DOUBLE_BUFFER
+    bool "Pouzit double buffer"
+    default y
+    help
+        Double buffer typicky pomaha proti tearingu a zjednodusi render API.
+
+config HUB75_MATRIX_DMA_COLOR_DEPTH
+    int "Barevna hloubka pixelu (bity)"
+    default 6
+    range 2 8
+    help
+        Barevna hloubka knihovny. Vyssi hodnota zvysuje naroky na RAM a muze
+        zhorsit refresh, nizsi je casto stabilnejsi pro hodiny a text.
+
+config HUB75_MATRIX_DMA_MIN_REFRESH
+    int "Minimalni obnovovaci frekvence"
+    default 120
+    range 60 240
+    help
+        Cilova minimalni obnovovaci frekvence predanych konfiguraci knihovne.
+        Knihovna ji pouziva pri vypoctu BCM vah.
+
+endmenu
+
+menu "Volby legacy HUB75 S3 parallel"
     depends on HUB75_IMPL_S3_PARALLEL
 
 choice HUB75_S3_PAR_CLK
-    prompt "Pixel clock (CLK) frequency"
+    prompt "Frekvence pixel clocku (CLK)"
     default HUB75_S3_PAR_CLK_5MHZ
     help
         Nastaveni frekvence CLK pro HUB75 pri S3 paralelnim driveru (LCD_CAM i80).
@@ -156,20 +223,20 @@ choice HUB75_S3_PAR_CLK
 endchoice
 
 config HUB75_S3_PAR_PCLK_ACTIVE_NEG
-    bool "PCLK active on falling edge"
+    bool "PCLK aktivni na sestupne hrane"
     default n
     help
         Prepine vzorkovani/platnost PCLK hrany pro LCD_CAM i80. Pokud mas glitch pruhy,
         zkus prepnout tuhle volbu.
 
 config HUB75_S3_PAR_PCLK_IDLE_LOW
-    bool "PCLK idle low"
+    bool "PCLK v klidu v log. 0"
     default y
     help
         Nastavi klidovou uroven PCLK (CLK) mezi transakcemi.
 
 config HUB75_S3_PAR_ROWSCAN_DMA
-    bool "Row scan (DMA shift only, LAT/OE as GPIO)"
+    bool "Row scan (jen DMA shift, LAT/OE jako GPIO)"
     default n
     help
         Alternativni rezim pro ladeni: posilani dat po radcich pres LCD_CAM i80+DMA,
@@ -181,7 +248,7 @@ config HUB75_S3_PAR_ROWSCAN_DMA
         Nevyhoda: refresh task dela kratky GPIO sekvencer pro kazdy radek (stale ale shift je DMA).
 
 config HUB75_S3_PAR_ROW_HOLD_US
-    int "Row hold time at 100% brightness (us)"
+    int "Doba svitu radku pri 100 % jasu (us)"
     depends on HUB75_S3_PAR_ROWSCAN_DMA
     range 10 2000
     default 150
@@ -190,7 +257,7 @@ config HUB75_S3_PAR_ROW_HOLD_US
         Skutecna doba se skaluje podle nastaveneho jasu.
 
 config HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH
-    bool "Hold row address until LAT"
+    bool "Drzet adresu radku az do LAT"
     default n
     help
         Nektere HUB75 panely nemaji (nebo nespolehlive drzi) latched adresu radku.
@@ -203,77 +270,77 @@ config HUB75_S3_PAR_ADDR_HOLD_UNTIL_LATCH
 
 endmenu
 
-menu "HUB75 GPIO Mapping"
+menu "Mapovani HUB75 GPIO"
 
 config HUB75_R1_GPIO
-    int "GPIO for HUB75 R1"
+    int "GPIO pro HUB75 R1"
     default 4
     range 0 48
 
 config HUB75_G1_GPIO
-    int "GPIO for HUB75 G1"
+    int "GPIO pro HUB75 G1"
     default 5
     range 0 48
 
 config HUB75_B1_GPIO
-    int "GPIO for HUB75 B1"
+    int "GPIO pro HUB75 B1"
     default 6
     range 0 48
 
 config HUB75_R2_GPIO
-    int "GPIO for HUB75 R2"
+    int "GPIO pro HUB75 R2"
     default 7
     range 0 48
 
 config HUB75_G2_GPIO
-    int "GPIO for HUB75 G2"
+    int "GPIO pro HUB75 G2"
     default 15
     range 0 48
 
 config HUB75_B2_GPIO
-    int "GPIO for HUB75 B2"
+    int "GPIO pro HUB75 B2"
     default 16
     range 0 48
 
 config HUB75_A_GPIO
-    int "GPIO for HUB75 A"
+    int "GPIO pro HUB75 A"
     default 17
     range 0 48
 
 config HUB75_B_GPIO
-    int "GPIO for HUB75 B"
+    int "GPIO pro HUB75 B"
     default 18
     range 0 48
 
 config HUB75_C_GPIO
-    int "GPIO for HUB75 C"
+    int "GPIO pro HUB75 C"
     default 8
     range 0 48
 
 config HUB75_D_GPIO
-    int "GPIO for HUB75 D"
+    int "GPIO pro HUB75 D"
     default 3
     range 0 48
 
 config HUB75_E_GPIO
-    int "GPIO for HUB75 E"
+    int "GPIO pro HUB75 E"
     default -1
     range -1 48
     help
         Leave at -1 for 32x16 and 64x32 panels. Use only for 1/32 scan panels.
 
 config HUB75_CLK_GPIO
-    int "GPIO for HUB75 CLK"
+    int "GPIO pro HUB75 CLK"
     default 9
     range 0 48
 
 config HUB75_LAT_GPIO
-    int "GPIO for HUB75 LAT"
+    int "GPIO pro HUB75 LAT"
     default 10
     range 0 48
 
 config HUB75_OE_GPIO
-    int "GPIO for HUB75 OE"
+    int "GPIO pro HUB75 OE"
     default 11
     range 0 48
 
