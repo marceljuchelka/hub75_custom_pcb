@@ -243,7 +243,7 @@ void vTaskTime_print(void *arg) {
 				//				ESP_LOGI(TAG, "datum: %s\n", buffer);
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 												    //				max7219_str_roll_date(1, buffer);
-					display_text_utf8_scroll_date(4, buffer);
+					display_text_utf8_scroll_date(14, buffer);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/
@@ -555,7 +555,7 @@ void app_main(void) {
 						}
 					}
 				}
-					display_text_utf8_scroll(4, buffer, 1, 50, 3);
+					display_text_utf8_scroll(14, buffer, 1, 50, 3);
 				alarm_banner_last_us = now_us;
 			}
 

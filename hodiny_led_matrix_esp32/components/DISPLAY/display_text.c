@@ -20,6 +20,46 @@ typedef struct {
     int16_t height;
 } display_text_bitmap_t;
 
+typedef struct {
+    uint8_t width;
+    uint8_t height;
+    uint8_t x_offset;
+    uint8_t columns[3];
+} display_text_diacritic_t;
+
+static const display_text_diacritic_t s_fixedisk_diacritics[] = {
+    [DIAC_NONE] = {
+        .width = 0,
+        .height = 0,
+        .x_offset = 0,
+        .columns = {0, 0, 0},
+    },
+    [DIAC_HACEK] = {
+        .width = 3,
+        .height = 2,
+        .x_offset = 3,
+        .columns = {0x01, 0x02, 0x01},
+    },
+    [DIAC_CARKA] = {
+        .width = 2,
+        .height = 2,
+        .x_offset = 4,
+        .columns = {0x02, 0x01, 0x00},
+    },
+    [DIAC_KROUZEK] = {
+        .width = 3,
+        .height = 3,
+        .x_offset = 3,
+        .columns = {0x07, 0x05, 0x07},
+    },
+    [DIAC_MEKCEN_L] = {
+        .width = 2,
+        .height = 2,
+        .x_offset = 4,
+        .columns = {0x01, 0x03, 0x00},
+    },
+};
+
 static int display_text_font_get_index(uint8_t ascii) {
     if (ascii < DISPLAY_SCROLL_FONT_FIXEDISK_FIRST_CHAR || ascii > DISPLAY_SCROLL_FONT_FIXEDISK_LAST_CHAR) {
         return -1;
@@ -121,13 +161,20 @@ static void display_text_bitmap_draw_char5x5_diak(display_text_bitmap_t *bitmap,
         }
     }
 
-    if (diak) {
-        // Diakritika se kresli do horni rezervy nad glyph, aby se neorezala.
-        for (uint8_t col = 0; col < 5; col++) {
-            uint8_t diak_bits = (uint8_t)(diakritiky[diak][col] >> 1);
-            for (uint8_t row = 0; row < 4; row++) {
-                if ((diak_bits >> row) & 0x01) {
-                    display_text_bitmap_pixel(bitmap, x + 2 + col, y + row, color);
+    if (diak && ascii >= 'a' && ascii <= 'z' && diak <= DIAC_MEKCEN_L) {
+        const display_text_diacritic_t *overlay = &s_fixedisk_diacritics[diak];
+
+        // Cisty model 9x16: horni 4 radky patri diakritice, 9x12 glyph zacina
+        // az od radku 4. Diakritiku tedy kreslime natvrdo do horni casti boxu.
+        for (uint8_t col = 0; col < overlay->width; col++) {
+            uint8_t col_bits = overlay->columns[col];
+            for (uint8_t row = 0; row < overlay->height; row++) {
+                if ((col_bits >> row) & 0x01) {
+                    display_text_bitmap_pixel(
+                        bitmap,
+                        x + overlay->x_offset + col,
+                        y + (overlay->height - 1U - row),
+                        color);
                 }
             }
         }
@@ -238,7 +285,7 @@ static void display_text_scroll_bitmap(int16_t y, const display_text_bitmap_t *b
     int16_t len_px = 0 - (bitmap ? bitmap->width : 0);
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
         display_prepare_frame();
-        display_text_bitmap_blit(bitmap, pixel_x, (int16_t)(y - DISPLAY_TEXT_DIAK_TOP_ROWS));
+        display_text_bitmap_blit(bitmap, pixel_x, y);
         if (pixel_x > 0) vTaskDelay(incoming);
         else if (pixel_x == 0) vTaskDelay(stay);
         else vTaskDelay(outgoing);
@@ -248,13 +295,13 @@ static void display_text_scroll_bitmap(int16_t y, const display_text_bitmap_t *b
 
 void display_text(int16_t x, int16_t y, char *text) {
     display_text_bitmap_t bitmap = display_text_bitmap_from_ascii(text, DISPLAY_COLOR_WHITE);
-    display_text_bitmap_blit(&bitmap, x, (int16_t)(y - DISPLAY_TEXT_DIAK_TOP_ROWS));
+    display_text_bitmap_blit(&bitmap, x, y);
     display_text_bitmap_free(&bitmap);
 }
 
 void display_text_utf8(int16_t x, int16_t y, const char *text) {
     display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
-    display_text_bitmap_blit(&bitmap, x, (int16_t)(y - DISPLAY_TEXT_DIAK_TOP_ROWS));
+    display_text_bitmap_blit(&bitmap, x, y);
     display_text_bitmap_free(&bitmap);
 }
 

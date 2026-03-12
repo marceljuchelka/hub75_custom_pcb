@@ -12,10 +12,12 @@
 ### Co je ted dulezite
 - low-level Matrix DMA backend zustava funkcni zaklad; zmeny se soustredily na vrstvu vykreslovani
 - novy `fixedisk` font vypada na panelu lepe nez puvodni drobny text a je vhodny jako smer pro dalsi ladeni
-- UTF-8 parser a skladana diakritika zustaly zachovane, ale diakritika na HUB75 jeste neni finalne doladena
+- UTF-8 parser zustal zachovany
+- pro `fixedisk` vznikla nova jednoducha lokalni diakritika pro mala pismena
+- diakritika uz jde na panelu vyvolat, ale finalni anchor `9x16` textoveho boxu a definitivni poloha diakritiky jeste nejsou dodelane
 
 ### Na co navazat
-1. Doresit finalni geometrii diakritiky pro novy scroll font.
+1. Srovnat finalni kotveni `9x16` scroll boxu proti viewportu a az potom doladit diakritiku.
 2. Prevest dalsi textove call sites na UTF-8 tam, kde ma byt podporena cestina.
 3. Navrhnout samostatny velky clock font pro `64x16`.
 

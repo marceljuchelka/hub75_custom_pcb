@@ -32,14 +32,16 @@ Vsechny vyznamne zmeny projektu.
 - Hodiny i scroll bezi pres novou framebufferovou pipeline a na HW se overilo, ze render vrstva opravdu bezi nad Matrix DMA backendem.
 - `fixedisk` font je na panelu citelnejsi nez puvodni drobny font a je pouzitelny jako novy smer pro scroll.
 - UTF-8 dekoder a skladani diakritiky v `display_text.c` zustava zachovane, ale diakritika na HUB75 panelu zatim neni finalne doladena:
-  - narazi se na konflikt mezi horni rezervou pro hacek/carku a spodnimi ocasky znaku
+  - stare `MAX7219` diakritiky se pro `fixedisk` nehodily, proto byla pridana lokalni jednodussi sada overlay bitmap pro mala pismena
+  - diakritika uz jde na panelu vyvolat, ale finalni pozice/tvar jeste neni hotovy
+  - pri pokusu prejit na cisty model `9x16` (4 radky diakritika + 12 radku glyph) se ukazalo, ze textovy box je pri aktualnim kotveni porad vnimany jako "prilepeny nahore"
   - aktualni commit je checkpoint funkcniho fontu a rendereru, ne finalni typograficke reseni
 - `sdkconfig` nebyl zamerne zahrnut do tohoto checkpointu, aby se nedotkla konfigurace bez explicitniho zadani.
 
 ### Na co navazat
 - Dodelat finalni geometrii diakritiky pro HUB75 scroll:
-  - bud upravou fontu do boxu `9x16` s horni rezervou
-  - nebo cistsim usazenim glyphu + diakritiky v rendereru
+  - nejdriv srovnat finalni anchor celeho `9x16` textoveho boxu proti realnemu viewportu
+  - potom doladit lokalni `fixedisk` diakritiky
 - Postupne prevest dalsi scroll call sites v aplikaci z ASCII varianty na UTF-8 tam, kde se ma zobrazovat text s diakritikou.
 - Po stabilizaci scrollu navrhnout samostatny velky font pro hodiny.
 
