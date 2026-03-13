@@ -7,9 +7,17 @@ void display_scene_prepare_frame(void) {
 #if CONFIG_DISPLAY_BACKEND_HUB75
     // Slabe cervene pozadi nechavame jen jako docasny debug motiv,
     // ale uz je centralne na scene vrstve a pujde snadno vypnout nahradou tematu.
-    display_framebuffer_fill(DISPLAY_COLOR_RED_DIM);
+    display_framebuffer_fill(DISPLAY_COLOR_BLUE);
 #else
     display_framebuffer_clear();
+#endif
+}
+
+uint8_t display_scene_background(void) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+    return DISPLAY_COLOR_BLUE;
+#else
+    return 0;
 #endif
 }
 

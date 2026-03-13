@@ -1,5 +1,17 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 / ESP32-S3 - fixedisk hodiny + kotveni na spodek viewportu
+
+### Kratky interni souhrn
+- HUB75 hodiny ted pouzivaji font `fixedisk 9x12` (stejny jako scroll).
+- Text i hodiny jsou kotvene ke spodku 16px viewportu bez vertikalniho prevraceni radku.
+- Blikani dvojtecky pouziva barvu pozadi, takze nevznika "dira".
+- `sdkconfig.defaults` je srovnany s aktualnim menuconfig.
+
+### Co je ted dulezite
+- Vzhled hodin a scroll textu je sjednoceny a sedi v 16px oblasti.
+- Lze ladit pozadi a barvy centralne pres scene vrstvu.
+
 ## HUB75 / ESP32-S3 - render checkpoint s novym scroll fontem
 
 ### Kratky interni souhrn

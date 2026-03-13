@@ -2,6 +2,21 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-13 - `hodiny_hub75_matrix_dma_eval` (HUB75 text + hodiny fixedisk, kotveni na spodek)
+
+### Zmeneno / pridano
+- HUB75 hodiny pouzivaji stejny font `fixedisk 9x12` jako scroll (sjednoceny vzhled).
+- U HUB75 se text kresli bez vertikalniho otaceni radku (spravne kotveni v 16px viewportu).
+- Hodiny na HUB75 jsou kotvene ke spodku viewportu s jemnym posunem `-2 px`.
+- Pri blikani dvojtecky se do "off" stavu kresli barva pozadi, aby nevznikala dira.
+- Do scene vrstvy pribyla funkce `display_scene_background()` pro sdilenou barvu pozadi.
+- `sdkconfig.defaults` je aktualizovan podle aktualniho menuconfig nastaveni.
+
+### Proc se to menilo
+- Text i hodiny se na 64x32 panelu kresli jen do horni poloviny (16px) a bylo potreba
+  spravne kotvit baseline ke spodni hrane a sjednotit font.
+- Blikajici dvojtecka mela delat diry v pozadi, takze se sjednotila s barvou scene.
+
 ## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (render vrstva, framebuffer, novy scroll font)
 
 ### Zmeneno / pridano

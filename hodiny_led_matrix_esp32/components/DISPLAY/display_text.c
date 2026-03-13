@@ -100,6 +100,14 @@ static inline void display_text_bitmap_pixel(display_text_bitmap_t *bitmap, int1
     bitmap->pixels[((size_t)y * (size_t)bitmap->width) + (size_t)x] = color;
 }
 
+static int16_t display_text_map_y_from_bottom(int16_t y_bottom, int16_t bitmap_height) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+    // HUB75: Y ignorujeme a kotvime text na spodni radek viewportu.
+    y_bottom = 0;
+#endif
+    return (int16_t)DISPLAY_VIEW_HEIGHT_PX - bitmap_height - y_bottom;
+}
+
 static display_text_bitmap_t display_text_bitmap_alloc(int16_t width, int16_t height) {
     display_text_bitmap_t bitmap = {0};
     if (width <= 0 || height <= 0) {
@@ -156,6 +164,9 @@ static void display_text_bitmap_draw_char5x5_diak(display_text_bitmap_t *bitmap,
         for (uint8_t col = 0; col < DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH; col++) {
             if ((row_bits >> col) & 0x01) {
                 uint8_t dst_row = (uint8_t)(DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT - 1U - row);
+#if CONFIG_DISPLAY_BACKEND_HUB75
+                dst_row = row;
+#endif
                 display_text_bitmap_pixel(bitmap, x + col, glyph_y + dst_row, color);
             }
         }
@@ -283,9 +294,14 @@ static display_text_bitmap_t display_text_bitmap_from_utf8(const char *text, uin
 
 static void display_text_scroll_bitmap(int16_t y, const display_text_bitmap_t *bitmap, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
     int16_t len_px = 0 - (bitmap ? bitmap->width : 0);
+    int16_t dst_y = y;
+
+    if (bitmap) {
+        dst_y = display_text_map_y_from_bottom(y, bitmap->height);
+    }
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
         display_prepare_frame();
-        display_text_bitmap_blit(bitmap, pixel_x, y);
+        display_text_bitmap_blit(bitmap, pixel_x, dst_y);
         if (pixel_x > 0) vTaskDelay(incoming);
         else if (pixel_x == 0) vTaskDelay(stay);
         else vTaskDelay(outgoing);
@@ -295,13 +311,15 @@ static void display_text_scroll_bitmap(int16_t y, const display_text_bitmap_t *b
 
 void display_text(int16_t x, int16_t y, char *text) {
     display_text_bitmap_t bitmap = display_text_bitmap_from_ascii(text, DISPLAY_COLOR_WHITE);
-    display_text_bitmap_blit(&bitmap, x, y);
+    int16_t dst_y = display_text_map_y_from_bottom(y, bitmap.height);
+    display_text_bitmap_blit(&bitmap, x, dst_y);
     display_text_bitmap_free(&bitmap);
 }
 
 void display_text_utf8(int16_t x, int16_t y, const char *text) {
     display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
-    display_text_bitmap_blit(&bitmap, x, y);
+    int16_t dst_y = display_text_map_y_from_bottom(y, bitmap.height);
+    display_text_bitmap_blit(&bitmap, x, dst_y);
     display_text_bitmap_free(&bitmap);
 }
 
