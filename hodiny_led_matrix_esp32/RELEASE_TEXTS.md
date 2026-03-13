@@ -8,6 +8,7 @@
 - Blikani dvojtecky pouziva barvu pozadi, takze nevznika "dira".
 - `sdkconfig.defaults` je srovnany s aktualnim menuconfig.
 - Hodiny maji rucni X pozice a globalni X/Y offset pro rychle ladeni rozmisteni.
+- Pozadi je vratene na cerveny debug odstin a dvojtecky jsou ve stejne barve jako text.
 
 ### Co je ted dulezite
 - Vzhled hodin a scroll textu je sjednoceny a sedi v 16px oblasti.

@@ -15,6 +15,8 @@ Vsechny vyznamne zmeny projektu.
 ### Dalsi upravy
 - Hodiny na HUB75 pouzivaji rucni X pozice (H1, H2, DH, M1, M2, DM, S1, S2) a globalni X/Y offset pro rychle ladeni rozmisteni.
 - IP adresa se na startu uz automaticky nevypisuje (zakomentovano v `main.c`).
+- HUB75 pozadi je vratene na cerveny debug odstin.
+- Dvojtecky u hodin pouzivaji stejnou barvu jako text (amber).
 
 ### Proc se to menilo
 - Text i hodiny se na 64x32 panelu kresli jen do horni poloviny (16px) a bylo potreba
