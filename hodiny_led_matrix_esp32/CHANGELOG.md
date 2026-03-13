@@ -17,6 +17,8 @@ Vsechny vyznamne zmeny projektu.
 - IP adresa se na startu uz automaticky nevypisuje (zakomentovano v `main.c`).
 - HUB75 pozadi je vratene na cerveny debug odstin.
 - Dvojtecky u hodin pouzivaji stejnou barvu jako text (amber).
+- Rozsah jasu byl rozsireny na 0-255 (denni i nocni), kalibracni offset ma rozsah -255..255.
+- `sdkconfig.defaults` je aktualizovan podle aktualniho menuconfig.
 
 ### Proc se to menilo
 - Text i hodiny se na 64x32 panelu kresli jen do horni poloviny (16px) a bylo potreba

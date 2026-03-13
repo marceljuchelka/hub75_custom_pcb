@@ -17,7 +17,7 @@
       <h3>Kalibrace podsviceni</h3>
       <p>Aktualni ambient intenzita senzoru: <strong id="ambient-value">?</strong></p>
       <div class="ws-range-row">
-        <input type="range" id="calibrationSlider" min="-15" max="15" value="0" oninput="handleSliderChange(this.value)">
+        <input type="range" id="calibrationSlider" min="-255" max="255" value="0" oninput="handleSliderChange(this.value)">
         <span id="calibrationLabel" class="ws-value-pill">0</span>
       </div>
     </section>
@@ -87,9 +87,9 @@
         </div>
       </div>
 
-      <label for="nightIntensity">Nocni jas (0-15)</label>
+      <label for="nightIntensity">Nocni jas (0-255)</label>
       <div class="ws-range-row">
-        <input type="range" id="nightIntensity" min="0" max="15" value="1">
+        <input type="range" id="nightIntensity" min="0" max="255" value="1">
         <span id="nightIntensityLabel" class="ws-value-pill">1</span>
       </div>
 

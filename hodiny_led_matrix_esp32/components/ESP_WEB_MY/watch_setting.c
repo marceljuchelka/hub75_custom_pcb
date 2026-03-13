@@ -37,8 +37,9 @@ extern void mk_apply_timezone_from_registry(void);
 static bool is_valid_tz_rule(const char *s);
 static bool normalize_mdns_host(const char *in, char *out, size_t out_size);
 
-#define INTENSITY_LO -15
-#define INTENSITY_HI 15
+#define INTENSITY_OFFSET_LO -255
+#define INTENSITY_OFFSET_HI 255
+#define INTENSITY_MAX 255
 
 static inline int clamp_int(int v, int lo, int hi) {
     if (v < lo) return lo;
@@ -62,13 +63,13 @@ static void apply_current_intensity(void) {
     localtime_r(&now, &tm_now);
 
     int corrected = registry.ambient_sensor_light + registry.ambient_offset;
-    corrected = clamp_int(corrected, 0, INTENSITY_HI); // MAX7219 0..15
+    corrected = clamp_int(corrected, 0, INTENSITY_MAX);
 
     if (registry.night_mode_enable &&
         is_in_night_window(tm_now.tm_hour, tm_now.tm_min,
                            registry.night_start_hh, registry.night_start_mm,
                            registry.night_end_hh, registry.night_end_mm)) {
-        corrected = clamp_int(registry.night_intensity, 0, INTENSITY_HI);
+        corrected = clamp_int(registry.night_intensity, 0, INTENSITY_MAX);
     }
 
     display_set_brightness((uint8_t)corrected);
@@ -212,7 +213,7 @@ static esp_err_t ambient_light_handler(httpd_req_t *req) {
     uint8_t amb = registry.ambient_sensor_light;
     int off = registry.ambient_offset;
     int intensity = amb + off;
-    intensity = clamp_int(intensity, INTENSITY_LO, INTENSITY_HI);
+    intensity = clamp_int(intensity, 0, INTENSITY_MAX);
 
     snprintf(json,
              sizeof(json),
@@ -240,12 +241,12 @@ static esp_err_t set_ambient_offset_handler(httpd_req_t *req) {
         return ESP_OK;
     }
 
-    int new_off = clamp_int(offset->valueint, INTENSITY_LO, INTENSITY_HI);
-    registry.ambient_offset = (int8_t)new_off;
+    int new_off = clamp_int(offset->valueint, INTENSITY_OFFSET_LO, INTENSITY_OFFSET_HI);
+    registry.ambient_offset = (int16_t)new_off;
     apply_current_intensity();
 
     int corrected = registry.ambient_sensor_light + registry.ambient_offset;
-    corrected = clamp_int(corrected, 0, INTENSITY_HI);
+    corrected = clamp_int(corrected, 0, INTENSITY_MAX);
     ESP_LOGI(TAG, "Ambient offset=%d intensity=%d", registry.ambient_offset, corrected);
 
     cJSON_Delete(root);
@@ -300,11 +301,11 @@ static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
     if (!json_get_int_range(root, "night_end_mm", &ival, 0, 59, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "night_end_mm")) registry.night_end_mm = (uint8_t)ival;
 
-    if (!json_get_int_range(root, "night_intensity", &ival, 0, 15, &changed)) goto bad_request;
+    if (!json_get_int_range(root, "night_intensity", &ival, 0, INTENSITY_MAX, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "night_intensity")) registry.night_intensity = (uint8_t)ival;
 
-    if (!json_get_int_range(root, "ambient_offset", &ival, INTENSITY_LO, INTENSITY_HI, &changed)) goto bad_request;
-    if (cJSON_GetObjectItem(root, "ambient_offset")) registry.ambient_offset = (int8_t)ival;
+    if (!json_get_int_range(root, "ambient_offset", &ival, INTENSITY_OFFSET_LO, INTENSITY_OFFSET_HI, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "ambient_offset")) registry.ambient_offset = (int16_t)ival;
 
     if (!json_get_int_range(root, "dst_mode", &ival, DST_MODE_OFF, DST_MODE_SUMMER, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "dst_mode")) registry.dst_mode = (uint8_t)ival;

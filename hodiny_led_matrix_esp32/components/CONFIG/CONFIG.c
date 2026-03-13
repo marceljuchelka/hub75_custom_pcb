@@ -53,7 +53,7 @@ static void trim(char *s) {
 */
 const cfg_desc_t g_cfg_descs[] = {
     /* key,                type,    offset,                                 min,  max, strlen_max */
-    { "ambient_offset",    CFG_I8,  offsetof(REGISTRY_T, ambient_offset),   -15,   15, 0 },
+    { "ambient_offset",    CFG_I16, offsetof(REGISTRY_T, ambient_offset),   -255,  255, 0 },
     { "time_24h",          CFG_BOOL,offsetof(REGISTRY_T, time_24h),          0,     1,  0 },
     { "show_ambient_bar",  CFG_BOOL,offsetof(REGISTRY_T, show_ambient_bar),  0,     1,  0 },
     { "hourly_chime_enable", CFG_BOOL,offsetof(REGISTRY_T, hourly_chime_enable), 0, 1,  0 },
@@ -63,7 +63,7 @@ const cfg_desc_t g_cfg_descs[] = {
     { "night_start_mm",    CFG_U8,  offsetof(REGISTRY_T, night_start_mm),    0,     59, 0 },
     { "night_end_hh",      CFG_U8,  offsetof(REGISTRY_T, night_end_hh),      0,     23, 0 },
     { "night_end_mm",      CFG_U8,  offsetof(REGISTRY_T, night_end_mm),      0,     59, 0 },
-    { "night_intensity",   CFG_U8,  offsetof(REGISTRY_T, night_intensity),   0,     15, 0 },
+    { "night_intensity",   CFG_U8,  offsetof(REGISTRY_T, night_intensity),   0,     255, 0 },
     { "dst_mode",          CFG_U8,  offsetof(REGISTRY_T, dst_mode),           DST_MODE_OFF, DST_MODE_SUMMER, 0 },
     { "tz_rule",           CFG_STR, offsetof(REGISTRY_T, tz_rule),            0,     0,  TZ_RULE_MAX_LEN },
     { "mdns_host",         CFG_STR, offsetof(REGISTRY_T, mdns_host),          0,     0,  MDNS_HOST_MAX_LEN },

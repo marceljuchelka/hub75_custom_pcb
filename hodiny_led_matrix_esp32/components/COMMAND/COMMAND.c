@@ -75,7 +75,7 @@ static bool is_in_night_window(int hour_now, int min_now, int start_hh, int star
 static int calc_display_intensity(int base_intensity) {
 	int corrected = base_intensity + registry.ambient_offset;
 	if (corrected < 0) corrected = 0;
-	if (corrected > 15) corrected = 15;
+	if (corrected > 255) corrected = 255;
 
 	if (registry.night_mode_enable) {
 		time_t now = 0;

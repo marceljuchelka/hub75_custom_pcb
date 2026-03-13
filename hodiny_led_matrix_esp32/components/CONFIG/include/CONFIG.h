@@ -24,7 +24,7 @@
    runtime + perzistence dle g_cfg_descs */
 typedef struct {
     uint8_t ambient_sensor_light;  // runtime hodnota (nebudeme ji ted perzistovat)
-    int8_t  ambient_offset;
+    int16_t ambient_offset;
     uint8_t time_24h;
     uint8_t show_ambient_bar;
     uint8_t hourly_chime_enable;

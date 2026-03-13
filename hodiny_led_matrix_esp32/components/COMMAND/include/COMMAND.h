@@ -15,7 +15,7 @@
 #define prumer_count 400
 #define delay_sec		5
 #define HYSTERESIS_THRESHOLD 2  // Nastavte podle potřeby
-#define MAX_INTENSITY 15        // Maximální hodnota intenzity
+#define MAX_INTENSITY 255       // Maximální hodnota intenzity
 #define MIN_INTENSITY 0         // Minimální hodnota intenzity
 #define INTENSITY_RANGE	(MAX_INTENSITY - MIN_INTENSITY)
 #define ADC_MIN 200        		// Minimální hodnota ADC
