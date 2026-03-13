@@ -502,7 +502,7 @@ void app_main(void) {
 	// xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 
 	// ukaze na disleji IPadresu
-	print_my_ip_on_display();
+	// print_my_ip_on_display();
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);

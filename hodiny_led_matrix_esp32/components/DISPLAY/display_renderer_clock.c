@@ -12,6 +12,20 @@
 #define DISPLAY_FIXEDISK_DIGIT_STEP   (DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH + 1)
 #define DISPLAY_FIXEDISK_DIGIT_HEIGHT DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT
 
+// HUB75: rucni X pozice pro kazdy prvek (v pixelech od leveho okraje viewportu).
+// Uprav si podle oka: H1, H2, DH (dvojtecka hodin), M1, M2, DM (dvojtecka minut), S1, S2.
+#define DISPLAY_HUB75_CLK_X_OFFSET 2
+#define DISPLAY_HUB75_CLK_Y_OFFSET -2
+#define DISPLAY_HUB75_CLK_X_H1  2
+#define DISPLAY_HUB75_CLK_X_H2  10
+#define DISPLAY_HUB75_CLK_X_DH  18
+#define DISPLAY_HUB75_CLK_X_M1  23
+#define DISPLAY_HUB75_CLK_X_M2  31
+#define DISPLAY_HUB75_CLK_X_DM  39
+#define DISPLAY_HUB75_CLK_X_S1  44
+#define DISPLAY_HUB75_CLK_X_S2  52
+
+
 static int display_fixedisk_get_index(uint8_t ascii) {
     if (ascii < DISPLAY_SCROLL_FONT_FIXEDISK_FIRST_CHAR || ascii > DISPLAY_SCROLL_FONT_FIXEDISK_LAST_CHAR) {
         return -1;
@@ -64,12 +78,13 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
 #if CONFIG_DISPLAY_BACKEND_HUB75
     // HUB75: fixedisk 9x12 a zarovnani na spodni okraj viewportu.
     total_width = (digit_count * DISPLAY_FIXEDISK_DIGIT_WIDTH) + ((digit_count - 1) * 1) + (show_seconds ? 4 : 2);
+    total_width -= show_seconds ? 10 : 5;
     x = (DISPLAY_VIEW_WIDTH_PX - total_width) / 2;
-    x += 2;
+    x += 1;
     y = (DISPLAY_VIEW_HEIGHT_PX >= DISPLAY_FIXEDISK_DIGIT_HEIGHT)
         ? (DISPLAY_VIEW_HEIGHT_PX - DISPLAY_FIXEDISK_DIGIT_HEIGHT)
         : 0;
-    y -= 1;
+    // y -= 1;
 #endif
 
     if (x < 0) {
@@ -80,29 +95,18 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
 
 #if CONFIG_DISPLAY_BACKEND_HUB75
     uint8_t bg = display_scene_background();
-    display_fixedisk_draw_char(x, y, (uint8_t)('0' + digits[0]), fg);
-    x += DISPLAY_FIXEDISK_DIGIT_STEP;
-    display_fixedisk_draw_char(x, y, (uint8_t)('0' + digits[1]), fg);
-    x += DISPLAY_FIXEDISK_DIGIT_STEP;
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[0]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[1]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET, y + 1 + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)':', sep);
 
-    display_pixel(x, y + 3, sep);
-    display_pixel(x, y + 7, sep);
-    x += 2;
-
-    display_fixedisk_draw_char(x, y, (uint8_t)('0' + digits[2]), fg);
-    x += DISPLAY_FIXEDISK_DIGIT_STEP;
-    display_fixedisk_draw_char(x, y, (uint8_t)('0' + digits[3]), fg);
-    x += DISPLAY_FIXEDISK_DIGIT_STEP;
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[2]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[3]), fg);
 
     if (show_seconds) {
         uint8_t blink = (uint8_t)((ss & 1U) != 0U);
-        display_pixel(x, y + 3, blink ? sep : bg);
-        display_pixel(x, y + 7, blink ? sep : bg);
-        x += 2;
-
-        display_fixedisk_draw_char(x, y, (uint8_t)('0' + digits[4]), fg);
-        x += DISPLAY_FIXEDISK_DIGIT_STEP;
-        display_fixedisk_draw_char(x, y, (uint8_t)('0' + digits[5]), fg);
+        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_DM + DISPLAY_HUB75_CLK_X_OFFSET, y + 1 + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)':', blink ? sep : bg);
+        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[4]), fg);
+        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[5]), fg);
     }
 #else
     display_char4x8_color(x, y, digits[0], fg);

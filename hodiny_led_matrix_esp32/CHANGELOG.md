@@ -12,6 +12,10 @@ Vsechny vyznamne zmeny projektu.
 - Do scene vrstvy pribyla funkce `display_scene_background()` pro sdilenou barvu pozadi.
 - `sdkconfig.defaults` je aktualizovan podle aktualniho menuconfig nastaveni.
 
+### Dalsi upravy
+- Hodiny na HUB75 pouzivaji rucni X pozice (H1, H2, DH, M1, M2, DM, S1, S2) a globalni X/Y offset pro rychle ladeni rozmisteni.
+- IP adresa se na startu uz automaticky nevypisuje (zakomentovano v `main.c`).
+
 ### Proc se to menilo
 - Text i hodiny se na 64x32 panelu kresli jen do horni poloviny (16px) a bylo potreba
   spravne kotvit baseline ke spodni hrane a sjednotit font.

@@ -7,6 +7,7 @@
 - Text i hodiny jsou kotvene ke spodku 16px viewportu bez vertikalniho prevraceni radku.
 - Blikani dvojtecky pouziva barvu pozadi, takze nevznika "dira".
 - `sdkconfig.defaults` je srovnany s aktualnim menuconfig.
+- Hodiny maji rucni X pozice a globalni X/Y offset pro rychle ladeni rozmisteni.
 
 ### Co je ted dulezite
 - Vzhled hodin a scroll textu je sjednoceny a sedi v 16px oblasti.
