@@ -59,6 +59,14 @@ Vsechny vyznamne zmeny projektu.
 - Chceme postupne odstranit zavislost na MAX a mit font data v DISPLAY.
 - Emoji chceme mit jako samostatne kresleni a dodelat parsovani pozdeji.
 
+## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (HUB75: dvojtecka o 1px vyse v hodinach)
+
+### Zmeneno / pridano
+- Dvojtecka v HUB75 hodinach je v rendereru posunuta o 1 px vyse, bez zasahu do fontu.
+
+### Proc se to menilo
+- V hodinach byla dvojtecka opticky moc dole, ale textovy font ma byt beze zmeny.
+
 ## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (render vrstva, framebuffer, novy scroll font)
 
 ### Zmeneno / pridano

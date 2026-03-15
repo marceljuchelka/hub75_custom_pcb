@@ -45,6 +45,15 @@
 ### Co je ted dulezite
 - DISPLAY uz ma vlastni font data, zavislost na MAX se da pozdeji odstranit.
 
+## HUB75 / ESP32-S3 - dvojtecka v hodinach o 1 px vyse
+
+### Kratky interni souhrn
+- Dvojtecka v HUB75 hodinach je v rendereru posunuta o 1 px vyse.
+- Font `fixedisk 9x12` zustava beze zmeny (posun jen v hodinach).
+
+### Co je ted dulezite
+- Vzhled hodin je opticky lepe vycentrovany, textovy font zustava konzistentni.
+
 ## HUB75 / ESP32-S3 - render checkpoint s novym scroll fontem
 
 ### Kratky interni souhrn
