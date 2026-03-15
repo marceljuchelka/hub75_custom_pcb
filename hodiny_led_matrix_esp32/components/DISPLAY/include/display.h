@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "esp_err.h"
 #include "sdkconfig.h"
+#include "display_emoji.h"
 
 #ifndef CONFIG_DISPLAY_VIEW_OFFSET_Y
 #define CONFIG_DISPLAY_VIEW_OFFSET_Y 0
@@ -63,21 +64,72 @@ typedef struct {
     uint8_t diakritika;      // DIAC_*
 } utf8_cz_char_t;
 
-esp_err_t display_init(void);
-void display_clear(void);
-void display_render(void);
-void display_pixel(int16_t x, int16_t y, uint8_t point);
-void display_set_brightness(uint8_t value);
-void display_set_percent(uint8_t percent);
-void display_prepare_frame(void);
-void display_text(int16_t x, int16_t y, char *text);
-void display_text_utf8(int16_t x, int16_t y, const char *text);
-void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
-void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
-void display_text_utf8_scroll_date(int16_t y, const char *text);
-void display_char4x8(int8_t x, int8_t y, uint8_t character);
-void display_char4x8_color(int16_t x, int16_t y, uint8_t character, uint8_t color);
-void display_time_anim_vertical(uint8_t hh, uint8_t mm, uint8_t ss);
-void display_full_time_show_anim(display_time_t *time_anim);
+// Inicializace display subsystemu (nastavi backend, framebuffer a vychozi stav).
+extern esp_err_t display_init(void);
+// Vycisti framebuffer (pozadi), vykresleni az po display_render().
+extern void display_clear(void);
+// Odesle pripraveny framebuffer na displej.
+extern void display_render(void);
+// Nastavi jeden pixel v logickem framebufferu (barva indexem).
+// x, y: souradnice v logickem viewportu. point: index barvy v palete.
+extern void display_pixel(int16_t x, int16_t y, uint8_t point);
+// Nastavi jas v rozsahu 0-255.
+// value: intenzita 0..255.
+extern void display_set_brightness(uint8_t value);
+// Nastavi jas v procentech (0-100), prelozi na 0-255.
+// percent: 0..100.
+extern void display_set_percent(uint8_t percent);
+// Pripravi framebuffer pro dalsi snimek (napr. vymaz/pozadi dle scene).
+extern void display_prepare_frame(void);
+// Vykresli ASCII text fixedisk fontem na pozici (x,y).
+// x: pozice zleva. y: offset od spodu u HUB75, jinak odshora.
+// text: ASCII retezec.
+extern void display_text(int16_t x, int16_t y, char *text);
+// Vykresli UTF-8 text fixedisk fontem na pozici (x,y).
+// x: pozice zleva. y: offset od spodu u HUB75, jinak odshora.
+// text: UTF-8 retezec.
+extern void display_text_utf8(int16_t x, int16_t y, const char *text);
+// Roluje ASCII text fixedisk fontem na Y (offset od spodu u HUB75).
+// y: offset od spodu u HUB75, jinak odshora.
+// incoming/stay/outgoing: casy zpozdeni v ms.
+extern void display_text_scroll(int16_t y, char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
+// Roluje UTF-8 text fixedisk fontem na Y (offset od spodu u HUB75).
+// y: offset od spodu u HUB75, jinak odshora.
+// incoming/stay/outgoing: casy zpozdeni v ms.
+extern void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
+// Roluje UTF-8 text fixedisk fontem s rychlosti z registry.scroll_speed.
+// y: offset od spodu u HUB75, jinak odshora.
+extern void display_text_utf8_scroll_date(int16_t y, const char *text);
+// Vykresli UTF-8 text MAX fontem (5x8) na pozici (x,y).
+// x: pozice zleva. y: offset od spodu u HUB75, jinak odshora.
+// text: UTF-8 retezec.
+extern void display_text_utf8_max(int16_t x, int16_t y, const char *text);
+// Roluje UTF-8 text MAX fontem (5x8) na Y (offset od spodu u HUB75).
+// y: offset od spodu u HUB75, jinak odshora.
+// incoming/stay/outgoing: casy zpozdeni v ms.
+extern void display_text_utf8_scroll_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
+// Roluje UTF-8 text MAX fontem (5x8) s rychlosti z registry.scroll_speed.
+// y: offset od spodu u HUB75, jinak odshora.
+extern void display_text_utf8_scroll_date_max(int16_t y, const char *text);
+// Vykresli jeden 4x8 znak (stopky).
+// x, y: pozice znaku. character: index znaku (0-12).
+extern void display_char4x8(int8_t x, int8_t y, uint8_t character);
+// Vykresli jeden 4x8 znak (stopky) s barvou.
+// x, y: pozice znaku. character: index znaku (0-12). color: index barvy.
+extern void display_char4x8_color(int16_t x, int16_t y, uint8_t character, uint8_t color);
+// Vertikalni animace hodin.
+// hh/mm/ss: jednotlive casti casu.
+extern void display_time_anim_vertical(uint8_t hh, uint8_t mm, uint8_t ss);
+// Vykresli animovany cas (struktura s hh/mm/ss).
+// time_anim: ukazatel na strukturu s casem.
+extern void display_full_time_show_anim(display_time_t *time_anim);
+
+// Vykresli emoji 5x5 na pozici (x,y).
+// x, y: pozice znaku. emoji: vyber z display_emoji_t. color: index barvy.
+extern void display_emoji5x5(int16_t x, int16_t y, display_emoji_t emoji, uint8_t color);
+
+// Vykresli emoji 9x12 na pozici (x,y).
+// x, y: pozice znaku. emoji: vyber z display_emoji_t. color: index barvy.
+extern void display_emoji9x12(int16_t x, int16_t y, display_emoji_t emoji, uint8_t color);
 
 #endif

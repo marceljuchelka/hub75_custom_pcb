@@ -47,6 +47,18 @@ Vsechny vyznamne zmeny projektu.
 ### Proc se to menilo
 - Cilem je jednotne a jednodussi includovani DISPLAY hlavicek bez lokalnich cest.
 
+## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (MAX font + emoji + scroll Y)
+
+### Zmeneno / pridano
+- MAX font data (5x8 diak a stopky 4x8) presunuta do DISPLAY jako samostatny modul.
+- Pridany emoji moduly 5x5 a 9x12 (kreslici funkce, zatim bez parsovani v textu).
+- U scroll textu na HUB75 je mozne pouzit Y offset (posun od spodu).
+- Pridany nove API funkce pro MAX font a emoji do `display.h`.
+
+### Proc se to menilo
+- Chceme postupne odstranit zavislost na MAX a mit font data v DISPLAY.
+- Emoji chceme mit jako samostatne kresleni a dodelat parsovani pozdeji.
+
 ## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (render vrstva, framebuffer, novy scroll font)
 
 ### Zmeneno / pridano

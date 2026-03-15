@@ -2,7 +2,7 @@
 #include <string.h>
 
 #include "display.h"
-#include "MY_MAX7219.h"
+#include "display_font_max7219.h"
 #include "../../main/main.h"
 #include "display_palette.h"
 #include "scroll_font_fixedisk_9x12.h"
@@ -10,7 +10,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define CHAR_OFFSET (DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH + 1)
+#define DISPLAY_TEXT_FIXEDISK_CHAR_OFFSET (DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH + 1)
+#define DISPLAY_TEXT_MAX_CHAR_OFFSET 6
 #define DISPLAY_TEXT_DIAK_TOP_ROWS 4
 #define DISPLAY_TEXT_BITMAP_HEIGHT (DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT + DISPLAY_TEXT_DIAK_TOP_ROWS)
 
@@ -46,7 +47,7 @@ static void display_draw_char4x8_impl(int16_t x, int16_t y, uint8_t character) {
 void display_char4x8_color(int16_t x, int16_t y, uint8_t character, uint8_t color) {
     if (character > 12) return;
     for (uint8_t col = 0; col < 4; col++) {
-        uint8_t col_byte = stopky4x8[(character * 4) + col];
+            uint8_t col_byte = display_font_max_stopky4x8[(character * 4) + col];
         for (uint8_t row = 0; row < 8; row++) {
             if ((col_byte >> row) & 0x01) {
                 display_pixel(x + col, y + row, color);
@@ -68,6 +69,15 @@ static int16_t display_text_map_y_from_bottom(int16_t y_bottom, int16_t bitmap_h
     y_bottom = 0;
 #endif
     return (int16_t)DISPLAY_VIEW_HEIGHT_PX - bitmap_height - y_bottom;
+}
+
+static int16_t display_text_map_y_from_bottom_scroll(int16_t y_bottom, int16_t bitmap_height) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+    // HUB75: u scrollu chceme mit moznost posunu od spodu.
+    return (int16_t)DISPLAY_VIEW_HEIGHT_PX - bitmap_height - y_bottom;
+#else
+    return display_text_map_y_from_bottom(y_bottom, bitmap_height);
+#endif
 }
 
 static display_text_bitmap_t display_text_bitmap_alloc(int16_t width, int16_t height) {
@@ -246,7 +256,7 @@ static int16_t display_count_utf8_chars(const char *str) {
 
 static display_text_bitmap_t display_text_bitmap_from_ascii(const char *text, uint8_t color) {
     int16_t len = (int16_t)strlen(text);
-    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(len * CHAR_OFFSET), DISPLAY_TEXT_BITMAP_HEIGHT);
+    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(len * DISPLAY_TEXT_FIXEDISK_CHAR_OFFSET), DISPLAY_TEXT_BITMAP_HEIGHT);
     if (!bitmap.pixels) return bitmap;
 
     int16_t x = 0;
@@ -255,14 +265,14 @@ static display_text_bitmap_t display_text_bitmap_from_ascii(const char *text, ui
         if (c >= 32 && c <= 127) {
             display_text_bitmap_draw_char5x5_diak(&bitmap, x, 0, (uint8_t)(c - 32), DIAC_NONE, color);
         }
-        x += CHAR_OFFSET;
+        x += DISPLAY_TEXT_FIXEDISK_CHAR_OFFSET;
     }
     return bitmap;
 }
 
 static display_text_bitmap_t display_text_bitmap_from_utf8(const char *text, uint8_t color) {
     int16_t count = display_count_utf8_chars(text);
-    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(count * CHAR_OFFSET), DISPLAY_TEXT_BITMAP_HEIGHT);
+    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(count * DISPLAY_TEXT_FIXEDISK_CHAR_OFFSET), DISPLAY_TEXT_BITMAP_HEIGHT);
     if (!bitmap.pixels) return bitmap;
 
     int16_t x = 0;
@@ -270,7 +280,38 @@ static display_text_bitmap_t display_text_bitmap_from_utf8(const char *text, uin
         utf8_cz_char_t znak = decode_utf8_cz_char_impl(&text);
         if (znak.base_ascii >= 32 && znak.base_ascii <= 127) {
             display_text_bitmap_draw_char5x5_diak(&bitmap, x, 0, (uint8_t)(znak.base_ascii - 32), znak.diakritika, color);
-            x += CHAR_OFFSET;
+            x += DISPLAY_TEXT_FIXEDISK_CHAR_OFFSET;
+        }
+    }
+    return bitmap;
+}
+
+static void display_text_bitmap_draw_char5x8_diak_max(display_text_bitmap_t *bitmap, int16_t x, int16_t y, uint8_t num, uint8_t diak, uint8_t color) {
+    if (!bitmap || !bitmap->pixels) return;
+    for (uint8_t col = 0; col < 5; col++) {
+        uint8_t col_byte = display_font_max_square5x8_diak[num * 5 + col];
+        if (diak) {
+            col_byte |= (display_font_max_diakritiky[diak][col] >> 1);
+        }
+        for (uint8_t row = 0; row < 8; row++) {
+            if ((col_byte >> row) & 0x01) {
+                display_text_bitmap_pixel(bitmap, x + col, y + row, color);
+            }
+        }
+    }
+}
+
+static display_text_bitmap_t display_text_bitmap_from_utf8_max(const char *text, uint8_t color) {
+    int16_t count = display_count_utf8_chars(text);
+    display_text_bitmap_t bitmap = display_text_bitmap_alloc((int16_t)(count * DISPLAY_TEXT_MAX_CHAR_OFFSET), 8);
+    if (!bitmap.pixels) return bitmap;
+
+    int16_t x = 0;
+    while (*text) {
+        utf8_cz_char_t znak = decode_utf8_cz_char_impl(&text);
+        if (znak.base_ascii >= 32 && znak.base_ascii <= 127) {
+            display_text_bitmap_draw_char5x8_diak_max(&bitmap, x, 0, (uint8_t)(znak.base_ascii - 32), znak.diakritika, color);
+            x += DISPLAY_TEXT_MAX_CHAR_OFFSET;
         }
     }
     return bitmap;
@@ -281,7 +322,7 @@ static void display_text_scroll_bitmap(int16_t y, const display_text_bitmap_t *b
     int16_t dst_y = y;
 
     if (bitmap) {
-        dst_y = display_text_map_y_from_bottom(y, bitmap->height);
+        dst_y = display_text_map_y_from_bottom_scroll(y, bitmap->height);
     }
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
         display_prepare_frame();
@@ -324,6 +365,28 @@ void display_text_utf8_scroll_date(int16_t y, const char *text) {
     if (stay < 50) stay = 50;
     if (stay > 300) stay = 300;
     display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
+    display_text_scroll_bitmap(y, &bitmap, 2, stay, 3);
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_max(int16_t x, int16_t y, const char *text) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, DISPLAY_COLOR_WHITE);
+    int16_t dst_y = display_text_map_y_from_bottom(y, bitmap.height);
+    display_text_bitmap_blit(&bitmap, x, dst_y);
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_scroll_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, DISPLAY_COLOR_WHITE);
+    display_text_scroll_bitmap(y, &bitmap, incoming, stay, outgoing);
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_scroll_date_max(int16_t y, const char *text) {
+    uint16_t stay = registry.scroll_speed;
+    if (stay < 50) stay = 50;
+    if (stay > 300) stay = 300;
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, DISPLAY_COLOR_WHITE);
     display_text_scroll_bitmap(y, &bitmap, 2, stay, 3);
     display_text_bitmap_free(&bitmap);
 }

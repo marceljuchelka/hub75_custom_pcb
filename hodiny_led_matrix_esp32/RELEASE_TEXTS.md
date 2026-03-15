@@ -35,6 +35,16 @@
 ### Co je ted dulezite
 - Include path pro DISPLAY je jednotny a jednodussi.
 
+## HUB75 / ESP32-S3 - MAX font data + emoji API
+
+### Kratky interni souhrn
+- MAX font data (5x8 diak + stopky 4x8) jsou vytazene do DISPLAY modulu.
+- Pridane emoji kreslici funkce pro 5x5 a 9x12 (zatim bez parsovani v textu).
+- Scroll text na HUB75 umi pouzit Y offset od spodu.
+
+### Co je ted dulezite
+- DISPLAY uz ma vlastni font data, zavislost na MAX se da pozdeji odstranit.
+
 ## HUB75 / ESP32-S3 - render checkpoint s novym scroll fontem
 
 ### Kratky interni souhrn
