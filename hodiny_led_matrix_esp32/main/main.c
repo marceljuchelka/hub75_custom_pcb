@@ -27,6 +27,7 @@
 #include "COMUNICATION.h"
 #include "MK_WIFI.h"
 #include "ALARM.h"
+#include "alarm_types.h"
 #include "display.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
@@ -508,7 +509,8 @@ void app_main(void) {
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
 
 	uint32_t starystatus = uxFlagStatus.Status_flags;
-	char buffer[64], buffer_out[33];
+	// Zvysujeme buffer kvuli delsim labelum budiku s UTF-8 diakritikou.
+	char buffer[ALARM_LABEL_MAX + 32], buffer_out[33];
 	bool alarm_ui_active = false;
 	int64_t alarm_banner_last_us = 0;
 
@@ -536,7 +538,7 @@ void app_main(void) {
 			}
 			if ((now_us - alarm_banner_last_us) > 3000000) {
 				uint8_t ah = 0, am = 0;
-				char alarm_label[32] = {0};
+				char alarm_label[ALARM_LABEL_MAX] = {0};
 				if (alarm_test_active) {
 					snprintf(buffer, sizeof(buffer), "BUDIK TEST");
 				} else {

@@ -5,7 +5,8 @@
 
 #define ALARM_MAX_ITEMS 16
 #define MELODY_MAX_ITEMS 50
-#define ALARM_LABEL_MAX 32
+// Delsi labely kvuli UTF-8 diakritice (1 znak = 2 bajty).
+#define ALARM_LABEL_MAX 128
 #define MELODY_NAME_MAX 24
 #define MELODY_PATTERN_MAX 1024
 

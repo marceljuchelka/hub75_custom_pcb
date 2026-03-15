@@ -1,3 +1,4 @@
+#include "display.h"
 #include "scroll_font_fixedisk_9x12.h"
 
 /*
@@ -301,3 +302,39 @@ const uint8_t fixedisk9x12[] = {
 	0x00, 0x00,0x00, 0x00,0x00, 0x00,0x00, 0x00,
 	0x00, 0x00,0x00, 0x00,0x00, 0x00,0x00, 0x00,
 };
+
+
+const display_text_diacritic_t fixedisk_diacritics[] = {
+    [DIAC_NONE] = {
+        .width = FIXEDISK_DIACRITIC_WIDTH,
+        .height = FIXEDISK_DIACRITIC_HEIGHT,
+        .x_offset = FIXEDISK_DIACRITIC_X_OFFSET,
+        .columns = {0, 0, 0, 0, 0, 0},
+    },
+    [DIAC_HACEK] = {
+        .width = FIXEDISK_DIACRITIC_WIDTH,
+        .height = FIXEDISK_DIACRITIC_HEIGHT,
+        .x_offset = FIXEDISK_DIACRITIC_X_OFFSET,
+        .columns = {0x33, 0x1E, 0x0C, 0x00, 0x00, 0x00},
+    },
+    [DIAC_CARKA] = {
+        .width = FIXEDISK_DIACRITIC_WIDTH,
+        .height = FIXEDISK_DIACRITIC_HEIGHT,
+        .x_offset = FIXEDISK_DIACRITIC_X_OFFSET,
+        .columns = { 0x07, 0x06, 0x0C, 0x00, 0x00, 0x00 },
+    },
+    [DIAC_KROUZEK] = {
+        .width = FIXEDISK_DIACRITIC_WIDTH,
+        .height = FIXEDISK_DIACRITIC_HEIGHT,
+        .x_offset = FIXEDISK_DIACRITIC_X_OFFSET,
+        .columns = { 0x1C, 0x14, 0x1C, 0x00, 0x00, 0x00 },
+    },
+    [DIAC_MEKCEN_L] = {
+        .width = FIXEDISK_DIACRITIC_WIDTH,
+        .height = FIXEDISK_DIACRITIC_HEIGHT,
+        .x_offset = FIXEDISK_DIACRITIC_X_OFFSET,
+        .columns = {0x01, 0x03, 0x00, 0x00, 0x00, 0x00},
+    },
+};
+
+

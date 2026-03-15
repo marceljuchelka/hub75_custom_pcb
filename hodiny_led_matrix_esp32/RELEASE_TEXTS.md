@@ -15,6 +15,17 @@
 - Vzhled hodin a scroll textu je sjednoceny a sedi v 16px oblasti.
 - Lze ladit pozadi a barvy centralne pres scene vrstvu.
 
+## HUB75 / ESP32-S3 - diakritika a delsi nazvy budiku
+
+### Kratky interni souhrn
+- Diakritika ve scroll textu ma nastavitelne Y kotveni pro fixedisk a experimentalni rotaci v rendereru.
+- Opravena kompilace fixedisk diakritiky (enumy DIAC_* jsou dostupne).
+- Nazev budiku v FW i banneru unese delsi UTF-8 text.
+- Budiky na webu ukazuji pocitadlo znaku jako u eventu (50 znaku).
+
+### Co je ted dulezite
+- Lze ladit diakritiku bez zmeny fontu v tabulce a UX v budicich je konzistentni s eventy.
+
 ## HUB75 / ESP32-S3 - render checkpoint s novym scroll fontem
 
 ### Kratky interni souhrn

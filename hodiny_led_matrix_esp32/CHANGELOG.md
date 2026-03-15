@@ -25,6 +25,18 @@ Vsechny vyznamne zmeny projektu.
   spravne kotvit baseline ke spodni hrane a sjednotit font.
 - Blikajici dvojtecka mela delat diry v pozadi, takze se sjednotila s barvou scene.
 
+## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (diakritika + delka budiku)
+
+### Zmeneno / pridano
+- Diakritika ve scroll textu ma nastavitelne Y kotveni pro fixedisk a experimentalni rotaci 90 stupnu v rendereru.
+- Fixnuto sestaveni: fixedisk diakritika ma spravny include pro enumy (DIAC_*).
+- Rozsireny limit nazvu budiku v FW a upraven banner buffer pro delsi UTF-8 texty.
+- Budiky v UI ukazuji pocitadlo znaku jako u eventu (50 znaku), aby to nebylo zmatecne.
+
+### Proc se to menilo
+- Potrebujeme jednoduse ladit diakritiku per font a zabranit useknuti nazvu budiku pri UTF-8 texte.
+- UI ma mit stejne chovani jako eventy (pocitadlo znaku), ne bajtu.
+
 ## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (render vrstva, framebuffer, novy scroll font)
 
 ### Zmeneno / pridano

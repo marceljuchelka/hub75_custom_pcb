@@ -24,8 +24,27 @@ function showMsg(id, text, timeoutMs = 1800) {
   if (timeoutMs > 0) setTimeout(() => { el.textContent = ""; }, timeoutMs);
 }
 
+const ALARM_LABEL_MAX_CHARS = 50;
+
 function normalizeAlarmLabel(value) {
-  return String(value || "").trim().slice(0, 30);
+  return String(value || "").trim().slice(0, ALARM_LABEL_MAX_CHARS);
+}
+
+function updateAlarmLabelCount() {
+  const input = document.getElementById("alarmLabel");
+  const count = document.getElementById("alarmCharCount");
+  if (!input || !count) return;
+  const len = String(input.value || "").length;
+  count.textContent = `${len}/${ALARM_LABEL_MAX_CHARS}`;
+  if (len === 0) {
+    count.className = "char-count";
+  } else if (len > ALARM_LABEL_MAX_CHARS) {
+    count.className = "char-count error";
+  } else if (len >= (ALARM_LABEL_MAX_CHARS - 10)) {
+    count.className = "char-count warning";
+  } else {
+    count.className = "char-count";
+  }
 }
 
 let composerSteps = [];
@@ -260,6 +279,16 @@ window.initAlarmPage = async function () {
   try {
     setEveryday();
     presetAlarmTimeToNow();
+    const labelInput = document.getElementById("alarmLabel");
+    if (labelInput && !labelInput.dataset._countBound) {
+      labelInput.addEventListener("input", () => {
+        const fixed = normalizeAlarmLabel(labelInput.value);
+        if (fixed !== labelInput.value) labelInput.value = fixed;
+        updateAlarmLabelCount();
+      });
+      labelInput.dataset._countBound = "1";
+    }
+    updateAlarmLabelCount();
     // Nacti znovu melodie z SPIFFS do RAM bez restartu ESP.
     await apiPostJSON("/melody/reload", {});
     await refreshAlarmVolume();
@@ -281,7 +310,12 @@ window.saveAlarm = async function () {
   const enabled = !!document.getElementById("alarmEnabled").checked;
   const ramp20s = !!document.getElementById("alarmRamp20s").checked;
   const timeVal = document.getElementById("alarmTime").value || "07:00";
-  const label = normalizeAlarmLabel(document.getElementById("alarmLabel").value);
+  const labelInput = document.getElementById("alarmLabel");
+  const label = normalizeAlarmLabel(labelInput ? labelInput.value : "");
+  if (labelInput) {
+    labelInput.value = label;
+    updateAlarmLabelCount();
+  }
   const melodyId = parseInt(document.getElementById("alarmMelodyId").value || "1", 10);
   const repeatMask = getRepeatMaskFromUi();
 
@@ -342,6 +376,7 @@ window.editAlarm = async function (id) {
   document.getElementById("alarmLabel").value = normalizeAlarmLabel(a.label);
   document.getElementById("alarmMelodyId").value = String(a.melody_id);
   setRepeatMask(Number(a.repeat_mask) || 0);
+  updateAlarmLabelCount();
   showMsg("alarmMsg", `uprava budiku ${a.id}`);
 };
 

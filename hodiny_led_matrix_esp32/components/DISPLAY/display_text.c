@@ -20,45 +20,7 @@ typedef struct {
     int16_t height;
 } display_text_bitmap_t;
 
-typedef struct {
-    uint8_t width;
-    uint8_t height;
-    uint8_t x_offset;
-    uint8_t columns[3];
-} display_text_diacritic_t;
-
-static const display_text_diacritic_t s_fixedisk_diacritics[] = {
-    [DIAC_NONE] = {
-        .width = 0,
-        .height = 0,
-        .x_offset = 0,
-        .columns = {0, 0, 0},
-    },
-    [DIAC_HACEK] = {
-        .width = 3,
-        .height = 2,
-        .x_offset = 3,
-        .columns = {0x01, 0x02, 0x01},
-    },
-    [DIAC_CARKA] = {
-        .width = 2,
-        .height = 2,
-        .x_offset = 4,
-        .columns = {0x02, 0x01, 0x00},
-    },
-    [DIAC_KROUZEK] = {
-        .width = 3,
-        .height = 3,
-        .x_offset = 3,
-        .columns = {0x07, 0x05, 0x07},
-    },
-    [DIAC_MEKCEN_L] = {
-        .width = 2,
-        .height = 2,
-        .x_offset = 4,
-        .columns = {0x01, 0x03, 0x00},
-    },
-};
+// Diakritika fixedisk fontu je ulozena primo u fontu (fixedisk_diacritics[]).
 
 static int display_text_font_get_index(uint8_t ascii) {
     if (ascii < DISPLAY_SCROLL_FONT_FIXEDISK_FIRST_CHAR || ascii > DISPLAY_SCROLL_FONT_FIXEDISK_LAST_CHAR) {
@@ -172,19 +134,31 @@ static void display_text_bitmap_draw_char5x5_diak(display_text_bitmap_t *bitmap,
         }
     }
 
-    if (diak && ascii >= 'a' && ascii <= 'z' && diak <= DIAC_MEKCEN_L) {
-        const display_text_diacritic_t *overlay = &s_fixedisk_diacritics[diak];
+    if (diak && diak <= DIAC_MEKCEN_L) {
+        const display_text_diacritic_t *overlay = &fixedisk_diacritics[diak];
+        int16_t diak_y = y;
+        // Diakritiku kotvime na pevnou linku od spodu 9x16 boxu.
+        if (ascii >= 'a' && ascii <= 'z') {
+            diak_y += (int16_t)(DISPLAY_TEXT_BITMAP_HEIGHT - FIXEDISK_DIACRITIC_Y_FROM_BOTTOM_LOWER);
+        } else if (ascii >= 'A' && ascii <= 'Z') {
+            diak_y += (int16_t)(DISPLAY_TEXT_BITMAP_HEIGHT - FIXEDISK_DIACRITIC_Y_FROM_BOTTOM_UPPER);
+        }
 
         // Cisty model 9x16: horni 4 radky patri diakritice, 9x12 glyph zacina
         // az od radku 4. Diakritiku tedy kreslime natvrdo do horni casti boxu.
+        // Docasne: otoceni diakritiky o 90 stupnu po smeru hodin jako celeho boxu.
+        const uint8_t dst_w = overlay->height;
+        const uint8_t dst_h = overlay->width;
         for (uint8_t col = 0; col < overlay->width; col++) {
             uint8_t col_bits = overlay->columns[col];
             for (uint8_t row = 0; row < overlay->height; row++) {
                 if ((col_bits >> row) & 0x01) {
+                    uint8_t rot_x = (uint8_t)(dst_w - 1U - row);
+                    uint8_t rot_y = col;
                     display_text_bitmap_pixel(
                         bitmap,
-                        x + overlay->x_offset + col,
-                        y + (overlay->height - 1U - row),
+                        x + overlay->x_offset + rot_x,
+                        diak_y + rot_y,
                         color);
                 }
             }
@@ -203,6 +177,16 @@ static utf8_cz_char_t decode_utf8_cz_char_impl(const char **str) {
     }
 
     if ((s[0] & 0xE0) == 0xC0 && s[1]) {
+        if ((s[1] & 0xC0) != 0x80) {
+            // Fallback pro CP1250, kdyz prijde neplatna UTF-8 sekvence.
+            switch (s[0]) {
+                case 0xF9: out = (utf8_cz_char_t){'u', DIAC_KROUZEK}; break;
+                case 0xD9: out = (utf8_cz_char_t){'U', DIAC_KROUZEK}; break;
+                default: break;
+            }
+            (*str)++;
+            return out;
+        }
         uint16_t code = (uint16_t)(((s[0] & 0x1F) << 6) | (s[1] & 0x3F));
         *str += 2;
         switch (code) {
