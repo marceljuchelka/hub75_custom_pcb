@@ -37,6 +37,16 @@ Vsechny vyznamne zmeny projektu.
 - Potrebujeme jednoduse ladit diakritiku per font a zabranit useknuti nazvu budiku pri UTF-8 texte.
 - UI ma mit stejne chovani jako eventy (pocitadlo znaku), ne bajtu.
 
+## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (DISPLAY headery a cleanup)
+
+### Zmeneno / pridano
+- DISPLAY headery jsou presunute do `components/DISPLAY/include/` kvuli jednotnemu include path.
+- Odstranene duplicity starych headeru v koreni `components/DISPLAY/`.
+- Upravene include vazby a build seznamy pro nove umisteni headeru.
+
+### Proc se to menilo
+- Cilem je jednotne a jednodussi includovani DISPLAY hlavicek bez lokalnich cest.
+
 ## 2026-03-12 - `hodiny_hub75_matrix_dma_eval` (render vrstva, framebuffer, novy scroll font)
 
 ### Zmeneno / pridano

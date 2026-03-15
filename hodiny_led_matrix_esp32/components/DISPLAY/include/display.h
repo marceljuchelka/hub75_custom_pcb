@@ -50,6 +50,19 @@ typedef struct {
     uint8_t ss;
 } display_time_t;
 
+typedef enum {
+    DIAC_NONE,
+    DIAC_HACEK,
+    DIAC_CARKA,
+    DIAC_KROUZEK,
+    DIAC_MEKCEN_L
+} diakritika_t;
+
+typedef struct {
+    uint8_t base_ascii;      // ASCII zaklad (napr. 'c')
+    uint8_t diakritika;      // DIAC_*
+} utf8_cz_char_t;
+
 esp_err_t display_init(void);
 void display_clear(void);
 void display_render(void);

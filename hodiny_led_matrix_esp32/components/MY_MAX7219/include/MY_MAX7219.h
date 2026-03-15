@@ -4,6 +4,7 @@
 
 #include "esp_system.h"
 #include "../../main/board.h"
+#include "../../DISPLAY/include/display.h"
 
 //#define ESP32_S3	
 
@@ -81,24 +82,11 @@ typedef struct{
 	uint8_t ss;
 }MY_TIME;
 
-typedef enum {
-    DIAC_NONE,
-    DIAC_HACEK,
-    DIAC_CARKA,
-    DIAC_KROUZEK,
-    DIAC_MEKCEN_L
-} diakritika_t;
-
 typedef struct {
     uint16_t unicode;
     char base_char;          // např. 'c'
     diakritika_t diak;
 } cz_decompose_t;
-
-typedef struct {
-	uint8_t base_ascii;      // index do square5x8_diak[]
-	uint8_t diakritika;      // DIAC_*
-} utf8_cz_char_t;
 
 
 extern const uint8_t stopky3x5[];

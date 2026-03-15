@@ -26,6 +26,15 @@
 ### Co je ted dulezite
 - Lze ladit diakritiku bez zmeny fontu v tabulce a UX v budicich je konzistentni s eventy.
 
+## HUB75 / ESP32-S3 - DISPLAY headery sjednocene
+
+### Kratky interni souhrn
+- DISPLAY headery jsou presunute do `components/DISPLAY/include/`.
+- Odstranene duplicity starych headeru a upravene include vazby.
+
+### Co je ted dulezite
+- Include path pro DISPLAY je jednotny a jednodussi.
+
 ## HUB75 / ESP32-S3 - render checkpoint s novym scroll fontem
 
 ### Kratky interni souhrn
