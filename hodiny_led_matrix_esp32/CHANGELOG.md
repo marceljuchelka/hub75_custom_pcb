@@ -33,6 +33,18 @@ Vsechny vyznamne zmeny projektu.
 ### Proc se to menilo
 - Aby byla automaticka kontrola UI po zmenach v `spiffs/` konzistentni a nezapadala.
 
+## 2026-03-17 - `hodiny_hub75_matrix_dma_eval` (HUB75 animace hodin + scroll clamp)
+
+### Zmeneno / pridano
+- HUB75 hodiny maji vertikalni preklapeci animaci s kaskadou jako odometr (pri prechodu 9->0 se preklopi i vyssi cifra).
+- Dvojtecky u HUB75 jsou posunute o 1 px dolu, aby sedely s fixedisk cislicemi.
+- U HUB75 scrollu je osetrene zaporne Y (clamp), aby se neukazoval zbytek textu na horni hrane.
+
+### Proc se to menilo
+- Pozadavek na animaci celeho casu (vcetne sekund) s prirozenym kaskadovym chovanim.
+- Na panelu zustaval jeden radek zbytku cifry a dvojtecky byly o pixel vys.
+- Scroll text mel obcas zaporne Y a zobrazoval jen spodni cast na horni lince.
+
 ## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (diakritika + delka budiku)
 
 ### Zmeneno / pridano

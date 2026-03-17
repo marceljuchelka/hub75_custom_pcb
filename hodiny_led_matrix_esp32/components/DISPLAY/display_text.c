@@ -74,6 +74,11 @@ static int16_t display_text_map_y_from_bottom(int16_t y_bottom, int16_t bitmap_h
 static int16_t display_text_map_y_from_bottom_scroll(int16_t y_bottom, int16_t bitmap_height) {
 #if CONFIG_DISPLAY_BACKEND_HUB75
     // HUB75: u scrollu chceme mit moznost posunu od spodu.
+    // Zabrana zaporneho Y, jinak se ukazuje spodni cast textu na horni hrane.
+    int16_t max_bottom = (int16_t)DISPLAY_VIEW_HEIGHT_PX - bitmap_height;
+    if (max_bottom < 0) max_bottom = 0;
+    if (y_bottom < 0) y_bottom = 0;
+    if (y_bottom > max_bottom) y_bottom = max_bottom;
     return (int16_t)DISPLAY_VIEW_HEIGHT_PX - bitmap_height - y_bottom;
 #else
     return display_text_map_y_from_bottom(y_bottom, bitmap_height);

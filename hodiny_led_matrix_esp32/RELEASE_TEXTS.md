@@ -9,6 +9,17 @@
 ### Co je ted dulezite
 - Kontrola weboveho UI je konzistentni a nezapomina se po upravach.
 
+## HUB75 - animace hodin + scroll clamp
+
+### Kratky interni souhrn
+- Hodiny na HUB75 maji vertikalni preklapeci animaci s kaskadou jako odometr (vcetne sekund).
+- Dvojtecky jsou o 1 px niz, aby opticky sedely k fixedisk cislicim.
+- Scroll text na HUB75 je osetren proti zapornemu Y (uz nevyleza nahore jen spodni cast).
+
+### Co je ted dulezite
+- Animace casu je plynula a prirozena i pri prechodu 9->0.
+- Zmizely artefakty zbytku cifry dole a posun dvojtecek je korektni.
+
 ## HUB75 / ESP32-S3 - fixedisk hodiny + kotveni na spodek viewportu
 
 ### Kratky interni souhrn
