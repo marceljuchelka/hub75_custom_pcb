@@ -51,6 +51,55 @@
         <span id="scrollSpeedLabel" class="ws-value-pill">100</span>
       </div>
 
+      <label for="displayTheme">Barevny set displeje</label>
+      <select id="displayTheme">
+        <option value="0">Amber / cervene pozadi</option>
+        <option value="1">Cyan / magenta pozadi</option>
+        <option value="2">Zluta / modre pozadi</option>
+        <option value="3">Cervena / zelene pozadi</option>
+        <option value="4">Manual RGB</option>
+      </select>
+
+      <div class="ws-color-header">
+        <label>Barva pozadi (RGB)</label>
+        <div id="bgPreview" class="ws-color-preview"></div>
+      </div>
+      <div class="ws-range-row ws-range-row-compact">
+        <span class="ws-range-label">R</span>
+        <input type="range" id="bgR" min="0" max="255" value="64">
+        <span id="bgRLabel" class="ws-value-pill">64</span>
+      </div>
+      <div class="ws-range-row ws-range-row-compact">
+        <span class="ws-range-label">G</span>
+        <input type="range" id="bgG" min="0" max="255" value="0">
+        <span id="bgGLabel" class="ws-value-pill">0</span>
+      </div>
+      <div class="ws-range-row ws-range-row-compact">
+        <span class="ws-range-label">B</span>
+        <input type="range" id="bgB" min="0" max="255" value="0">
+        <span id="bgBLabel" class="ws-value-pill">0</span>
+      </div>
+
+      <div class="ws-color-header">
+        <label>Barva hodin (RGB)</label>
+        <div id="clockPreview" class="ws-color-preview"></div>
+      </div>
+      <div class="ws-range-row ws-range-row-compact">
+        <span class="ws-range-label">R</span>
+        <input type="range" id="clockR" min="0" max="255" value="255">
+        <span id="clockRLabel" class="ws-value-pill">255</span>
+      </div>
+      <div class="ws-range-row ws-range-row-compact">
+        <span class="ws-range-label">G</span>
+        <input type="range" id="clockG" min="0" max="255" value="192">
+        <span id="clockGLabel" class="ws-value-pill">192</span>
+      </div>
+      <div class="ws-range-row ws-range-row-compact">
+        <span class="ws-range-label">B</span>
+        <input type="range" id="clockB" min="0" max="255" value="0">
+        <span id="clockBLabel" class="ws-value-pill">0</span>
+      </div>
+
       <label for="dstMode">Letni/zimni cas</label>
       <select id="dstMode">
         <option value="1">EU automaticky</option>

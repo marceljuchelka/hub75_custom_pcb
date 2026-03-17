@@ -848,6 +848,27 @@ input[type="text"]:focus {
   gap: 10px;
 }
 
+.watch-settings-page .ws-range-row-compact {
+  grid-template-columns: 24px 1fr auto;
+}
+
+.watch-settings-page .ws-range-label {
+  text-align: center;
+  font-weight: 700;
+  color: #00ff88;
+}
+
+.watch-settings-page .ws-color-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.watch-settings-page .ws-color-header label {
+  margin: 0;
+}
+
 .watch-settings-page input[type="range"] {
   width: 100%;
 }
@@ -858,6 +879,15 @@ input[type="text"]:focus {
   border: 1px solid #00ff88;
   border-radius: 20px;
   padding: 4px 8px;
+}
+
+.watch-settings-page .ws-color-preview {
+  width: 56px;
+  height: 24px;
+  border: 1px solid #00ff88;
+  border-radius: 8px;
+  background: #000;
+  box-shadow: 0 0 6px rgba(0, 255, 136, 0.25);
 }
 
 .watch-settings-page .ws-time-grid {

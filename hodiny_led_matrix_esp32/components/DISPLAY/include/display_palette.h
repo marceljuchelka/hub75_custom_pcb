@@ -16,7 +16,17 @@ typedef enum {
     DISPLAY_COLOR_AMBER = 5,
     DISPLAY_COLOR_RED = 6,
     DISPLAY_COLOR_GRAY = 7,
+    DISPLAY_COLOR_COUNT
 } display_color_t;
+
+typedef enum {
+    DISPLAY_THEME_AMBER = 0,
+    DISPLAY_THEME_CYAN = 1,
+    DISPLAY_THEME_BLUE = 2,
+    DISPLAY_THEME_GREEN = 3,
+    DISPLAY_THEME_CUSTOM = 4,
+    DISPLAY_THEME_COUNT
+} display_theme_t;
 
 void display_palette_color_to_rgb(uint8_t color, uint8_t *r, uint8_t *g, uint8_t *b);
 

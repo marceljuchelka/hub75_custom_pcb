@@ -107,7 +107,9 @@ static esp_err_t send_clock_settings_json(httpd_req_t *req) {
                      "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"hourly_chime_enable\":%s,\"scroll_speed\":%u,"
                      "\"night_mode_enable\":%s,\"night_start_hh\":%u,\"night_start_mm\":%u,"
                      "\"night_end_hh\":%u,\"night_end_mm\":%u,"
-                     "\"night_intensity\":%u,\"ambient_offset\":%d,"
+                     "\"night_intensity\":%u,\"ambient_offset\":%d,\"display_theme\":%u,"
+                     "\"display_bg_r\":%u,\"display_bg_g\":%u,\"display_bg_b\":%u,"
+                     "\"display_clock_r\":%u,\"display_clock_g\":%u,\"display_clock_b\":%u,"
                      "\"dst_mode\":%u,\"tz_rule\":\"%s\",\"mdns_host\":\"%s\"}",
                      registry.time_24h ? "true" : "false",
                      registry.show_ambient_bar ? "true" : "false",
@@ -120,6 +122,13 @@ static esp_err_t send_clock_settings_json(httpd_req_t *req) {
                      (unsigned)registry.night_end_mm,
                      (unsigned)registry.night_intensity,
                      (int)registry.ambient_offset,
+                     (unsigned)registry.display_theme,
+                     (unsigned)registry.display_bg_r,
+                     (unsigned)registry.display_bg_g,
+                     (unsigned)registry.display_bg_b,
+                     (unsigned)registry.display_clock_r,
+                     (unsigned)registry.display_clock_g,
+                     (unsigned)registry.display_clock_b,
                      (unsigned)registry.dst_mode,
                      tz_rule_out,
                      mdns_out);
@@ -306,6 +315,23 @@ static esp_err_t clock_settings_post_handler(httpd_req_t *req) {
 
     if (!json_get_int_range(root, "ambient_offset", &ival, INTENSITY_OFFSET_LO, INTENSITY_OFFSET_HI, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "ambient_offset")) registry.ambient_offset = (int16_t)ival;
+
+    if (!json_get_int_range(root, "display_theme", &ival, 0, DISPLAY_THEME_MAX, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_theme")) registry.display_theme = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "display_bg_r", &ival, 0, 255, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_bg_r")) registry.display_bg_r = (uint8_t)ival;
+    if (!json_get_int_range(root, "display_bg_g", &ival, 0, 255, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_bg_g")) registry.display_bg_g = (uint8_t)ival;
+    if (!json_get_int_range(root, "display_bg_b", &ival, 0, 255, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_bg_b")) registry.display_bg_b = (uint8_t)ival;
+
+    if (!json_get_int_range(root, "display_clock_r", &ival, 0, 255, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_clock_r")) registry.display_clock_r = (uint8_t)ival;
+    if (!json_get_int_range(root, "display_clock_g", &ival, 0, 255, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_clock_g")) registry.display_clock_g = (uint8_t)ival;
+    if (!json_get_int_range(root, "display_clock_b", &ival, 0, 255, &changed)) goto bad_request;
+    if (cJSON_GetObjectItem(root, "display_clock_b")) registry.display_clock_b = (uint8_t)ival;
 
     if (!json_get_int_range(root, "dst_mode", &ival, DST_MODE_OFF, DST_MODE_SUMMER, &changed)) goto bad_request;
     if (cJSON_GetObjectItem(root, "dst_mode")) registry.dst_mode = (uint8_t)ival;

@@ -64,6 +64,28 @@ Vsechny vyznamne zmeny projektu.
 - Pozadavek na klidnejsi nocni zobrazeni s jemnym prechodem a bez blikani.
  - V nocnim prolnuti zustaval zbytek stare cifry, bylo potreba prolnuti dodelat.
 
+## 2026-03-17 - `hodiny_hub75_matrix_dma_eval` (HUB75 barevne sety + web prepinac)
+
+### Zmeneno / pridano
+- Pridane barevne sety pro HUB75 (kontrastni kombinace pro 3 bity).
+- Web umoznuje prepnout barevny set z Nastaveni hodin.
+- Barevny set se uklada do `config.ini` (registry `display_theme`).
+
+### Proc se to menilo
+- Pri 3bit hloubce byly barvy hur citelne, bylo potreba nastavitelne kontrastni sety.
+
+## 2026-03-17 - `hodiny_hub75_matrix_dma_eval` (HUB75 manual RGB + web slidery)
+
+### Zmeneno / pridano
+- Pridan manualni RGB set pro HUB75 (barva pozadi a barva hodin).
+- Web "Nastaveni hodin" ma RGB slidery pro pozadi i hodiny a prepinac "Manual RGB".
+- Slidery maji barevne gradienty a nahled mixovane barvy (male policko u nazvu).
+- RGB hodnoty se ukladaji do `config.ini` (registry `display_bg_*`, `display_clock_*`).
+- Pro manualni RGB se nenulove hodnoty zvedaji na min 8, aby barvy nezhasinaly pri male intenzite.
+
+### Proc se to menilo
+- Pri 3bit hloubce je potreba presne doladit barvy rucne a prepinat je bez rekompilace.
+
 ## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (diakritika + delka budiku)
 
 ### Zmeneno / pridano

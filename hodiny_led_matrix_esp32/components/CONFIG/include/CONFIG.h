@@ -10,6 +10,7 @@
 #define SPIFFS_BASE_PATH "/spiffs"
 #define TZ_RULE_MAX_LEN 63
 #define MDNS_HOST_MAX_LEN 31
+#define DISPLAY_THEME_MAX 4
 
 #define DST_MODE_OFF    0
 #define DST_MODE_EU     1
@@ -35,6 +36,13 @@ typedef struct {
     uint8_t night_end_hh;
     uint8_t night_end_mm;
     uint8_t night_intensity;
+    uint8_t display_theme;
+    uint8_t display_bg_r;
+    uint8_t display_bg_g;
+    uint8_t display_bg_b;
+    uint8_t display_clock_r;
+    uint8_t display_clock_g;
+    uint8_t display_clock_b;
     uint8_t dst_mode;
     char tz_rule[TZ_RULE_MAX_LEN + 1];
     char mdns_host[MDNS_HOST_MAX_LEN + 1];

@@ -868,6 +868,21 @@ function bindClockSettingsControlsV2() {
   const hourlyChimeEnable = document.getElementById("hourlyChimeEnable");
   const scrollSpeed = document.getElementById("scrollSpeed");
   const scrollSpeedLabel = document.getElementById("scrollSpeedLabel");
+  const displayTheme = document.getElementById("displayTheme");
+  const bgR = document.getElementById("bgR");
+  const bgG = document.getElementById("bgG");
+  const bgB = document.getElementById("bgB");
+  const bgRLabel = document.getElementById("bgRLabel");
+  const bgGLabel = document.getElementById("bgGLabel");
+  const bgBLabel = document.getElementById("bgBLabel");
+  const bgPreview = document.getElementById("bgPreview");
+  const clockR = document.getElementById("clockR");
+  const clockG = document.getElementById("clockG");
+  const clockB = document.getElementById("clockB");
+  const clockRLabel = document.getElementById("clockRLabel");
+  const clockGLabel = document.getElementById("clockGLabel");
+  const clockBLabel = document.getElementById("clockBLabel");
+  const clockPreview = document.getElementById("clockPreview");
   const nightEnable = document.getElementById("nightEnable");
   const nightStart = document.getElementById("nightStart");
   const nightStartMin = document.getElementById("nightStartMin");
@@ -886,6 +901,76 @@ function bindClockSettingsControlsV2() {
   if (scrollSpeed && scrollSpeedLabel) {
     scrollSpeed.addEventListener("input", () => { scrollSpeedLabel.textContent = String(scrollSpeed.value); });
     scrollSpeed.addEventListener("change", () => scheduleClockSettingsPatchV2({ scroll_speed: parseInt(scrollSpeed.value, 10) }));
+  }
+
+  if (displayTheme) {
+    displayTheme.addEventListener("change", () => scheduleClockSettingsPatchV2({ display_theme: parseInt(displayTheme.value, 10) }));
+  }
+
+  function setRgbSliderGradient(slider, fromColor, toColor) {
+    if (!slider) return;
+    slider.style.background = `linear-gradient(90deg, ${fromColor}, ${toColor})`;
+  }
+
+  function updateRgbPreviewAndGradients() {
+    const rBg = bgR ? parseInt(bgR.value || "0", 10) : 0;
+    const gBg = bgG ? parseInt(bgG.value || "0", 10) : 0;
+    const bBg = bgB ? parseInt(bgB.value || "0", 10) : 0;
+    const rClk = clockR ? parseInt(clockR.value || "0", 10) : 0;
+    const gClk = clockG ? parseInt(clockG.value || "0", 10) : 0;
+    const bClk = clockB ? parseInt(clockB.value || "0", 10) : 0;
+
+    if (bgPreview) bgPreview.style.background = `rgb(${rBg}, ${gBg}, ${bBg})`;
+    if (clockPreview) clockPreview.style.background = `rgb(${rClk}, ${gClk}, ${bClk})`;
+
+    setRgbSliderGradient(bgR, `rgb(0, ${gBg}, ${bBg})`, `rgb(255, ${gBg}, ${bBg})`);
+    setRgbSliderGradient(bgG, `rgb(${rBg}, 0, ${bBg})`, `rgb(${rBg}, 255, ${bBg})`);
+    setRgbSliderGradient(bgB, `rgb(${rBg}, ${gBg}, 0)`, `rgb(${rBg}, ${gBg}, 255)`);
+
+    setRgbSliderGradient(clockR, `rgb(0, ${gClk}, ${bClk})`, `rgb(255, ${gClk}, ${bClk})`);
+    setRgbSliderGradient(clockG, `rgb(${rClk}, 0, ${bClk})`, `rgb(${rClk}, 255, ${bClk})`);
+    setRgbSliderGradient(clockB, `rgb(${rClk}, ${gClk}, 0)`, `rgb(${rClk}, ${gClk}, 255)`);
+  }
+
+  function pushCustomColors() {
+    if (!bgR || !bgG || !bgB || !clockR || !clockG || !clockB) return;
+    if (displayTheme && displayTheme.value !== "4") {
+      displayTheme.value = "4";
+    }
+    scheduleClockSettingsPatchV2({
+      display_theme: 4,
+      display_bg_r: parseInt(bgR.value, 10),
+      display_bg_g: parseInt(bgG.value, 10),
+      display_bg_b: parseInt(bgB.value, 10),
+      display_clock_r: parseInt(clockR.value, 10),
+      display_clock_g: parseInt(clockG.value, 10),
+      display_clock_b: parseInt(clockB.value, 10),
+    });
+  }
+
+  if (bgR && bgRLabel) {
+    bgR.addEventListener("input", () => { bgRLabel.textContent = String(bgR.value); updateRgbPreviewAndGradients(); });
+    bgR.addEventListener("change", pushCustomColors);
+  }
+  if (bgG && bgGLabel) {
+    bgG.addEventListener("input", () => { bgGLabel.textContent = String(bgG.value); updateRgbPreviewAndGradients(); });
+    bgG.addEventListener("change", pushCustomColors);
+  }
+  if (bgB && bgBLabel) {
+    bgB.addEventListener("input", () => { bgBLabel.textContent = String(bgB.value); updateRgbPreviewAndGradients(); });
+    bgB.addEventListener("change", pushCustomColors);
+  }
+  if (clockR && clockRLabel) {
+    clockR.addEventListener("input", () => { clockRLabel.textContent = String(clockR.value); updateRgbPreviewAndGradients(); });
+    clockR.addEventListener("change", pushCustomColors);
+  }
+  if (clockG && clockGLabel) {
+    clockG.addEventListener("input", () => { clockGLabel.textContent = String(clockG.value); updateRgbPreviewAndGradients(); });
+    clockG.addEventListener("change", pushCustomColors);
+  }
+  if (clockB && clockBLabel) {
+    clockB.addEventListener("input", () => { clockBLabel.textContent = String(clockB.value); updateRgbPreviewAndGradients(); });
+    clockB.addEventListener("change", pushCustomColors);
   }
 
   if (nightEnable) nightEnable.addEventListener("change", () => scheduleClockSettingsPatchV2({ night_mode_enable: !!nightEnable.checked }));
@@ -918,6 +1003,8 @@ function bindClockSettingsControlsV2() {
       scheduleClockSettingsPatchV2({ tz_rule: value }, 100);
     });
   }
+
+  updateRgbPreviewAndGradients();
 }
 
 function applyClockSettingsToUiV2(data) {
@@ -926,6 +1013,21 @@ function applyClockSettingsToUiV2(data) {
   const hourlyChimeEnable = document.getElementById("hourlyChimeEnable");
   const scrollSpeed = document.getElementById("scrollSpeed");
   const scrollSpeedLabel = document.getElementById("scrollSpeedLabel");
+  const displayTheme = document.getElementById("displayTheme");
+  const bgR = document.getElementById("bgR");
+  const bgG = document.getElementById("bgG");
+  const bgB = document.getElementById("bgB");
+  const bgRLabel = document.getElementById("bgRLabel");
+  const bgGLabel = document.getElementById("bgGLabel");
+  const bgBLabel = document.getElementById("bgBLabel");
+  const bgPreview = document.getElementById("bgPreview");
+  const clockR = document.getElementById("clockR");
+  const clockG = document.getElementById("clockG");
+  const clockB = document.getElementById("clockB");
+  const clockRLabel = document.getElementById("clockRLabel");
+  const clockGLabel = document.getElementById("clockGLabel");
+  const clockBLabel = document.getElementById("clockBLabel");
+  const clockPreview = document.getElementById("clockPreview");
   const nightEnable = document.getElementById("nightEnable");
   const nightStart = document.getElementById("nightStart");
   const nightStartMin = document.getElementById("nightStartMin");
@@ -944,6 +1046,45 @@ function applyClockSettingsToUiV2(data) {
   if (scrollSpeed && data.scroll_speed != null) {
     scrollSpeed.value = String(data.scroll_speed);
     if (scrollSpeedLabel) scrollSpeedLabel.textContent = String(data.scroll_speed);
+  }
+  if (displayTheme && data.display_theme != null) {
+    displayTheme.value = String(data.display_theme);
+  }
+  if (bgR && data.display_bg_r != null) {
+    bgR.value = String(data.display_bg_r);
+    if (bgRLabel) bgRLabel.textContent = String(data.display_bg_r);
+  }
+  if (bgG && data.display_bg_g != null) {
+    bgG.value = String(data.display_bg_g);
+    if (bgGLabel) bgGLabel.textContent = String(data.display_bg_g);
+  }
+  if (bgB && data.display_bg_b != null) {
+    bgB.value = String(data.display_bg_b);
+    if (bgBLabel) bgBLabel.textContent = String(data.display_bg_b);
+  }
+  if (clockR && data.display_clock_r != null) {
+    clockR.value = String(data.display_clock_r);
+    if (clockRLabel) clockRLabel.textContent = String(data.display_clock_r);
+  }
+  if (clockG && data.display_clock_g != null) {
+    clockG.value = String(data.display_clock_g);
+    if (clockGLabel) clockGLabel.textContent = String(data.display_clock_g);
+  }
+  if (clockB && data.display_clock_b != null) {
+    clockB.value = String(data.display_clock_b);
+    if (clockBLabel) clockBLabel.textContent = String(data.display_clock_b);
+  }
+  if (bgPreview) {
+    const r = bgR ? parseInt(bgR.value || "0", 10) : 0;
+    const g = bgG ? parseInt(bgG.value || "0", 10) : 0;
+    const b = bgB ? parseInt(bgB.value || "0", 10) : 0;
+    bgPreview.style.background = `rgb(${r}, ${g}, ${b})`;
+  }
+  if (clockPreview) {
+    const r = clockR ? parseInt(clockR.value || "0", 10) : 0;
+    const g = clockG ? parseInt(clockG.value || "0", 10) : 0;
+    const b = clockB ? parseInt(clockB.value || "0", 10) : 0;
+    clockPreview.style.background = `rgb(${r}, ${g}, ${b})`;
   }
   if (nightEnable && data.night_mode_enable != null) nightEnable.checked = !!data.night_mode_enable;
   if (nightStart && data.night_start_hh != null) nightStart.value = String(data.night_start_hh);

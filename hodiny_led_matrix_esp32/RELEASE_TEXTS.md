@@ -38,6 +38,28 @@
 ### Co je ted dulezite
 - Nocni zobrazeni je klidnejsi a nerusi blikani sekundove dvojtecky.
 
+## HUB75 - barevne sety + web prepinac
+
+### Kratky interni souhrn
+- Pridane barevne sety pro HUB75 (kontrastni kombinace vhodne pro 3 bity).
+- Ve webovem Nastaveni hodin je novy prepinac barevneho setu.
+- Volba se uklada do `config.ini` jako `display_theme`.
+
+### Co je ted dulezite
+- Lze rychle prepinat kontrastni kombinace bez rekompilace.
+
+## HUB75 - manual RGB + web slidery
+
+### Kratky interni souhrn
+- Pridan manualni RGB set pro HUB75 (pozadi + hodiny).
+- Ve webovem Nastaveni hodin jsou RGB slidery pro pozadi i hodiny.
+- Slidery maji barevny gradient a nahled mixovane barvy v jednom policku u nazvu.
+- RGB hodnoty se ukladaji do `config.ini` jako `display_bg_*` a `display_clock_*`.
+- Pro manualni RGB se nenulove hodnoty zvedaji na minimum, aby barvy nezhasinaly.
+
+### Co je ted dulezite
+- Barvy se daji doladit rucne primo z webu bez rekompilace.
+
 ## HUB75 / ESP32-S3 - fixedisk hodiny + kotveni na spodek viewportu
 
 ### Kratky interni souhrn
