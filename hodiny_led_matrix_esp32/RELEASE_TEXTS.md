@@ -1,5 +1,14 @@
 # Texty pro Facebook a GitHub
 
+## AGENTS - Live Server kontrola UI (instrukce)
+
+### Kratky interni souhrn
+- Do `AGENTS.md` byla pridana instrukce, ze po upravach `spiffs/` se ma otevrit a zkontrolovat
+  Live Server stranka na `http://127.0.0.1:5500/spiffs/index.html`.
+
+### Co je ted dulezite
+- Kontrola weboveho UI je konzistentni a nezapomina se po upravach.
+
 ## HUB75 / ESP32-S3 - fixedisk hodiny + kotveni na spodek viewportu
 
 ### Kratky interni souhrn

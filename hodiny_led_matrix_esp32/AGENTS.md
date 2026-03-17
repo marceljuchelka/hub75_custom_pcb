@@ -30,3 +30,7 @@ Tento projekt je firmware pro **ESP32-S3** s **8MB PSRAM** **16MB FLASH**.
 ## Komentare
 - Komentare v kodu pis **cesky bez diakritiky**.
 - Komentuj hlavne "proc" (duvody a omezeni), ne jen "co" (to je casto zrejme z kodu).
+
+## Web UI kontrola po upravach
+- Po upravach souboru ve `spiffs/` otevri a zkontroluj stranku pres Live Server na:
+  `http://127.0.0.1:5500/spiffs/index.html`

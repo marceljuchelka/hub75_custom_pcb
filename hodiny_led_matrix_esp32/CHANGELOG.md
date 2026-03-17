@@ -25,6 +25,14 @@ Vsechny vyznamne zmeny projektu.
   spravne kotvit baseline ke spodni hrane a sjednotit font.
 - Blikajici dvojtecka mela delat diry v pozadi, takze se sjednotila s barvou scene.
 
+## 2026-03-17 - `hodiny_hub75_matrix_dma_eval` (AGENTS: Live Server kontrola UI)
+
+### Zmeneno / pridano
+- Do `AGENTS.md` pridana instrukce pro kontrolu Web UI po upravach `spiffs/` pres Live Server URL.
+
+### Proc se to menilo
+- Aby byla automaticka kontrola UI po zmenach v `spiffs/` konzistentni a nezapadala.
+
 ## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (diakritika + delka budiku)
 
 ### Zmeneno / pridano
