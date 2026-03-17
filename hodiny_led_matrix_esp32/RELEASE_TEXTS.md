@@ -20,6 +20,24 @@
 - Animace casu je plynula a prirozena i pri prechodu 9->0.
 - Zmizely artefakty zbytku cifry dole a posun dvojtecek je korektni.
 
+## HUB75 - nocni rezim bez animace
+
+### Kratky interni souhrn
+- V nocnim rezimu HUB75 hodiny prepne na staticky time render bez animaci.
+
+### Co je ted dulezite
+- Nocni rezim ma jednodussi, klidnejsi zobrazeni bez preklapeni cifer.
+
+## HUB75 - nocni prolnuti + pevna dvojtecka
+
+### Kratky interni souhrn
+- V nocnim rezimu HUB75 je jemne prolnuti (12 kroku) pres celou cifru (sachovnice).
+- Posledni dvojtecka v noci neblika a sviti trvale.
+- Prolnuti je dodelane tak, aby nezustaval zbytek stare cifry.
+
+### Co je ted dulezite
+- Nocni zobrazeni je klidnejsi a nerusi blikani sekundove dvojtecky.
+
 ## HUB75 / ESP32-S3 - fixedisk hodiny + kotveni na spodek viewportu
 
 ### Kratky interni souhrn

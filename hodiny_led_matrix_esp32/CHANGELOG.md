@@ -45,6 +45,25 @@ Vsechny vyznamne zmeny projektu.
 - Na panelu zustaval jeden radek zbytku cifry a dvojtecky byly o pixel vys.
 - Scroll text mel obcas zaporne Y a zobrazoval jen spodni cast na horni lince.
 
+## 2026-03-17 - `hodiny_hub75_matrix_dma_eval` (HUB75 nocni rezim bez animace)
+
+### Zmeneno / pridano
+- V nocnim rezimu HUB75 hodiny prepnou na staticky vykresleni bez animaci.
+
+### Proc se to menilo
+- Pozadavek na jednoduche zobrazeni v nocnim rezimu (bez preklapeni cifer).
+
+## 2026-03-17 - `hodiny_hub75_matrix_dma_eval` (HUB75 nocni prolnuti + pevna dvojtecka)
+
+### Zmeneno / pridano
+- V nocnim rezimu HUB75 ma cas jemne prolnuti (12 kroku) pres celou cifru (sachovnice).
+- Posledni dvojtecka v noci sviti trvale (neblika).
+ - Opraveno prolnuti: po poslednim kroku nezustava zbytek stare cifry.
+
+### Proc se to menilo
+- Pozadavek na klidnejsi nocni zobrazeni s jemnym prechodem a bez blikani.
+ - V nocnim prolnuti zustaval zbytek stare cifry, bylo potreba prolnuti dodelat.
+
 ## 2026-03-15 - `hodiny_hub75_matrix_dma_eval` (diakritika + delka budiku)
 
 ### Zmeneno / pridano

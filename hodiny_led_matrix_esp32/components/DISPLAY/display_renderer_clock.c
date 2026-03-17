@@ -2,6 +2,7 @@
 
 #include "display.h"
 #include "display_scene.h"
+#include "COMMAND.h"
 #include "scroll_font_fixedisk_9x12.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -16,6 +17,8 @@
 #define DISPLAY_HUB75_ANIM_STEPS 7
 #define DISPLAY_HUB75_ANIM_DELAY_TICKS 3
 #define DISPLAY_HUB75_CLK_COLON_Y_OFFSET 1
+#define DISPLAY_HUB75_NIGHT_BLEND_STEPS 12
+#define DISPLAY_HUB75_NIGHT_BLEND_DELAY_TICKS 2
 
 // HUB75: rucni X pozice pro kazdy prvek (v pixelech od leveho okraje viewportu).
 // Uprav si podle oka: H1, H2, DH (dvojtecka hodin), M1, M2, DM (dvojtecka minut), S1, S2.
@@ -63,6 +66,93 @@ static void display_fixedisk_draw_char(int16_t x, int16_t y, uint8_t ascii, uint
     }
 }
 
+static void display_fixedisk_draw_char_rows(int16_t x, int16_t y, uint8_t ascii, uint8_t color, int16_t row_start, int16_t row_end) {
+    if (display_fixedisk_get_index(ascii) < 0) {
+        return;
+    }
+    if (row_start < 0) row_start = 0;
+    if (row_end > DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT) row_end = DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT;
+    if (row_start >= row_end) return;
+
+    for (int16_t row = row_start; row < row_end; row++) {
+        uint16_t row_bits = display_fixedisk_get_row(ascii, (uint8_t)row);
+        for (uint8_t col = 0; col < DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH; col++) {
+            if ((row_bits >> col) & 0x01) {
+                display_pixel(x + col, y + row, color);
+            }
+        }
+    }
+}
+
+static uint8_t display_bayer4x4_value(uint8_t x, uint8_t y) {
+    // 4x4 Bayer matrix pro dithering (0..15).
+    static const uint8_t bayer4x4[4][4] = {
+        {0, 8, 2, 10},
+        {12, 4, 14, 6},
+        {3, 11, 1, 9},
+        {15, 7, 13, 5},
+    };
+    return bayer4x4[y & 3U][x & 3U];
+}
+
+static void display_fixedisk_draw_char_blend_dither(int16_t x, int16_t y, uint8_t old_ascii, uint8_t new_ascii, uint8_t color, uint8_t threshold16) {
+    if (display_fixedisk_get_index(old_ascii) < 0 || display_fixedisk_get_index(new_ascii) < 0) {
+        return;
+    }
+
+    for (uint8_t row = 0; row < DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT; row++) {
+        uint16_t old_bits = display_fixedisk_get_row(old_ascii, row);
+        uint16_t new_bits = display_fixedisk_get_row(new_ascii, row);
+        for (uint8_t col = 0; col < DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH; col++) {
+            bool old_on = ((old_bits >> col) & 0x01) != 0;
+            bool new_on = ((new_bits >> col) & 0x01) != 0;
+            if (!old_on && !new_on) {
+                continue;
+            }
+
+            bool draw_new = false;
+            bool draw_old = false;
+
+            if (old_on && new_on) {
+                draw_new = true;
+            } else {
+                uint8_t b = display_bayer4x4_value(col, row);
+                if (new_on) {
+                    draw_new = (b < threshold16);
+                } else if (old_on) {
+                    draw_old = (b >= threshold16);
+                }
+            }
+
+            if (draw_new) {
+                display_pixel(x + col, y + row, color);
+            } else if (draw_old) {
+                display_pixel(x + col, y + row, color);
+            }
+        }
+    }
+}
+
+static void display_hub75_build_anim_mask(const uint8_t *last_digits, const uint8_t *digits, uint8_t show_seconds, bool *anim_mask, int *out_limit) {
+    int limit = show_seconds ? 6 : 4;
+    if (out_limit) *out_limit = limit;
+    for (int i = 0; i < 6; i++) {
+        anim_mask[i] = false;
+    }
+    for (int i = 0; i < limit; i++) {
+        if (last_digits[i] != digits[i]) {
+            anim_mask[i] = true;
+        }
+    }
+    // Kaskadove preklopeni jako odometr: pri prechodu 9->0 preklopi i vyssi cislici.
+    for (int i = limit - 1; i > 0; i--) {
+        if (digits[i] < last_digits[i]) {
+            anim_mask[i] = true;
+            anim_mask[i - 1] = true;
+        }
+    }
+}
+
 static void display_hub75_draw_clock_static(const uint8_t *digits, uint8_t show_seconds, uint8_t blink, uint8_t fg, uint8_t bg, int16_t y) {
     display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[0]), fg);
     display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[1]), fg);
@@ -90,21 +180,8 @@ static void display_hub75_draw_clock_anim(const uint8_t *last_digits, const uint
     };
 
     bool anim_mask[6] = {false, false, false, false, false, false};
-    int limit = show_seconds ? 6 : 4;
-
-    for (int i = 0; i < limit; i++) {
-        if (last_digits[i] != digits[i]) {
-            anim_mask[i] = true;
-        }
-    }
-
-    // Kaskadove preklopeni jako odometr: pri prechodu 9->0 preklopi i vyssi cislici.
-    for (int i = limit - 1; i > 0; i--) {
-        if (digits[i] < last_digits[i]) {
-            anim_mask[i] = true;
-            anim_mask[i - 1] = true;
-        }
-    }
+    int limit = 0;
+    display_hub75_build_anim_mask(last_digits, digits, show_seconds, anim_mask, &limit);
 
     int16_t base_y = (int16_t)(y + DISPLAY_HUB75_CLK_Y_OFFSET);
     int16_t max_shift = (int16_t)DISPLAY_VIEW_HEIGHT_PX - base_y;
@@ -137,6 +214,49 @@ static void display_hub75_draw_clock_anim(const uint8_t *last_digits, const uint
 
         display_render();
         vTaskDelay(DISPLAY_HUB75_ANIM_DELAY_TICKS);
+    }
+}
+
+static void display_hub75_draw_clock_blend(const uint8_t *last_digits, const uint8_t *digits, uint8_t show_seconds, uint8_t fg, int16_t y) {
+    // Jemne "prolnuti" bez posunu: dithering pres celou cifru (sachovnice).
+    const int16_t base_x[6] = {
+        DISPLAY_HUB75_CLK_X_H1 + DISPLAY_HUB75_CLK_X_OFFSET,
+        DISPLAY_HUB75_CLK_X_H2 + DISPLAY_HUB75_CLK_X_OFFSET,
+        DISPLAY_HUB75_CLK_X_M1 + DISPLAY_HUB75_CLK_X_OFFSET,
+        DISPLAY_HUB75_CLK_X_M2 + DISPLAY_HUB75_CLK_X_OFFSET,
+        DISPLAY_HUB75_CLK_X_S1 + DISPLAY_HUB75_CLK_X_OFFSET,
+        DISPLAY_HUB75_CLK_X_S2 + DISPLAY_HUB75_CLK_X_OFFSET,
+    };
+
+    bool anim_mask[6] = {false, false, false, false, false, false};
+    int limit = 0;
+    display_hub75_build_anim_mask(last_digits, digits, show_seconds, anim_mask, &limit);
+
+    for (int step = 0; step < DISPLAY_HUB75_NIGHT_BLEND_STEPS; step++) {
+        uint8_t threshold16 = (uint8_t)(((step + 1) * 16) / DISPLAY_HUB75_NIGHT_BLEND_STEPS);
+        display_prepare_frame();
+
+        for (int i = 0; i < limit; i++) {
+            if (anim_mask[i]) {
+                display_fixedisk_draw_char_blend_dither(
+                    base_x[i],
+                    y + DISPLAY_HUB75_CLK_Y_OFFSET,
+                    (uint8_t)('0' + last_digits[i]),
+                    (uint8_t)('0' + digits[i]),
+                    fg,
+                    threshold16);
+            } else {
+                display_fixedisk_draw_char(base_x[i], y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[i]), fg);
+            }
+        }
+
+        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET, (uint8_t)':', fg);
+        if (show_seconds) {
+            display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_DM + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET, (uint8_t)':', fg);
+        }
+
+        display_render();
+        vTaskDelay(DISPLAY_HUB75_NIGHT_BLEND_DELAY_TICKS);
     }
 }
 #endif
@@ -181,6 +301,10 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
     uint8_t bg = display_scene_background();
     uint8_t blink = (uint8_t)((ss & 1U) != 0U);
     bool changed = false;
+    bool night_quiet = is_night_quiet_active_now();
+    if (night_quiet) {
+        blink = 1U;
+    }
 
     if (last_valid) {
         int limit = show_seconds ? 6 : 4;
@@ -192,10 +316,18 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
         }
     }
 
-    if (!last_valid || !changed) {
-        display_hub75_draw_clock_static(digits, show_seconds, blink, fg, bg, y);
+    if (night_quiet) {
+        if (!last_valid || !changed) {
+            display_hub75_draw_clock_static(digits, show_seconds, blink, fg, bg, y);
+        } else {
+            display_hub75_draw_clock_blend(last_digits, digits, show_seconds, fg, y);
+        }
     } else {
-        display_hub75_draw_clock_anim(last_digits, digits, show_seconds, blink, fg, bg, y);
+        if (!last_valid || !changed) {
+            display_hub75_draw_clock_static(digits, show_seconds, blink, fg, bg, y);
+        } else {
+            display_hub75_draw_clock_anim(last_digits, digits, show_seconds, blink, fg, bg, y);
+        }
     }
 
     for (int i = 0; i < 6; i++) {
