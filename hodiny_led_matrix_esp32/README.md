@@ -1,5 +1,46 @@
 # Hodiny LED Matrix (ESP32)
 
+## Pinout projektu (custom PCB)
+
+Aktualni pinout pro vetev `hub75_custom_pcb`:
+
+### HUB75 (GPIO)
+
+| Signal | GPIO |
+|---|---|
+| R1 | 42 |
+| G1 | 41 |
+| B1 | 40 |
+| R2 | 39 |
+| G2 | 38 |
+| B2 | 37 |
+| A | 36 |
+| B | 35 |
+| C | 48 |
+| D | 47 |
+| E | 21 |
+| CLK | 14 |
+| LAT | 13 |
+| OE | 12 |
+
+Poznamka: `E` je pouzito pro 1/32 scan.
+
+### I2C, tlacitka, piezo, ambient
+
+| Funkce | GPIO |
+|---|---|
+| I2C_SCL | 5 |
+| I2C_SDA | 6 |
+| SW_1 | 1 |
+| SW_2 | 2 |
+| PIEZO | 33 |
+| LED_SENSOR | 4 (ADC_CHANNEL_3) |
+| TIMER_SET | 38 |
+| TIMER_BUTTON_1 | 39 |
+| TIMER_BUTTON_2 | 40 |
+
+
+
 ## Start programu od bootu po zobrazení času
 
 Níže je stručný průchod tím, co se děje po startu zařízení (podle `app_main` v `main/main.c`):

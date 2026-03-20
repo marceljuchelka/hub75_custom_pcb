@@ -6,6 +6,8 @@
 - HUB75 pinout presunut na pravou/spodni stranu ESP32-S3 (serazeno "seshora dolu").
 - Aktivovan pin E pro 1/32 scan (GPIO14).
 - Aktualizovane obrazky pinoutu pro standardni HUB75 i JIN panel.
+- Pinout projektu pridan do README.
+- Presun I2C, tlacitek, piezo a ambient LED na nove GPIO.
 
 ### Nove HUB75 piny (SDK)
 - R1=GPIO42, G1=GPIO41, B1=GPIO40
@@ -15,6 +17,7 @@
 
 ### Co je ted dulezite
 - Pinout je bez strap pinu a lepe navazuje na nove rozlozeni PCB.
+- Dokumentace nyni odpovida realnemu zapojeni.
 
 ## AGENTS - Live Server kontrola UI (instrukce)
 
