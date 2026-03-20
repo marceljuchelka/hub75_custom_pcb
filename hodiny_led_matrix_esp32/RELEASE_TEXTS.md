@@ -1,5 +1,21 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 - custom PCB pinout bez strap
+
+### Kratky interni souhrn
+- HUB75 pinout presunut na pravou/spodni stranu ESP32-S3 (serazeno "seshora dolu").
+- Aktivovan pin E pro 1/32 scan (GPIO14).
+- Aktualizovane obrazky pinoutu pro standardni HUB75 i JIN panel.
+
+### Nove HUB75 piny (SDK)
+- R1=GPIO42, G1=GPIO41, B1=GPIO40
+- R2=GPIO39, G2=GPIO38, B2=GPIO37
+- A=GPIO36, B=GPIO35, C=GPIO48, D=GPIO47, E=GPIO21
+- CLK=GPIO14, LAT=GPIO13, OE=GPIO12
+
+### Co je ted dulezite
+- Pinout je bez strap pinu a lepe navazuje na nove rozlozeni PCB.
+
 ## AGENTS - Live Server kontrola UI (instrukce)
 
 ### Kratky interni souhrn

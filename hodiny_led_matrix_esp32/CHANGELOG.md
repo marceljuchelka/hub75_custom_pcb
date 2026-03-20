@@ -2,6 +2,32 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-20 - `hub75_custom_pcb` (HUB75 novy pinout bez strap)
+
+### Zmeneno / pridano
+- HUB75 GPIO mapovani presunuto na novu "pravou/spodni" stranu podle custom PCB.
+- Aktivovan pin E pro 1/32 scan (GPIO14).
+- Aktualizovane obrazky pinoutu pro standardni HUB75 i JIN panel.
+
+### Nove HUB75 piny (SDK)
+- R1=GPIO42
+- G1=GPIO41
+- B1=GPIO40
+- R2=GPIO39
+- G2=GPIO38
+- B2=GPIO37
+- A=GPIO36
+- B=GPIO35
+- C=GPIO48
+- D=GPIO47
+- E=GPIO21
+- CLK=GPIO14
+- LAT=GPIO13
+- OE=GPIO12
+
+### Proc se to menilo
+- Pozadavek na serazeni pinu "seshora dolu" a vyhnuti se strap pinum.
+
 ## 2026-03-13 - `hodiny_hub75_matrix_dma_eval` (HUB75 text + hodiny fixedisk, kotveni na spodek)
 
 ### Zmeneno / pridano
