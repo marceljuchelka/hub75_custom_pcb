@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="900" viewBox="0 0 2000 900">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1400" viewBox="0 0 1200 1400">
   <style>
     .title { font: 28px sans-serif; font-weight: 600; }
     .sub { font: 18px sans-serif; }
@@ -9,43 +9,96 @@
     .line { stroke: #111; stroke-width: 2; }
   </style>
 
-  <text x="40" y="50" class="title">HUB75 konektor - pohled na PCB (osazena strana)</text>
-  <text x="40" y="80" class="sub">Standard HUB75 (2x8, lichy vlevo / sudy vpravo)</text>
+  <text x="40" y="50" class="title">HUB75 konektory - pohled na PCB (osazena strana)</text>
+  <text x="40" y="80" class="sub">Pin 1 vlevo nahore</text>
 
-  <rect x="40" y="100" width="1920" height="620" rx="12" class="hdr" />
+  <!-- Top: standard HUB75 (odd/even columns) -->
+  <text x="80" y="130" class="sub">Standard HUB75 (2x8, lichy vlevo / sudy vpravo)</text>
+  <rect x="60" y="150" width="1080" height="360" rx="12" class="hdr" />
 
-  <!-- pin columns -->
-  <circle class="pin" cx="520" cy="170" r="20"/><circle class="pin" cx="520" cy="240" r="20"/><circle class="pin" cx="520" cy="310" r="20"/><circle class="pin" cx="520" cy="380" r="20"/><circle class="pin" cx="520" cy="450" r="20"/><circle class="pin" cx="520" cy="520" r="20"/><circle class="pin" cx="520" cy="590" r="20"/><circle class="pin" cx="520" cy="660" r="20"/>
-  <circle class="pin" cx="1320" cy="170" r="20"/><circle class="pin" cx="1320" cy="240" r="20"/><circle class="pin" cx="1320" cy="310" r="20"/><circle class="pin" cx="1320" cy="380" r="20"/><circle class="pin" cx="1320" cy="450" r="20"/><circle class="pin" cx="1320" cy="520" r="20"/><circle class="pin" cx="1320" cy="590" r="20"/><circle class="pin" cx="1320" cy="660" r="20"/>
+  <!-- Pin positions: two columns of 8 -->
+  <g>
+    <circle class="pin" cx="260" cy="200" r="18"/><circle class="pin" cx="260" cy="240" r="18"/><circle class="pin" cx="260" cy="280" r="18"/><circle class="pin" cx="260" cy="320" r="18"/><circle class="pin" cx="260" cy="360" r="18"/><circle class="pin" cx="260" cy="400" r="18"/><circle class="pin" cx="260" cy="440" r="18"/><circle class="pin" cx="260" cy="480" r="18"/>
+    <circle class="pin" cx="520" cy="200" r="18"/><circle class="pin" cx="520" cy="240" r="18"/><circle class="pin" cx="520" cy="280" r="18"/><circle class="pin" cx="520" cy="320" r="18"/><circle class="pin" cx="520" cy="360" r="18"/><circle class="pin" cx="520" cy="400" r="18"/><circle class="pin" cx="520" cy="440" r="18"/><circle class="pin" cx="520" cy="480" r="18"/>
+  </g>
+
+  <!-- Pin numbers -->
+  <g class="label" text-anchor="middle">
+    <text x="260" y="205">1</text><text x="260" y="245">3</text><text x="260" y="285">5</text><text x="260" y="325">7</text><text x="260" y="365">9</text><text x="260" y="405">11</text><text x="260" y="445">13</text><text x="260" y="485">15</text>
+    <text x="520" y="205">2</text><text x="520" y="245">4</text><text x="520" y="285">6</text><text x="520" y="325">8</text><text x="520" y="365">10</text><text x="520" y="405">12</text><text x="520" y="445">14</text><text x="520" y="485">16</text>
+  </g>
+
+  <!-- Signal labels (standard) -->
+  <g class="small">
+    <!-- Left column labels (odd pins) -->
+    <text x="110" y="205">1  R1 (GPIO42)</text>
+    <text x="110" y="245">3  B1 (GPIO40)</text>
+    <text x="110" y="285">5  R2 (GPIO39)</text>
+    <text x="110" y="325">7  B2 (GPIO37)</text>
+    <text x="110" y="365">9  A (GPIO36)</text>
+    <text x="110" y="405">11 C (GPIO48)</text>
+    <text x="110" y="445">13 CLK (GPIO14)</text>
+    <text x="110" y="485">15 OE (GPIO12)</text>
+
+    <!-- Right column labels (even pins) -->
+    <text x="580" y="205">2  G1 (GPIO41)</text>
+    <text x="580" y="245">4  GND</text>
+    <text x="580" y="285">6  G2 (GPIO38)</text>
+    <text x="580" y="325">8  GND</text>
+    <text x="580" y="365">10 B (GPIO35)</text>
+    <text x="580" y="405">12 D (GPIO47)</text>
+    <text x="580" y="445">14 LAT (GPIO13)</text>
+    <text x="580" y="485">16 GND</text>
+  </g>
+
+  <text x="60" y="540" class="sub">Poznamka: E = GPIO21 (1/32 scan)</text>
+
+  <!-- Orientation mark -->
+  <line x1="90" y1="175" x2="125" y2="175" class="line" />
+  <line x1="90" y1="175" x2="90" y2="210" class="line" />
+  <text x="135" y="195" class="small">Pin 1</text>
+
+  <!-- Bottom: JIN panel -->
+  <text x="80" y="650" class="sub">JIN panel (podle fotky)</text>
+  <rect x="60" y="670" width="1080" height="360" rx="12" class="hdr" />
+
+  <g>
+    <circle class="pin" cx="260" cy="720" r="18"/><circle class="pin" cx="260" cy="760" r="18"/><circle class="pin" cx="260" cy="800" r="18"/><circle class="pin" cx="260" cy="840" r="18"/><circle class="pin" cx="260" cy="880" r="18"/><circle class="pin" cx="260" cy="920" r="18"/><circle class="pin" cx="260" cy="960" r="18"/><circle class="pin" cx="260" cy="1000" r="18"/>
+    <circle class="pin" cx="520" cy="720" r="18"/><circle class="pin" cx="520" cy="760" r="18"/><circle class="pin" cx="520" cy="800" r="18"/><circle class="pin" cx="520" cy="840" r="18"/><circle class="pin" cx="520" cy="880" r="18"/><circle class="pin" cx="520" cy="920" r="18"/><circle class="pin" cx="520" cy="960" r="18"/><circle class="pin" cx="520" cy="1000" r="18"/>
+  </g>
 
   <g class="label" text-anchor="middle">
-    <text x="520" y="175">1</text><text x="520" y="245">3</text><text x="520" y="315">5</text><text x="520" y="385">7</text><text x="520" y="455">9</text><text x="520" y="525">11</text><text x="520" y="595">13</text><text x="520" y="665">15</text>
-    <text x="1320" y="175">2</text><text x="1320" y="245">4</text><text x="1320" y="315">6</text><text x="1320" y="385">8</text><text x="1320" y="455">10</text><text x="1320" y="525">12</text><text x="1320" y="595">14</text><text x="1320" y="665">16</text>
+    <text x="260" y="725">1</text><text x="260" y="765">3</text><text x="260" y="805">5</text><text x="260" y="845">7</text><text x="260" y="885">9</text><text x="260" y="925">11</text><text x="260" y="965">13</text><text x="260" y="1005">15</text>
+    <text x="520" y="725">2</text><text x="520" y="765">4</text><text x="520" y="805">6</text><text x="520" y="845">8</text><text x="520" y="885">10</text><text x="520" y="925">12</text><text x="520" y="965">14</text><text x="520" y="1005">16</text>
   </g>
 
+  <!-- Signal labels (JIN from photo) -->
   <g class="small">
-    <text x="90" y="154">1  R1</text><text x="90" y="170">GPIO42</text>
-    <text x="90" y="224">3  B1</text><text x="90" y="240">GPIO40</text>
-    <text x="90" y="294">5  R2</text><text x="90" y="310">GPIO39</text>
-    <text x="90" y="364">7  B2</text><text x="90" y="380">GPIO37</text>
-    <text x="90" y="434">9  A</text><text x="90" y="450">GPIO36</text>
-    <text x="90" y="504">11 C</text><text x="90" y="520">GPIO48</text>
-    <text x="90" y="574">13 CLK</text><text x="90" y="590">GPIO14</text>
-    <text x="90" y="644">15 OE</text><text x="90" y="660">GPIO12</text>
+    <!-- Left column labels (odd pins) -->
+    <text x="110" y="725">1  R1 (GPIO42)</text>
+    <text x="110" y="765">3  B1 (GPIO40)</text>
+    <text x="110" y="805">5  R2 (GPIO39)</text>
+    <text x="110" y="845">7  B2 (GPIO37)</text>
+    <text x="110" y="885">9  A (GPIO36)</text>
+    <text x="110" y="925">11 C (GPIO48)</text>
+    <text x="110" y="965">13 CLK (GPIO14)</text>
+    <text x="110" y="1005">15 OE (GPIO12)</text>
 
-    <text x="1450" y="154">2  G1</text><text x="1450" y="170">GPIO41</text>
-    <text x="1450" y="224">4  GND</text>
-    <text x="1450" y="294">6  G2</text><text x="1450" y="310">GPIO38</text>
-    <text x="1450" y="364">8  GND</text>
-    <text x="1450" y="434">10 B</text><text x="1450" y="450">GPIO35</text>
-    <text x="1450" y="504">12 D</text><text x="1450" y="520">GPIO47</text>
-    <text x="1450" y="574">14 LAT</text><text x="1450" y="590">GPIO13</text>
-    <text x="1450" y="644">16 GND</text>
+    <!-- Right column labels (even pins) -->
+    <text x="580" y="725">2  G1 (GPIO41)</text>
+    <text x="580" y="765">4  GND</text>
+    <text x="580" y="805">6  G2 (GPIO38)</text>
+    <text x="580" y="845">8  GND</text>
+    <text x="580" y="885">10 B (GPIO35)</text>
+    <text x="580" y="925">12 D (GPIO47)</text>
+    <text x="580" y="965">14 LAT (GPIO13)</text>
+    <text x="580" y="1005">16 GND</text>
   </g>
 
-  <line x1="80" y1="120" x2="120" y2="120" class="line" />
-  <line x1="80" y1="120" x2="80" y2="160" class="line" />
-  <text x="125" y="135" class="small">Pin 1</text>
+  <text x="60" y="1080" class="sub">Rozlozeni podle potisku modulu: leva strana R1/B1/R2/B2/A/C/CLK/OE, prava strana G1/GND/G2/GND/B/D/LAT/GND</text>
 
-  <text x="40" y="780" class="sub">Poznamka: E = GPIO21 (1/32 scan)</text>
+  <!-- Orientation mark -->
+  <line x1="90" y1="695" x2="125" y2="695" class="line" />
+  <line x1="90" y1="695" x2="90" y2="730" class="line" />
+  <text x="135" y="715" class="small">Pin 1</text>
 </svg>
