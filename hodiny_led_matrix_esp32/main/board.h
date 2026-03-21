@@ -33,8 +33,8 @@
 #define LED_SENSOR_GPIO			GPIO_NUM_4
 
 /* piny sw1 a sw2 */
-#define SW_1	GPIO_NUM_15
-#define SW_2	GPIO_NUM_16
+#define SW_1	GPIO_NUM_38
+#define SW_2	GPIO_NUM_39
 
 /* piny stopek
  * Zvolene mimo aktivni HUB75 pinout. Zatim nejsou osazene.
@@ -44,7 +44,7 @@
 #define TIMER_BUTTON_2	GPIO_NUM_40
 
 /* pin piezo */
-#define PIEZO	GPIO_NUM_3
+#define PIEZO	GPIO_NUM_21
 
 
 

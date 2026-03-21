@@ -6,20 +6,20 @@
 
 | Signal | GPIO |
 |---|---|
-| R1 | 42 |
-| G1 | 41 |
-| B1 | 40 |
-| R2 | 39 |
-| G2 | 38 |
-| B2 | 48 |
-| A | 47 |
-| B | 21 |
-| C | 14 |
-| D | 13 |
-| E | 12 |
+| R1 | 5 |
+| G1 | 6 |
+| B1 | 7 |
+| R2 | 15 |
+| G2 | 16 |
+| B2 | 17 |
+| A | 18 |
+| B | 8 |
+| C | 9 |
+| D | 10 |
+| E | -1 |
 | CLK | 11 |
-| LAT | 10 |
-| OE | 9 |
+| LAT | 12 |
+| OE | 13 |
 
 ### Ostatni periferie (board.h)
 
@@ -27,9 +27,9 @@
 |---|---|
 | I2C_SCL | 2 |
 | I2C_SDA | 1 |
-| SW_1 | 15 |
-| SW_2 | 16 |
-| PIEZO | 3 |
+| SW_1 | 38 |
+| SW_2 | 39 |
+| PIEZO | 21 |
 | LED_SENSOR | 4 (ADC_CHANNEL_3) |
 
 ## Start programu od bootu po zobrazení času

@@ -2,6 +2,20 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-21 - `hub75_custom_pcb` (HUB75 pinout od GPIO5, bez USB pinu)
+
+### Zmeneno / pridano
+- HUB75 GPIO mapovani upraveno na sekvenci od GPIO5 po pouzdre, s preskocenim GPIO3, GPIO46 a USB pinu 19/20.
+- RIDICI piny jsou `CLK=11`, `LAT=12`, `OE=13`, `E=-1`.
+- GPIO4 je uvolnene pro ambient LED.
+- SW1/SW2 presunute na GPIO38/39 kvuli octal PSRAM (vyhnuti se 33-37).
+- PIEZO presunute na GPIO21 (vyhnuti se strap pinu 3).
+- Aktualizovany pinout v README.
+- `sdkconfig` a `sdkconfig.defaults` srovnane na stejne HUB75 piny.
+
+### Proc se to menilo
+- Pozadavek na "za sebou" pinout od GPIO5, bez strap pinu 3, input-only 46 a USB GPIO19/20.
+
 ## 2026-03-20 - `hub75_custom_pcb` (HUB75 novy pinout bez strap)
 
 ### Zmeneno / pridano
