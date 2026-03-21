@@ -10,6 +10,7 @@ Vsechny vyznamne zmeny projektu.
 - HUB75 pinout prepracovan, aby nepouzival GPIO33-37 (vyhnuti se kolizim s PSRAM).
 - Tlacitka presunuta na GPIO15/16, piezo na GPIO3.
 - Aktualizovany pinout v README.
+ - Ambient LED senzor presunut na GPIO4 (ADC_CHANNEL_3).
 
 ### Nove HUB75 piny (SDK)
 - R1=GPIO42

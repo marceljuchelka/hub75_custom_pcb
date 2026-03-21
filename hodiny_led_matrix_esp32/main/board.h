@@ -27,10 +27,10 @@
 #define I2C_MASTER_NUM 			I2C_NUM_0 				/*cislo portu i2c */
 
 /* piny ambient led
- * Pro HUB75 variantu zatim nepouzito. Nechano na pozdejsi rozhodnuti nad vhodnym ADC pinem.
+ * Merime napeti z LED (fotodioda + RC), ADC na GPIO4.
  */
-#define adc_channel_led_sensor	ADC_CHANNEL_2
-#define LED_SENSOR_GPIO			GPIO_NUM_NC
+#define adc_channel_led_sensor	ADC_CHANNEL_3
+#define LED_SENSOR_GPIO			GPIO_NUM_4
 
 /* piny sw1 a sw2 */
 #define SW_1	GPIO_NUM_15

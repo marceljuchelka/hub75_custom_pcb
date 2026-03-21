@@ -8,6 +8,7 @@
 - HUB75 pinout upraven tak, aby nepouzival GPIO33-37.
 - Tlacitka presunuta na GPIO15/16, piezo na GPIO3.
 - Aktualizovany pinout v README.
+ - Ambient LED senzor nastaven na GPIO4 (ADC_CHANNEL_3).
 
 ### Nove HUB75 piny (SDK)
 - R1=GPIO42, G1=GPIO41, B1=GPIO40

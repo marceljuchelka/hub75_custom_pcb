@@ -30,7 +30,7 @@
 | SW_1 | 15 |
 | SW_2 | 16 |
 | PIEZO | 3 |
-| LED_SENSOR | NC (ADC_CHANNEL_2) |
+| LED_SENSOR | 4 (ADC_CHANNEL_3) |
 
 ## Start programu od bootu po zobrazení času
 
