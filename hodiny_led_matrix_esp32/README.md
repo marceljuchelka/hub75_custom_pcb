@@ -1,5 +1,37 @@
 # Hodiny LED Matrix (ESP32)
 
+## Pinout projektu (aktualni)
+
+### HUB75 (GPIO z sdkconfig.defaults)
+
+| Signal | GPIO |
+|---|---|
+| R1 | 42 |
+| G1 | 41 |
+| B1 | 40 |
+| R2 | 39 |
+| G2 | 38 |
+| B2 | 48 |
+| A | 47 |
+| B | 21 |
+| C | 14 |
+| D | 13 |
+| E | 12 |
+| CLK | 11 |
+| LAT | 10 |
+| OE | 9 |
+
+### Ostatni periferie (board.h)
+
+| Funkce | GPIO |
+|---|---|
+| I2C_SCL | 2 |
+| I2C_SDA | 1 |
+| SW_1 | 15 |
+| SW_2 | 16 |
+| PIEZO | 3 |
+| LED_SENSOR | NC (ADC_CHANNEL_2) |
+
 ## Start programu od bootu po zobrazení času
 
 Níže je stručný průchod tím, co se děje po startu zařízení (podle `app_main` v `main/main.c`):

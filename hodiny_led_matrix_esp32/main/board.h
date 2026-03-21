@@ -27,15 +27,14 @@
 #define I2C_MASTER_NUM 			I2C_NUM_0 				/*cislo portu i2c */
 
 /* piny ambient led
- * Pro HUB75 variantu zatim nepouzito. Puvodni GPIO3 koliduje s HUB75 D.
- * Nechano na pozdejsi samostatne rozhodnuti nad vhodnym ADC pinem.
+ * Pro HUB75 variantu zatim nepouzito. Nechano na pozdejsi rozhodnuti nad vhodnym ADC pinem.
  */
 #define adc_channel_led_sensor	ADC_CHANNEL_2
 #define LED_SENSOR_GPIO			GPIO_NUM_NC
 
 /* piny sw1 a sw2 */
-#define SW_1	GPIO_NUM_12
-#define SW_2	GPIO_NUM_13
+#define SW_1	GPIO_NUM_15
+#define SW_2	GPIO_NUM_16
 
 /* piny stopek
  * Zvolene mimo aktivni HUB75 pinout. Zatim nejsou osazene.
@@ -45,7 +44,7 @@
 #define TIMER_BUTTON_2	GPIO_NUM_40
 
 /* pin piezo */
-#define PIEZO	GPIO_NUM_21
+#define PIEZO	GPIO_NUM_3
 
 
 
