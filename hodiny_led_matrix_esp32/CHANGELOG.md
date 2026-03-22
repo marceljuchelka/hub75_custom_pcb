@@ -2,6 +2,17 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-22 - `hub75_custom_pcb` (Piezo idle HIGH/LOW prepinac)
+
+### Zmeneno / pridano
+- Pridana volba `piezo_idle_high` do `config.ini` (aktivni HIGH/LOW).
+- Piezo PWM bere v uvahu klidovy stav a umi invertovat duty.
+- Web API `/alarm/volume` vraci/uklada `piezo_idle_high`.
+- Ve webu (Nastaveni hodin) je novy prepinac klidoveho stavu piezo.
+
+### Proc se to menilo
+- Potreba prepinani aktivni LOW/HIGH podle zapojeni piezo.
+
 ## 2026-03-21 - `hub75_custom_pcb` (HUB75 pinout od GPIO5, bez USB pinu)
 
 ### Zmeneno / pridano

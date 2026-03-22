@@ -172,7 +172,9 @@ static esp_err_t melody_test_pattern_post_handler(httpd_req_t *req) {
 
 static esp_err_t alarm_volume_get_handler(httpd_req_t *req) {
     char out[64];
-    int n = snprintf(out, sizeof(out), "{\"ok\":true,\"volume_pct\":%u}", (unsigned)alarm_get_volume_percent());
+    int n = snprintf(out, sizeof(out), "{\"ok\":true,\"volume_pct\":%u,\"piezo_idle_high\":%u}",
+                     (unsigned)alarm_get_volume_percent(),
+                     (unsigned)alarm_get_piezo_idle_high());
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_send(req, out, n);
 }
@@ -184,11 +186,38 @@ static esp_err_t alarm_volume_post_handler(httpd_req_t *req) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid or too large json");
     }
     cJSON *v = cJSON_GetObjectItem(root, "volume_pct");
-    if (!cJSON_IsNumber(v) || v->valueint < 0 || v->valueint > 100) {
+    cJSON *idle = cJSON_GetObjectItem(root, "piezo_idle_high");
+    const bool has_volume = cJSON_IsNumber(v);
+    const bool has_idle = cJSON_IsNumber(idle) || cJSON_IsBool(idle);
+    if (!has_volume && !has_idle) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "volume_pct or piezo_idle_high required");
+    }
+
+    if (has_volume && (v->valueint < 0 || v->valueint > 100)) {
         cJSON_Delete(root);
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "volume 0..100 required");
     }
-    esp_err_t err = alarm_set_volume_percent((uint8_t)v->valueint);
+    int idle_v = 0;
+    if (has_idle) {
+        idle_v = cJSON_IsBool(idle) ? (cJSON_IsTrue(idle) ? 1 : 0) : idle->valueint;
+    }
+    if (has_idle && (idle_v < 0 || idle_v > 1)) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "piezo_idle_high 0/1 required");
+    }
+
+    esp_err_t err = ESP_OK;
+    if (has_volume) {
+        err = alarm_set_volume_percent((uint8_t)v->valueint);
+        if (err != ESP_OK) {
+            cJSON_Delete(root);
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save failed");
+        }
+    }
+    if (has_idle) {
+        err = alarm_set_piezo_idle_high((uint8_t)idle_v);
+    }
     cJSON_Delete(root);
     if (err != ESP_OK) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save failed");
     httpd_resp_set_type(req, "application/json");

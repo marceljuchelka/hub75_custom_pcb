@@ -1,5 +1,16 @@
 # Texty pro Facebook a GitHub
 
+## Piezo - prepinac klidoveho stavu (HIGH/LOW)
+
+### Kratky interni souhrn
+- Pridany `piezo_idle_high` do `config.ini` (aktivni HIGH/LOW).
+- Piezo PWM respektuje klidovy stav (invertuje duty pri idle HIGH).
+- Web API `/alarm/volume` vraci i uklada `piezo_idle_high`.
+- V Nastaveni hodin je novy prepinac klidoveho stavu piezo.
+
+### Co je ted dulezite
+- Lze snadno prepnout aktivni LOW/HIGH bez preflashovani.
+
 ## HUB75 - pinout od GPIO5, bez USB pinu
 
 ### Kratky interni souhrn

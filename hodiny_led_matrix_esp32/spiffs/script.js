@@ -1231,12 +1231,15 @@ async function getDefaultMelodyForVolumeTestV2() {
 window.loadWatchAlarmVolume = async function () {
   const slider = document.getElementById("watchAlarmVolume");
   const label = document.getElementById("watchAlarmVolumeLabel");
+  const idleSel = document.getElementById("watchPiezoIdleLevel");
   if (!slider || !label) return;
   try {
     const data = await apiGetJSON("/alarm/volume");
     const v = (data && Number.isFinite(data.volume_pct)) ? Math.max(0, Math.min(100, data.volume_pct)) : 10;
+    const idleHigh = !!(data && data.piezo_idle_high);
     slider.value = String(v);
     label.textContent = `${v}%`;
+    if (idleSel) idleSel.value = idleHigh ? "1" : "0";
   } catch (e) {
     console.warn("load alarm volume fail:", e);
   }
@@ -1244,11 +1247,13 @@ window.loadWatchAlarmVolume = async function () {
 
 window.saveWatchAlarmVolume = async function () {
   const slider = document.getElementById("watchAlarmVolume");
+  const idleSel = document.getElementById("watchPiezoIdleLevel");
   const msg = document.getElementById("watchAlarmVolumeMsg");
   const v = Math.max(0, Math.min(100, parseInt((slider && slider.value) || "10", 10)));
+  const idleHigh = ((idleSel && idleSel.value) || "0") === "1";
   try {
-    await apiPostJSON("/alarm/volume", { volume_pct: v });
-    if (msg) { msg.textContent = `OK hlasitost ${v}%`; setTimeout(() => msg.textContent = "", 1600); }
+    await apiPostJSON("/alarm/volume", { volume_pct: v, piezo_idle_high: idleHigh });
+    if (msg) { msg.textContent = `OK hlasitost ${v}%, klid ${idleHigh ? "HIGH" : "LOW"}`; setTimeout(() => msg.textContent = "", 1600); }
   } catch (e) {
     console.warn("save alarm volume fail:", e);
     if (msg) { msg.textContent = "chyba ulozeni hlasitosti"; setTimeout(() => msg.textContent = "", 2500); }

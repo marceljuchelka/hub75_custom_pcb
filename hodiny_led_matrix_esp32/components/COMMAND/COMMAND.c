@@ -58,10 +58,12 @@ char svatek[MAX_RESPONS_BUFFER];
 
 #define EVENTS_FILE_PATH SPIFFS_BASE_PATH "/events.json"
 #define EVENTS_MAX_TODAY 8
+#define PIEZO_PWM_MAX_DUTY 1023U
 
 static char s_events_today[EVENTS_MAX_TODAY][MAX_RESPONS_BUFFER];
 static uint8_t s_events_today_count;
 static uint8_t s_events_today_index;
+static bool s_piezo_idle_high;
 
 static bool is_in_night_window(int hour_now, int min_now, int start_hh, int start_mm, int end_hh, int end_mm) {
 	int now = hour_now * 60 + min_now;
@@ -112,11 +114,25 @@ void piezo_sound_init(void) {
 		.hpoint = 0,
 	};
 	ESP_ERROR_CHECK(ledc_channel_config(&ch_cfg));
+
+	s_piezo_idle_high = (registry.piezo_idle_high != 0);
+	piezo_set_idle_level(s_piezo_idle_high);
 }
 
 static void piezo_set_duty(uint32_t duty, uint32_t duty_max) {
 	if (duty > duty_max) duty = duty_max;
-	ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+	uint32_t hw_duty = duty;
+	if (s_piezo_idle_high) {
+		hw_duty = PIEZO_PWM_MAX_DUTY - duty;
+	}
+	ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, hw_duty);
+	ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+}
+
+void piezo_set_idle_level(bool high) {
+	s_piezo_idle_high = high;
+	const uint32_t idle_duty = s_piezo_idle_high ? PIEZO_PWM_MAX_DUTY : 0U;
+	ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, idle_duty);
 	ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
 }
 
@@ -131,7 +147,7 @@ void piezo_sound_envelope(uint32_t freq_hz, uint32_t ramp_ms, uint32_t hold_ms, 
 	if (ramp_ms == 0) {
 		piezo_set_duty(duty_max, duty_max);
 		vTaskDelay(pdMS_TO_TICKS(hold_ms));
-		piezo_set_duty(0, duty_max);
+		piezo_set_idle_level(s_piezo_idle_high);
 		vTaskDelay(pdMS_TO_TICKS(silence_ms));
 		return;
 	}
@@ -153,7 +169,7 @@ void piezo_sound_envelope(uint32_t freq_hz, uint32_t ramp_ms, uint32_t hold_ms, 
 		vTaskDelay(pdMS_TO_TICKS(step_ms));
 	}
 
-	piezo_set_duty(0, duty_max);
+	piezo_set_idle_level(s_piezo_idle_high);
 	vTaskDelay(pdMS_TO_TICKS(silence_ms));
 }
 

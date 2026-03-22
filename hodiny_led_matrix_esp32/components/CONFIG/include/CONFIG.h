@@ -29,6 +29,7 @@ typedef struct {
     uint8_t time_24h;
     uint8_t show_ambient_bar;
     uint8_t hourly_chime_enable;
+    uint8_t piezo_idle_high;
     uint16_t scroll_speed;
     uint8_t night_mode_enable;
     uint8_t night_start_hh;
