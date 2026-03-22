@@ -13,6 +13,17 @@ Vsechny vyznamne zmeny projektu.
 ### Proc se to menilo
 - Potreba prepinani aktivni LOW/HIGH podle zapojeni piezo.
 
+## 2026-03-22 - `hub75_custom_pcb` (Ambient + mdns hub75)
+
+### Zmeneno / pridano
+- Ambient oneshot cteni zapnute a zrychlene vyhlazeni (EMA + hystereze).
+- Kalibrace ADC pro LED senzor (ADC_MIN/ADC_MAX).
+- Zrychleny refresh ambient hodnoty ve webu.
+- Default mDNS host je `hub75` (hub75.local).
+
+### Proc se to menilo
+- Stabilnejsi regulace jasu a jednodussi pristup pres mDNS.
+
 ## 2026-03-21 - `hub75_custom_pcb` (HUB75 pinout od GPIO5, bez USB pinu)
 
 ### Zmeneno / pridano

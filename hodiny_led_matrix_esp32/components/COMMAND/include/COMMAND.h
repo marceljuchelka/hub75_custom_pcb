@@ -12,14 +12,14 @@
 /* mereni ambientniho svetla   */
 
 
-#define prumer_count 400
+#define prumer_count 100
 #define delay_sec		5
-#define HYSTERESIS_THRESHOLD 2  // Nastavte podle potřeby
+#define HYSTERESIS_THRESHOLD 6  // Nastavte podle potreby
 #define MAX_INTENSITY 255       // Maximální hodnota intenzity
 #define MIN_INTENSITY 0         // Minimální hodnota intenzity
 #define INTENSITY_RANGE	(MAX_INTENSITY - MIN_INTENSITY)
-#define ADC_MIN 200        		// Minimální hodnota ADC
-#define ADC_MAX 2047        	// Maximální hodnota ADC
+#define ADC_MIN 700        		// Minimální hodnota ADC (kalibrace pro LED senzor)
+#define ADC_MAX 1600        	// Maximální hodnota ADC (kalibrace pro LED senzor)
 
 #define LOAD_TRESHOLD_S3 {0.33f, 0.67f, 1.33f, 2.67f, 3.33f, 5.0f, 10.0f, 15.0f, 30.0f, 40.0f, 53.33f, 60.0f, 73.33f, 86.67f, 93.33f}
 #define LOAD_TRESHOLD {6.0f, 12.0f, 18.0f, 24.0f, 30.0f, 36.0f, 42.0f, 48.0f, 54.0f, 60.0f, 66.0f, 72.0f, 78.0f, 84.0f, 93.33f}

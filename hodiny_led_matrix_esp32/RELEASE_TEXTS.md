@@ -11,6 +11,17 @@
 ### Co je ted dulezite
 - Lze snadno prepnout aktivni LOW/HIGH bez preflashovani.
 
+## Ambient + mdns hub75
+
+### Kratky interni souhrn
+- Ambient oneshot cteni zapnute, vyhlazeni zrychlene (EMA + hystereze).
+- Kalibrace ADC pro LED senzor doladena.
+- Web refresh ambient hodnoty je rychlejsi.
+- Default mDNS host je `hub75` (hub75.local).
+
+### Co je ted dulezite
+- Jas reaguje rychleji a mDNS je jednodussi pro HUB75.
+
 ## HUB75 - pinout od GPIO5, bez USB pinu
 
 ### Kratky interni souhrn

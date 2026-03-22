@@ -303,11 +303,21 @@ void vTaskLightReadContinual(void *arg) {
 
 		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
 		if (abs(intensity_led - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_led >= MAX_INTENSITY || intensity_led == MIN_INTENSITY) {
+			int diff = (int)intensity_led - (int)last_ambient;
+			// Zrychleni reakce: vetsi krok pri velkem rozdilu, aby dobeh byl do 2-3 s.
+			int step = abs(diff) / 5;
+			if (step < 10) step = 10;
+			if (step > 30) step = 30;
 
-			if (last_ambient < intensity_led) {
-				last_ambient++;
-			} else if (last_ambient > intensity_led) {
-				last_ambient--;
+			if (diff > 0) {
+				int next = (int)last_ambient + step;
+				if (next > (int)intensity_led) next = (int)intensity_led;
+				last_ambient = (uint8_t)next;
+			} else if (diff < 0) {
+				int next = (int)last_ambient - step;
+				if (next < (int)intensity_led) next = (int)intensity_led;
+				if (next < 0) next = 0;
+				last_ambient = (uint8_t)next;
 			}
 
 			// Ujistěte se, že intenzita nepřekročí maximální hodnotu ani neklesne pod minimální
@@ -323,13 +333,16 @@ void vTaskLightReadContinual(void *arg) {
 
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
-		vTaskDelay(pdMS_TO_TICKS(200));
+		vTaskDelay(pdMS_TO_TICKS(50));
 	}
 }
 
 void vTasklightReadOneShot(void *arg) {
 	const char *TAG = "LIGHT READ ONE";
 	uint8_t last_ambient = 0;
+	uint32_t debug_ctr = 0;
+	float ambient_filtered = 0.0f;
+	const float alpha = 0.10f;
 	/* nastaveni adc prevodniku  */
 	uint8_t intensity_led = 0;
 	uint64_t adc_prumer = 0;
@@ -345,7 +358,7 @@ void vTasklightReadOneShot(void *arg) {
 
 	adc_oneshot_chan_cfg_t config = {
 	    .bitwidth = ADC_BITWIDTH_DEFAULT, // nastaveni bitove sirky mereni
-	    .atten = ADC_ATTEN_DB_2_5,	 // nastaveni zesileni vstupu cidla (ledky)
+	    .atten = ADC_ATTEN_DB_11,	 // nastaveni zesileni vstupu cidla (ledky)
 	};
 	ESP_ERROR_CHECK(adc_oneshot_config_channel(adc1_handle, adc_channel_led_sensor, &config)); // nastaveni vstupu podle datasheetu
 
@@ -365,15 +378,42 @@ void vTasklightReadOneShot(void *arg) {
 			}
 		}
 		//		ESP_LOGI(TAG, "adc_prumer %lld\n", adc_prumer / prumer_count );
-		intensity_led = (adc_prumer / prumer_count) / 130; // vypocet prumerne hodnoty a podeleno na hodnotu intensity
+		uint16_t result = (uint16_t)(adc_prumer / prumer_count);
+		float percent_adc = 100.0f * (result - ADC_MIN) / (ADC_MAX - ADC_MIN);
+		if (percent_adc < 0.0f) percent_adc = 0.0f;
+		if (percent_adc > 100.0f) percent_adc = 100.0f;
+		intensity_led = (uint8_t)((percent_adc * MAX_INTENSITY) / 100.0f);
+		if (ambient_filtered <= 0.0f) {
+			ambient_filtered = (float)intensity_led;
+		} else {
+			ambient_filtered += ((float)intensity_led - ambient_filtered) * alpha;
+		}
+		uint8_t intensity_filtered = (uint8_t)ambient_filtered;
+		if ((++debug_ctr % 20U) == 0U) {
+			// Ladici vystup: raw ADC, mapovana intenzita a hodnota pro web (registry).
+			ESP_LOGI(TAG, "adc=%u pct=%.1f intensity=%u filt=%u web=%u",
+			    (unsigned)result, percent_adc,
+			    (unsigned)intensity_led, (unsigned)intensity_filtered,
+			    (unsigned)registry.ambient_sensor_light);
+		}
 
 		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
-		if (abs(intensity_led - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_led >= MAX_INTENSITY || intensity_led == MIN_INTENSITY) {
+		if (abs(intensity_filtered - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_filtered >= MAX_INTENSITY || intensity_filtered == MIN_INTENSITY) {
+			int diff = (int)intensity_filtered - (int)last_ambient;
+			// Stabilita: mensi alpha + vyssi hystereze, krok stale rychly pro dobeh.
+			int step = abs(diff) / 6;
+			if (step < 8) step = 8;
+			if (step > 20) step = 20;
 
-			if (last_ambient < intensity_led) {
-				last_ambient++;
-			} else if (last_ambient > intensity_led) {
-				last_ambient--;
+			if (diff > 0) {
+				int next = (int)last_ambient + step;
+				if (next > (int)intensity_filtered) next = (int)intensity_filtered;
+				last_ambient = (uint8_t)next;
+			} else if (diff < 0) {
+				int next = (int)last_ambient - step;
+				if (next < (int)intensity_filtered) next = (int)intensity_filtered;
+				if (next < 0) next = 0;
+				last_ambient = (uint8_t)next;
 			}
 
 			// Ujistěte se, že intenzita nepřekročí maximální hodnotu ani neklesne pod minimální
@@ -388,7 +428,7 @@ void vTasklightReadOneShot(void *arg) {
 			//			max7219_intensity_set(last_ambient);
 			//			ESP_LOGE(TAG, "intensity_led = %d, last ambient %d \n", intensity_led, last_ambient);
 		}
-		vTaskDelay(pdMS_TO_TICKS(200));
+		vTaskDelay(pdMS_TO_TICKS(80));
 	}
 }
 

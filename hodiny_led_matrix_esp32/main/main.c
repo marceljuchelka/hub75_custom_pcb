@@ -501,6 +501,7 @@ void app_main(void) {
 	 */
 	// adc_cont_init();
 	// xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
+	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
 
 	// ukaze na disleji IPadresu
 	// print_my_ip_on_display();

@@ -42,7 +42,7 @@ static const REGISTRY_T default_registry = {
     .display_clock_b      = 0,
     .dst_mode             = DST_MODE_EU,
     .tz_rule              = TZ_RULE_EU,
-    .mdns_host            = "hodiny2",
+    .mdns_host            = "hub75",
 };
 
 /* === TRIM pomocne funkce === */

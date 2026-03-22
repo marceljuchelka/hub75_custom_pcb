@@ -128,7 +128,7 @@ window.goHome = function () {
 };
 
 function aktualizujAmbientSensor() {
-  fetch(api("/ambient.json"))
+  fetch(api(`/ambient.json?t=${Date.now()}`), { cache: "no-store" })
     .then(r => r.json())
     .then(data => {
       const el = document.getElementById("ambient-value");
@@ -144,7 +144,7 @@ function aktualizujAmbientSensor() {
 // muzes volat hned po nacteni
 window.addEventListener("DOMContentLoaded", () => {
   aktualizujAmbientSensor();
-  setInterval(aktualizujAmbientSensor, 3000); // obnovuj kazde 3 sekundy
+  setInterval(aktualizujAmbientSensor, 1000); // obnovuj kazdou 1 sekundu
 });
 
 
