@@ -31,6 +31,16 @@
 ### Co je ted dulezite
 - OTA bere spravne pojmenovane binarky a konfigurace je prehlednejsi.
 
+## SW ISR + ambient ladeni
+
+### Kratky interni souhrn
+- SW1/SW2 obsluha je zpet na ISR jako v `hodiny_v2`, log jen kazdy 10. stisk.
+- Ambient senzor ma EMA filtr + hysterezi a rychlejsi web refresh.
+- Kalibrace ADC pro LED senzor je doladena (ADC_MIN/ADC_MAX).
+
+### Co je ted dulezite
+- Tlacitka reaguji spolehlive a jas neblika.
+
 ## HUB75 - pinout od GPIO5, bez USB pinu
 
 ### Kratky interni souhrn

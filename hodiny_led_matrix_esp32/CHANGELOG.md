@@ -33,6 +33,18 @@ Vsechny vyznamne zmeny projektu.
 ### Proc se to menilo
 - Sjednoceni nazvu binarek a odstraneni mrtve konfigurace.
 
+## 2026-03-22 - `hub75_custom_pcb` (SW ISR + ambient ladeni)
+
+### Zmeneno / pridano
+- SW1/SW2 vracene na ISR obsluhu jako v `hodiny_v2`, log pouze kazdy 10. stisk.
+- Funkce stopek je bezpecne zakomentovana (testovano bez kolizi pinu).
+- Ambient senzor: EMA filtr + hystereze pro klidnejsi jas.
+- Kalibrace ADC pro LED senzor (ADC_MIN/ADC_MAX).
+- Rychlejsi refresh ambient hodnoty ve webu.
+
+### Proc se to menilo
+- Stabilni tlacitka a klidnejsi automaticka regulace jasu.
+
 ## 2026-03-21 - `hub75_custom_pcb` (HUB75 pinout od GPIO5, bez USB pinu)
 
 ### Zmeneno / pridano

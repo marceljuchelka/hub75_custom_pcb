@@ -389,13 +389,13 @@ void vTasklightReadOneShot(void *arg) {
 			ambient_filtered += ((float)intensity_led - ambient_filtered) * alpha;
 		}
 		uint8_t intensity_filtered = (uint8_t)ambient_filtered;
-		if ((++debug_ctr % 20U) == 0U) {
-			// Ladici vystup: raw ADC, mapovana intenzita a hodnota pro web (registry).
-			ESP_LOGI(TAG, "adc=%u pct=%.1f intensity=%u filt=%u web=%u",
-			    (unsigned)result, percent_adc,
-			    (unsigned)intensity_led, (unsigned)intensity_filtered,
-			    (unsigned)registry.ambient_sensor_light);
-		}
+		// if ((++debug_ctr % 20U) == 0U) {
+		// 	// Ladici vystup: raw ADC, mapovana intenzita a hodnota pro web (registry).
+		// 	ESP_LOGI(TAG, "adc=%u pct=%.1f intensity=%u filt=%u web=%u",
+		// 	    (unsigned)result, percent_adc,
+		// 	    (unsigned)intensity_led, (unsigned)intensity_filtered,
+		// 	    (unsigned)registry.ambient_sensor_light);
+		// }
 
 		// Aplikujte hysterezi pouze pokud rozdíl překročí prahovou hodnotu nebo pokud se blížíme k minimální či maximální hodnotě
 		if (abs(intensity_filtered - last_ambient) >= HYSTERESIS_THRESHOLD || intensity_filtered >= MAX_INTENSITY || intensity_filtered == MIN_INTENSITY) {
@@ -474,10 +474,10 @@ void vTaskSwitchControl(void *arg) {
 				stopky.start = esp_timer_get_time() / 1000;
 				if (counter_sw1++ % 10 == 0) {
 					ESP_LOGW(TAG, "SW1 ON %d", counter_sw1);
-					if (counter_sw1 == 51) {
-						xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s));
-						xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
-					}
+				}
+				if (counter_sw1 == 51) {
+					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_1_5s));
+					xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_1_1s));
 				}
 			}
 
@@ -491,10 +491,10 @@ void vTaskSwitchControl(void *arg) {
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
 				if (counter_sw2++ % 10 == 0) {
 					ESP_LOGW(TAG, "SW2 ON %d", counter_sw2);
-					if (counter_sw2 == 51) {
-						xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_5s));
-						xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
-					}
+				}
+				if (counter_sw2 == 51) {
+					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_switch_2_5s));
+					xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_switch_2_1s));
 				}
 			}
 			vTaskDelay(10);

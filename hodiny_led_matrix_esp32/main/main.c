@@ -389,7 +389,9 @@ static void vTaskDisplayBringup(void *arg) {
 		vTaskDelay(pdMS_TO_TICKS(1000));
 	}
 }
-
+/****************************************************************************************
+ ************************  hlavni program    ********************************************
+*************************************************************************************** */
 void app_main(void) {
 	const char *TAG = "main";
 	strcpy(device_config.device_ver, fw_version_get());
@@ -432,7 +434,7 @@ void app_main(void) {
 	vTaskDelay(100);
 
 	/* funkce stopek */
-	func_stopky();
+	//func_stopky();
 	
 	
 	display_clear();
