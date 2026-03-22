@@ -24,6 +24,15 @@ Vsechny vyznamne zmeny projektu.
 ### Proc se to menilo
 - Stabilnejsi regulace jasu a jednodussi pristup pres mDNS.
 
+## 2026-03-22 - `hub75_custom_pcb` (OTA nazvy + cleanup)
+
+### Zmeneno / pridano
+- OTA firmware name prepnuto na `display_hub75_<env>` v `OTA_PATHS.h`.
+- Odstraneny nepouzivane FOTA makra z `MY_OTA.h` (zustal jen `OTA_NVS_KEY`).
+
+### Proc se to menilo
+- Sjednoceni nazvu binarek a odstraneni mrtve konfigurace.
+
 ## 2026-03-21 - `hub75_custom_pcb` (HUB75 pinout od GPIO5, bez USB pinu)
 
 ### Zmeneno / pridano

@@ -2,28 +2,8 @@
 #include "esp_err.h"
 #include "stdbool.h"
 
-/*nastaveni testovaciho a produkcniho pathu pro upgrade OTA  */
-#define path  hodiny
-//#define path  uploads
-
-
-/* BIN firmware - filename to download */
-#if path == hodiny
-
-#define FIRMWARE_FILENAME	"hodiny_led_matrix_esp32"
-#define FOTA_WEB_URL	"https://fota.vipro.cz/hodiny/"FIRMWARE_FILENAME".bin"
-#endif
-
-#if path == uploads
-#define FIRMWARE_FILENAME	"hodiny_led_matrix_esp32"
-#define FOTA_WEB_URL	"https://fota.vipro.cz/hodiny/"FIRMWARE_FILENAME".bin"
-#endif
-
+// Klic v NVS pro signal, ze po FW OTA ma bezet FS OTA.
 #define OTA_NVS_KEY  "need_fs"  // bool flag potrebuji stahnout spiffs.bin
-
-//#define FIRMWARE_FILENAME	"h_ma_esp32"
-//#define FIRMWARE_OTA_VERSION	"1_41"		/*ocekavana verze firmware ktera je na serveru*/
-//#define FOTA_WEB_URL	"https://fota.vipro.cz/hodiny/"FIRMWARE_FILENAME"v"FIRMWARE_OTA_VERSION".bin"
 
 
 

@@ -22,6 +22,15 @@
 ### Co je ted dulezite
 - Jas reaguje rychleji a mDNS je jednodussi pro HUB75.
 
+## OTA nazvy + cleanup
+
+### Kratky interni souhrn
+- OTA firmware name je `display_hub75_<env>` v `OTA_PATHS.h`.
+- V `MY_OTA.h` odstranen stary FOTA blok (nepouzivany), zustal jen `OTA_NVS_KEY`.
+
+### Co je ted dulezite
+- OTA bere spravne pojmenovane binarky a konfigurace je prehlednejsi.
+
 ## HUB75 - pinout od GPIO5, bez USB pinu
 
 ### Kratky interni souhrn
