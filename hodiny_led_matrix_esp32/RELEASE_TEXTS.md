@@ -13,6 +13,15 @@
 - Kabelaz jde poporadku bez krizeni a E je pripraveno pro 1/32 scan.
 - Rychly vizualni test pro 64x32/64x64 panel.
 
+## Kconfig - 64x64 1/32 scan
+
+### Kratky interni souhrn
+- Pridana volba pro HUB75 64x64 1/32 scan v menuconfigu.
+- `sdkconfig.defaults` nastaveno na 64x64 panel a viewport.
+
+### Co je ted dulezite
+- 64x64 lze nastavit standardne pres Kconfig, bez rucnich editaci.
+
 ## Piezo - prepinac klidoveho stavu (HIGH/LOW)
 
 ### Kratky interni souhrn

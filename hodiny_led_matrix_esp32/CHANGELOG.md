@@ -15,6 +15,15 @@ Vsechny vyznamne zmeny projektu.
 - Kabelaz ma jit poporadku bez krizeni a E musi byt pred A.
 - Rychly vizualni test pro 64x32/64x64 panel.
 
+## 2026-03-23 - `hub75_custom_pcb` (Kconfig: 64x64 1/32 scan)
+
+### Zmeneno / pridano
+- Pridana volba `HUB75 64x64 1/32 scan` v `main/Kconfig.projbuild`.
+- `sdkconfig.defaults` nastaveno na 64x64 panel a viewport.
+
+### Proc se to menilo
+- Aby slo 64x64/1-32 pohodlne nastavit pres menuconfig.
+
 ## 2026-03-22 - `hub75_custom_pcb` (Piezo idle HIGH/LOW prepinac)
 
 ### Zmeneno / pridano

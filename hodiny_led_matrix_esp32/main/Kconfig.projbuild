@@ -25,12 +25,16 @@ choice DISPLAY_PANEL_TYPE
 
     config DISPLAY_PANEL_64X32_16SCAN
         bool "HUB75 64x32 1/16 scan"
+
+    config DISPLAY_PANEL_64X64_32SCAN
+        bool "HUB75 64x64 1/32 scan"
 endchoice
 
 config DISPLAY_PANEL_WIDTH
     int "Sirka fyzickeho panelu"
     default 32 if DISPLAY_PANEL_32X16_8SCAN
     default 64 if DISPLAY_PANEL_64X32_16SCAN
+    default 64 if DISPLAY_PANEL_64X64_32SCAN
     range 16 128
     help
         Sirka fyzicky pripojeneho panelu v pixelech.
@@ -39,6 +43,7 @@ config DISPLAY_PANEL_HEIGHT
     int "Vyska fyzickeho panelu"
     default 16 if DISPLAY_PANEL_32X16_8SCAN
     default 32 if DISPLAY_PANEL_64X32_16SCAN
+    default 64 if DISPLAY_PANEL_64X64_32SCAN
     range 16 128
     help
         Vyska fyzicky pripojeneho panelu v pixelech.
@@ -47,6 +52,7 @@ config DISPLAY_VIEW_WIDTH
     int "Sirka logickeho viewportu"
     default 32 if DISPLAY_PANEL_32X16_8SCAN
     default 64 if DISPLAY_PANEL_64X32_16SCAN
+    default 64 if DISPLAY_PANEL_64X64_32SCAN
     range 1 128
     help
         Sirka kreslici oblasti aplikace. Muze byt mensi nez fyzicka sirka panelu.
@@ -54,6 +60,8 @@ config DISPLAY_VIEW_WIDTH
 config DISPLAY_VIEW_HEIGHT
     int "Vyska logickeho viewportu"
     default 16
+    default 32 if DISPLAY_PANEL_64X32_16SCAN
+    default 64 if DISPLAY_PANEL_64X64_32SCAN
     range 1 128
     help
         Vyska kreslici oblasti aplikace. Pro aktualni 64x32 panel muzes nechat
