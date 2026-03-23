@@ -41,10 +41,10 @@
  */
 #define TIMER_SET	GPIO_NUM_38					// propoj level 0 = spusteni stopek
 #define TIMER_BUTTON_1	GPIO_NUM_39
-#define TIMER_BUTTON_2	GPIO_NUM_40
+#define TIMER_BUTTON_2	GPIO_NUM_21
 
 /* pin piezo */
-#define PIEZO	GPIO_NUM_21
+#define PIEZO	GPIO_NUM_40
 
 
 

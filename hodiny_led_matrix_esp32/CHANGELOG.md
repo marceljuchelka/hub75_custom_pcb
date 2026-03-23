@@ -2,6 +2,19 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-23 - `hub75_custom_pcb` (HUB75 E pred A + testovaci duha)
+
+### Zmeneno / pridano
+- HUB75 adresy premapovane tak, aby `E` bylo pred `A` (E=GPIO18, A=8, B=9, C=10, D=11).
+- Ridici piny ponechany jako `CLK=12`, `LAT=13`, `OE=14`.
+- Piezo presunute na GPIO40 (uvolneno z GPIO21).
+- Aktualizovany pinout v README a v `HUB75_PCB_pinout.svg`.
+- Do SPIFFS pridany testovaci SVG obrazky `rainbow_64x32.svg` a `rainbow_64x64.svg` + zapsani do `files.txt`.
+
+### Proc se to menilo
+- Kabelaz ma jit poporadku bez krizeni a E musi byt pred A.
+- Rychly vizualni test pro 64x32/64x64 panel.
+
 ## 2026-03-22 - `hub75_custom_pcb` (Piezo idle HIGH/LOW prepinac)
 
 ### Zmeneno / pridano

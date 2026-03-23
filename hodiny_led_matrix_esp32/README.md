@@ -12,14 +12,14 @@
 | R2 | 15 |
 | G2 | 16 |
 | B2 | 17 |
-| A | 18 |
-| B | 8 |
-| C | 9 |
-| D | 10 |
-| E | -1 |
-| CLK | 11 |
-| LAT | 12 |
-| OE | 13 |
+| A | 8 |
+| B | 9 |
+| C | 10 |
+| D | 11 |
+| E | 18 |
+| CLK | 12 |
+| LAT | 13 |
+| OE | 14 |
 
 ### Ostatni periferie (board.h)
 
@@ -29,7 +29,7 @@
 | I2C_SDA | 1 |
 | SW_1 | 38 |
 | SW_2 | 39 |
-| PIEZO | 21 |
+| PIEZO | 40 |
 | LED_SENSOR | 4 (ADC_CHANNEL_3) |
 
 ## Start programu od bootu po zobrazení času

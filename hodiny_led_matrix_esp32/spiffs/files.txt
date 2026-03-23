@@ -7,6 +7,8 @@ files.txt
 favicon.ico
 header.html
 index.html
+rainbow_64x32.svg
+rainbow_64x64.svg
 script.js
 spiffs_browser.html
 style.css
