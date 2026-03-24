@@ -23,7 +23,7 @@
 // HUB75: rucni X pozice pro kazdy prvek (v pixelech od leveho okraje viewportu).
 // Uprav si podle oka: H1, H2, DH (dvojtecka hodin), M1, M2, DM (dvojtecka minut), S1, S2.
 #define DISPLAY_HUB75_CLK_X_OFFSET 2
-#define DISPLAY_HUB75_CLK_Y_OFFSET -16
+#define DISPLAY_HUB75_CLK_Y_OFFSET -18
 #define DISPLAY_HUB75_CLK_X_H1  2
 #define DISPLAY_HUB75_CLK_X_H2  10
 #define DISPLAY_HUB75_CLK_X_DH  18

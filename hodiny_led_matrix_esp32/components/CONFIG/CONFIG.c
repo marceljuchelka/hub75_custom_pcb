@@ -21,7 +21,7 @@ static bool s_cfg_missing_keys = false;
 /* default hodnoty – pouzijeme, kdyz INI chybi nebo je rozbite */
 static const REGISTRY_T default_registry = {
     .ambient_sensor_light = 5,
-    .ambient_offset       = 0,
+    .ambient_offset       = 5,
     .time_24h             = 1,
     .show_ambient_bar     = 1,
     .hourly_chime_enable  = 1,

@@ -2,6 +2,15 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-24 - `hub75_custom_pcb` (HUB75 posun hodin + ambient offset)
+
+### Zmeneno / pridano
+- HUB75 hodiny posunuty o 2 px vyse (Y offset).
+- Defaultni `ambient_offset` nastaven na 5.
+
+### Proc se to menilo
+- Lepší vertikalni pozice hodin a viditelnost v noci bez rucniho nastavovani.
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 blend animace + blikani dvojtecek)
 
 ### Zmeneno / pridano

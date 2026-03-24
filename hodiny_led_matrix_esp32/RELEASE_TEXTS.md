@@ -1,5 +1,14 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 - posun hodin + ambient offset
+
+### Kratky interni souhrn
+- Hodiny na HUB75 jsou posunute o 2 px vyse.
+- Defaultni `ambient_offset` je 5.
+
+### Co je ted dulezite
+- Lepší pozice hodin a viditelnost pri nizkem okolnim svetle bez rucniho nastavovani.
+
 ## HUB75 - blend animace + blikani dvojtecek
 
 ### Kratky interni souhrn
