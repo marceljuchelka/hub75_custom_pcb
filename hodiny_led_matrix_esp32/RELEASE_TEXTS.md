@@ -1,5 +1,14 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 - scroll bez pauzy sekund
+
+### Kratky interni souhrn
+- Denni rezim HUB75 je bez animace, animace zustava jen v noci.
+- Pri scrollu se hodiny prekresluji i behem cekani, sekundy se nezastavuji.
+
+### Co je ted dulezite
+- Scroll uz nezpusobuje "zamrznuti" sekund pri zastaveni textu.
+
 ## HUB75 - cas + scroll svatek/teplota
 
 ### Kratky interni souhrn

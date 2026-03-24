@@ -236,7 +236,8 @@ static void display_hub75_draw_clock_anim(const uint8_t *last_digits, const uint
     display_render();
 }
 
-static void display_hub75_draw_clock_blend(const uint8_t *last_digits, const uint8_t *digits, uint8_t show_seconds, uint8_t blink, uint8_t fg, uint8_t bg, int16_t y) {
+static void display_hub75_draw_clock_blend_frame(const uint8_t *last_digits, const uint8_t *digits, uint8_t show_seconds, uint8_t blink,
+                                                 uint8_t fg, uint8_t bg, int16_t y, uint8_t threshold16) {
     // Jemne "prolnuti" bez posunu: dithering pres celou cifru (sachovnice).
     const int16_t base_x[6] = {
         DISPLAY_HUB75_CLK_X_H1 + DISPLAY_HUB75_CLK_X_OFFSET,
@@ -251,44 +252,47 @@ static void display_hub75_draw_clock_blend(const uint8_t *last_digits, const uin
     int limit = 0;
     display_hub75_build_anim_mask(last_digits, digits, show_seconds, anim_mask, &limit);
 
-    for (int step = 0; step < DISPLAY_HUB75_NIGHT_BLEND_STEPS; step++) {
-        uint8_t threshold16 = (uint8_t)(((step + 1) * 16) / DISPLAY_HUB75_NIGHT_BLEND_STEPS);
-        display_prepare_frame();
-
-        for (int i = 0; i < limit; i++) {
-            if (anim_mask[i]) {
-                display_fixedisk_draw_char_blend_dither(
-                    base_x[i],
-                    y + DISPLAY_HUB75_CLK_Y_OFFSET,
-                    (uint8_t)('0' + last_digits[i]),
-                    (uint8_t)('0' + digits[i]),
-                    fg,
-                    threshold16);
-            } else {
-                display_fixedisk_draw_char(base_x[i], y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[i]), fg);
-            }
+    for (int i = 0; i < limit; i++) {
+        if (anim_mask[i]) {
+            display_fixedisk_draw_char_blend_dither(
+                base_x[i],
+                y + DISPLAY_HUB75_CLK_Y_OFFSET,
+                (uint8_t)('0' + last_digits[i]),
+                (uint8_t)('0' + digits[i]),
+                fg,
+                threshold16);
+        } else {
+            display_fixedisk_draw_char(base_x[i], y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[i]), fg);
         }
+    }
 
+    display_fixedisk_draw_char(
+        DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET,
+        y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
+        (uint8_t)':',
+        blink ? fg : bg);
+    if (show_seconds) {
         display_fixedisk_draw_char(
-            DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET,
+            DISPLAY_HUB75_CLK_X_DM + DISPLAY_HUB75_CLK_X_OFFSET,
             y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
             (uint8_t)':',
             blink ? fg : bg);
-        if (show_seconds) {
-            display_fixedisk_draw_char(
-                DISPLAY_HUB75_CLK_X_DM + DISPLAY_HUB75_CLK_X_OFFSET,
-                y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
-                (uint8_t)':',
-                blink ? fg : bg);
-        }
+    }
+}
 
+static void display_hub75_draw_clock_blend(const uint8_t *last_digits, const uint8_t *digits, uint8_t show_seconds, uint8_t blink, uint8_t fg, uint8_t bg, int16_t y) {
+    for (int step = 0; step < DISPLAY_HUB75_NIGHT_BLEND_STEPS; step++) {
+        uint8_t threshold16 = (uint8_t)(((step + 1) * 16) / DISPLAY_HUB75_NIGHT_BLEND_STEPS);
+        display_prepare_frame();
+        display_hub75_draw_clock_blend_frame(last_digits, digits, show_seconds, blink, fg, bg, y, threshold16);
         display_render();
         vTaskDelay(DISPLAY_HUB75_NIGHT_BLEND_DELAY_TICKS);
     }
 }
 #endif
 
-static void display_renderer_clock_draw_impl(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds, bool prepare_frame, bool force_static) {
+static void display_renderer_clock_draw_impl(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds, bool prepare_frame,
+                                             bool force_static) {
     uint8_t digits[6] = {
         (uint8_t)(hh / 10),
         (uint8_t)(hh % 10),
@@ -355,11 +359,8 @@ static void display_renderer_clock_draw_impl(uint8_t hh, uint8_t mm, uint8_t ss,
             display_hub75_draw_clock_blend(last_digits, digits, show_seconds, blink_colons, fg, bg, y);
         }
     } else {
-        if (!last_valid || !changed) {
-            display_hub75_draw_clock_static(digits, show_seconds, blink_colons, fg, bg, y);
-        } else {
-            display_hub75_draw_clock_blend(last_digits, digits, show_seconds, blink_colons, fg, bg, y);
-        }
+        // Denni rezim: bez animace, prechod skokem.
+        display_hub75_draw_clock_static(digits, show_seconds, blink_colons, fg, bg, y);
     }
 
     for (int i = 0; i < 6; i++) {

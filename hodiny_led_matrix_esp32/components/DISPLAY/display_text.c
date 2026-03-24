@@ -385,17 +385,24 @@ void display_text_utf8_scroll_overlay(int16_t y, const char *text, uint16_t inco
     }
 
     for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
-        if (overlay_cb) {
-            overlay_cb(overlay_ctx);
-        } else {
-            display_prepare_frame();
-        }
+        uint16_t phase_ticks = (pixel_x > 0) ? incoming : (pixel_x == 0 ? stay : outgoing);
+        if (phase_ticks == 0) phase_ticks = 1;
 
-        display_text_bitmap_blit(&bitmap, pixel_x, dst_y);
-        if (pixel_x > 0) vTaskDelay(incoming);
-        else if (pixel_x == 0) vTaskDelay(stay);
-        else vTaskDelay(outgoing);
-        display_render();
+        // Behem cekani prekresluj overlay, aby se nezastavovaly sekundy.
+        uint16_t remaining = phase_ticks;
+        while (remaining > 0) {
+            uint16_t step = remaining > 10 ? 10 : remaining;
+            remaining = (uint16_t)(remaining - step);
+
+            if (overlay_cb) {
+                overlay_cb(overlay_ctx);
+            } else {
+                display_prepare_frame();
+            }
+            display_text_bitmap_blit(&bitmap, pixel_x, dst_y);
+            display_render();
+            vTaskDelay(step);
+        }
     }
 
     display_text_bitmap_free(&bitmap);

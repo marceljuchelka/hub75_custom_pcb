@@ -2,6 +2,15 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-24 - `hub75_custom_pcb` (HUB75 scroll bez pauzy sekund)
+
+### Zmeneno / pridano
+- Denni rezim HUB75 je bez animace (skokove prechody), animace zustava jen v noci.
+- Scroll overlay behem "stani" textu pravidelne prekresluje hodiny, aby se nezastavovaly sekundy.
+
+### Proc se to menilo
+- Pri dlouhem cekani na konci scrollu se sekundy zastavovaly a pak preskocily.
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 cas + scroll svatek/teplota)
 
 ### Zmeneno / pridano
