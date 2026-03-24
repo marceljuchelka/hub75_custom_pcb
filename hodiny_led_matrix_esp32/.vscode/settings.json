@@ -6,6 +6,6 @@
     "idf.customExtraVars": {
         "IDF_TARGET": "esp32s3"
     },
-    "idf.portWin": "COM20",
-    "idf.currentSetup": "C:\\esp\\v5.3.4\\esp-idf"
+    "idf.portWin": "COM17",
+    "idf.currentSetup": "C:\\esp32\\esp-idf"
 }

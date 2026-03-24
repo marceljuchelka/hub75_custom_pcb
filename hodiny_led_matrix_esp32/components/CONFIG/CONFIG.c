@@ -61,7 +61,7 @@ static void trim(char *s) {
 */
 const cfg_desc_t g_cfg_descs[] = {
     /* key,                type,    offset,                                 min,  max, strlen_max */
-    { "ambient_offset",    CFG_I16, offsetof(REGISTRY_T, ambient_offset),   -255,  255, 0 },
+    { "ambient_offset",    CFG_I16, offsetof(REGISTRY_T, ambient_offset),   -255,  255, 5 },
     { "time_24h",          CFG_BOOL,offsetof(REGISTRY_T, time_24h),          0,     1,  0 },
     { "show_ambient_bar",  CFG_BOOL,offsetof(REGISTRY_T, show_ambient_bar),  0,     1,  0 },
     { "hourly_chime_enable", CFG_BOOL,offsetof(REGISTRY_T, hourly_chime_enable), 0, 1,  0 },
