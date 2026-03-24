@@ -2,6 +2,17 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-24 - `hub75_custom_pcb` (HUB75 cas + scroll svatek/teplota)
+
+### Zmeneno / pridano
+- Scroll svatku/eventu, teploty a vlhkosti bezi v dolni casti a hodiny zustavaji vykreslene nahore.
+- Pridan overlay scroll pro UTF-8 text s callbackem pro kresleni hodin.
+- Pridan staticky layer renderer hodin pro overlay.
+- Y svatku vytazen jako definice `DISPLAY_SVATEK_Y_OFFSET`.
+
+### Proc se to menilo
+- Pozadavek na soubezne zobrazeni casu a scrollu dole bez prepisovani celeho displeje.
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 posun hodin + ambient offset)
 
 ### Zmeneno / pridano

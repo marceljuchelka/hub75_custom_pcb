@@ -288,7 +288,7 @@ static void display_hub75_draw_clock_blend(const uint8_t *last_digits, const uin
 }
 #endif
 
-void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds) {
+static void display_renderer_clock_draw_impl(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds, bool prepare_frame, bool force_static) {
     uint8_t digits[6] = {
         (uint8_t)(hh / 10),
         (uint8_t)(hh % 10),
@@ -320,7 +320,9 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
         x = 0;
     }
 
-    display_prepare_frame();
+    if (prepare_frame) {
+        display_prepare_frame();
+    }
 
 #if CONFIG_DISPLAY_BACKEND_HUB75
     static uint8_t last_digits[6] = {0};
@@ -344,7 +346,9 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
         }
     }
 
-    if (night_quiet) {
+    if (force_static) {
+        display_hub75_draw_clock_static(digits, show_seconds, blink_colons, fg, bg, y);
+    } else if (night_quiet) {
         if (!last_valid || !changed) {
             display_hub75_draw_clock_static(digits, show_seconds, blink_colons, fg, bg, y);
         } else {
@@ -388,4 +392,16 @@ void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t sho
         display_char4x8_color(x, y, digits[5], fg);
     }
 #endif
+}
+
+void display_renderer_clock_draw(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds) {
+    display_renderer_clock_draw_impl(hh, mm, ss, show_seconds, true, false);
+}
+
+void display_renderer_clock_draw_layer(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds) {
+    display_renderer_clock_draw_impl(hh, mm, ss, show_seconds, false, false);
+}
+
+void display_renderer_clock_draw_static_layer(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t show_seconds) {
+    display_renderer_clock_draw_impl(hh, mm, ss, show_seconds, false, true);
 }

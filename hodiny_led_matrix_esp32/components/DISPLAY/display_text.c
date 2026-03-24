@@ -374,6 +374,33 @@ void display_text_utf8_scroll_date(int16_t y, const char *text) {
     display_text_bitmap_free(&bitmap);
 }
 
+void display_text_utf8_scroll_overlay(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing,
+                                      display_text_overlay_cb_t overlay_cb, void *overlay_ctx) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8(text, DISPLAY_COLOR_WHITE);
+    int16_t len_px = 0 - (bitmap.pixels ? bitmap.width : 0);
+    int16_t dst_y = y;
+
+    if (bitmap.pixels) {
+        dst_y = display_text_map_y_from_bottom_scroll(y, bitmap.height);
+    }
+
+    for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
+        if (overlay_cb) {
+            overlay_cb(overlay_ctx);
+        } else {
+            display_prepare_frame();
+        }
+
+        display_text_bitmap_blit(&bitmap, pixel_x, dst_y);
+        if (pixel_x > 0) vTaskDelay(incoming);
+        else if (pixel_x == 0) vTaskDelay(stay);
+        else vTaskDelay(outgoing);
+        display_render();
+    }
+
+    display_text_bitmap_free(&bitmap);
+}
+
 void display_text_utf8_max(int16_t x, int16_t y, const char *text) {
     display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, DISPLAY_COLOR_WHITE);
     int16_t dst_y = display_text_map_y_from_bottom(y, bitmap.height);

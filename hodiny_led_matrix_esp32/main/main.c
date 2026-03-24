@@ -29,6 +29,7 @@
 #include "ALARM.h"
 #include "alarm_types.h"
 #include "display.h"
+#include "display_renderer_clock.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
 #include "OTA_PATHS.h"
@@ -59,6 +60,9 @@ const char builtime[] = __TIME__;
 
 uint16_t wifi_error_counter;
 
+// Y offset svatku/eventu pro HUB75 (od spodu viewportu).
+#define DISPLAY_SVATEK_Y_OFFSET 2
+
 /* natazeni cisla verze z CmakeList.txt */
 const char *fw_version_get(void)
 {
@@ -80,6 +84,23 @@ static bool svatek_text_valid(const char *txt) {
 		if (c < 32 && c != ' ') return false;
 	}
 	return true;
+}
+
+static void display_clock_overlay_frame(void *ctx) {
+	(void)ctx;
+	time_t now;
+	struct tm timeinfo;
+	time(&now);
+	localtime_r(&now, &timeinfo);
+
+	int display_hour = timeinfo.tm_hour;
+	if (!registry.time_24h) {
+		display_hour = timeinfo.tm_hour % 12;
+		if (display_hour == 0) display_hour = 12;
+	}
+
+	display_prepare_frame();
+	display_renderer_clock_draw_static_layer((uint8_t)display_hour, (uint8_t)timeinfo.tm_min, (uint8_t)timeinfo.tm_sec, 1);
 }
 
 void mk_got_ip_cb(char *ip);
@@ -244,7 +265,10 @@ void vTaskTime_print(void *arg) {
 				//				ESP_LOGI(TAG, "datum: %s\n", buffer);
 				xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 												    //				max7219_str_roll_date(1, buffer);
-					display_text_utf8_scroll_date(14, buffer);
+					uint16_t stay = registry.scroll_speed;
+					if (stay < 50) stay = 50;
+					if (stay > 300) stay = 300;
+					display_text_utf8_scroll_overlay(DISPLAY_SVATEK_Y_OFFSET, buffer, 2, stay, 3, display_clock_overlay_frame, NULL);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/
@@ -283,11 +307,11 @@ void vTaskTime_print(void *arg) {
 					send_data.send_data_temp = temp;		
 //					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
 							snprintf(buffer, sizeof(buffer), "Tem:%0.1fC", temp);
-							display_text_scroll(1, buffer, 1, registry.scroll_speed, 4);
+							display_text_utf8_scroll_overlay(DISPLAY_SVATEK_Y_OFFSET, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
 							snprintf(buffer, sizeof(buffer), "Hum:%0.f%c", hum, '%');
 						//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
-							display_text_scroll(1, buffer, 1, registry.scroll_speed, 4);
+							display_text_utf8_scroll_overlay(DISPLAY_SVATEK_Y_OFFSET, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 				}
 			}

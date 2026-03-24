@@ -1,5 +1,15 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 - cas + scroll svatek/teplota
+
+### Kratky interni souhrn
+- Scroll svatku/eventu a teploty/vlhkosti bezi dole, hodiny zustavaji nahoře.
+- Pridan overlay scroll s callbackem pro hodiny a staticky layer renderer.
+- Y svatku je definice `DISPLAY_SVATEK_Y_OFFSET`.
+
+### Co je ted dulezite
+- Cely displej se uz neprepisuje pri scrollech, cas je porad videt.
+
 ## HUB75 - posun hodin + ambient offset
 
 ### Kratky interni souhrn

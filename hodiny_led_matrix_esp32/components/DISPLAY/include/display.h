@@ -51,6 +51,8 @@ typedef struct {
     uint8_t ss;
 } display_time_t;
 
+typedef void (*display_text_overlay_cb_t)(void *ctx);
+
 typedef enum {
     DIAC_NONE,
     DIAC_HACEK,
@@ -100,6 +102,10 @@ extern void display_text_utf8_scroll(int16_t y, const char *text, uint16_t incom
 // Roluje UTF-8 text fixedisk fontem s rychlosti z registry.scroll_speed.
 // y: offset od spodu u HUB75, jinak odshora.
 extern void display_text_utf8_scroll_date(int16_t y, const char *text);
+// Roluje UTF-8 text fixedisk fontem a v kazdem frame zavola callback pro overlay (napr. hodiny).
+// overlay_cb: musi si pripravit frame (typicky display_prepare_frame + vlastni kresleni).
+extern void display_text_utf8_scroll_overlay(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing,
+                                             display_text_overlay_cb_t overlay_cb, void *overlay_ctx);
 // Vykresli UTF-8 text MAX fontem (5x8) na pozici (x,y).
 // x: pozice zleva. y: offset od spodu u HUB75, jinak odshora.
 // text: UTF-8 retezec.
