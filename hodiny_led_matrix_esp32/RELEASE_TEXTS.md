@@ -1,5 +1,14 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 - blend animace + blikani dvojtecek
+
+### Kratky interni souhrn
+- Denni rezim HUB75 pouziva blend animaci (stejnou jako nocni), ne vertikalni preklop.
+- Ve dne blikaji obe dvojtecky, v noci jsou stale svitici.
+
+### Co je ted dulezite
+- Animace je klidnejsi a dvojtecky se chovaji konzistentne s den/noc rezimem.
+
 ## HUB75 - 64x32 defaulty + README
 
 ### Kratky interni souhrn

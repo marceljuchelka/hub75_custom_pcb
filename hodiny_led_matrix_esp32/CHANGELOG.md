@@ -2,6 +2,17 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-24 - `hub75_custom_pcb` (HUB75 blend animace + blikani dvojtecek)
+
+### Zmeneno / pridano
+- Denni rezim HUB75 pouziva blend animaci (stejnou jako nocni), ne vertikalni preklop.
+- V dennim rezimu blikaji obe dvojtecky (hodinova i minutova).
+- V nocnim rezimu dvojtecky zustavaji stale svitit.
+
+### Proc se to menilo
+- Vertikalni animace presahovala a nebyla chtena; blend je klidnejsi a konzistentni.
+- Pozadavek na blikani obou dvojtecek jen ve dne.
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 64x32 defaulty + README)
 
 ### Zmeneno / pridano
