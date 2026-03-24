@@ -16,10 +16,12 @@
 | B | 9 |
 | C | 10 |
 | D | 11 |
-| E | 18 |
+| E | -1 (64x32 / 1-16 scan) |
 | CLK | 12 |
 | LAT | 13 |
 | OE | 14 |
+
+Poznamka: Pro 1/32 scan (napr. 64x64) se pouziva `E=GPIO18`.
 
 ### Ostatni periferie (board.h)
 

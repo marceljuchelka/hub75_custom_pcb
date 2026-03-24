@@ -1,5 +1,14 @@
 # Texty pro Facebook a GitHub
 
+## HUB75 - 64x32 defaulty + README
+
+### Kratky interni souhrn
+- `sdkconfig.defaults` prepnuto na 64x32 (1/16 scan) a `E=-1`.
+- README upraven pro 64x32: E pin je vypnuty a je dopsana poznamka pro 1/32 scan.
+
+### Co je ted dulezite
+- Defaulty a dokumentace odpovidaji realnemu 64x32 nastaveni bez E pinu.
+
 ## HUB75 - E pred A + testovaci duha
 
 ### Kratky interni souhrn

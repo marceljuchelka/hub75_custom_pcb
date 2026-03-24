@@ -2,6 +2,15 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-24 - `hub75_custom_pcb` (HUB75 64x32 defaulty + README)
+
+### Zmeneno / pridano
+- `sdkconfig.defaults` prepnuto na 64x32 (1/16 scan): panel/viewport 64x32 a `E=-1`.
+- README upraven pro 64x32: E pin je vypnuty a je dopsana poznamka pro 1/32 scan.
+
+### Proc se to menilo
+- Po prepnuti na 64x32 se musely srovnat defaulty a dokumentace, aby odpovidaly realnemu nastaveni.
+
 ## 2026-03-23 - `hub75_custom_pcb` (HUB75 E pred A + testovaci duha)
 
 ### Zmeneno / pridano
