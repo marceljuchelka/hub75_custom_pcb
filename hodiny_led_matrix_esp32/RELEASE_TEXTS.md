@@ -11,6 +11,17 @@
 - Y ladeni je na jednom miste.
 - Pozadi uz neskace na cervenou, kdyz jsou RGB nuly.
 
+## MAX font diakritika + overlay API
+
+### Kratky interni souhrn
+- MAX 5x5 sada je nahrazena a zarovnana na spodni hranu 8px boxu.
+- MAX diakritika je ulozena ve fontu (`display_font_max_diac_rows`).
+- Pridane MAX overlay scroll API + barevne varianty textu/scrollu.
+
+### Co je ted dulezite
+- MAX diakritika je konzistentni a editovatelna ve fontu.
+- MAX scroll muze bezet soubezne s hodinami (overlay).
+
 ## HUB75 - scroll bez pauzy sekund
 
 ### Kratky interni souhrn

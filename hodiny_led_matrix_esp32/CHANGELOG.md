@@ -22,6 +22,18 @@ Vsechny vyznamne zmeny projektu.
 - Potreba ladit Y pozice na jednom miste a sjednotit smer offsetu.
 - Pozadi nemelo svitit cervene pri nulovych RGB hodnotach.
 
+## 2026-03-25 - `hub75_custom_pcb` (MAX font diakritika + overlay API)
+
+### Zmeneno / pridano
+- MAX 5x5 sada nahrazena a zarovnana na spodni hranu 8px boxu.
+- MAX diakritika je ulozena ve fontu (`display_font_max_diac_rows`) a vykresluje se z font dat.
+- Pridane MAX API pro overlay scroll a barevne varianty textu/scrollu.
+- Testovaci MAX text byl odstranen (navrat k normalnimu chodu hodin).
+
+### Proc se to menilo
+- Potreba sjednotit diakritiku MAX s fixedisk a mit ciste data ve fontu.
+- Scroll s MAX fontem ma bezet soubezne s hodinami (overlay).
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 cas + scroll svatek/teplota)
 
 ### Zmeneno / pridano

@@ -110,10 +110,29 @@ extern void display_text_utf8_scroll_overlay(int16_t y, const char *text, uint16
 // x: pozice zleva. y: offset od spodu u HUB75, jinak odshora.
 // text: UTF-8 retezec.
 extern void display_text_utf8_max(int16_t x, int16_t y, const char *text);
+// Vykresli UTF-8 text MAX fontem (5x8) na pozici (x,y) s barvou.
+// color: index barvy v palete.
+// Pouziti: display_text_utf8_max_color(0, 0, "Ahoj", DISPLAY_COLOR_AMBER);
+extern void display_text_utf8_max_color(int16_t x, int16_t y, const char *text, uint8_t color);
 // Roluje UTF-8 text MAX fontem (5x8) na Y (offset od spodu u HUB75).
 // y: offset od spodu u HUB75, jinak odshora.
 // incoming/stay/outgoing: casy zpozdeni v ms.
+// Pouziti: display_text_utf8_scroll_max(0, "Text", 1, 80, 1);
 extern void display_text_utf8_scroll_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing);
+// Roluje UTF-8 text MAX fontem (5x8) na Y s barvou.
+// color: index barvy v palete.
+// Pouziti: display_text_utf8_scroll_max_color(0, "Text", 1, 80, 1, DISPLAY_COLOR_GREEN);
+extern void display_text_utf8_scroll_max_color(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing, uint8_t color);
+// Roluje UTF-8 text MAX fontem (5x8) a v kazdem frame zavola callback pro overlay (napr. hodiny).
+// overlay_cb: musi si pripravit frame (typicky display_prepare_frame + vlastni kresleni).
+// Pouziti: display_text_utf8_scroll_overlay_max(0, "Text", 1, 80, 1, display_clock_overlay_frame, NULL);
+extern void display_text_utf8_scroll_overlay_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing,
+                                                 display_text_overlay_cb_t overlay_cb, void *overlay_ctx);
+// Roluje UTF-8 text MAX fontem (5x8) a v kazdem frame zavola callback pro overlay, s barvou.
+// color: index barvy v palete.
+// Pouziti: display_text_utf8_scroll_overlay_max_color(0, "Text", 1, 80, 1, display_clock_overlay_frame, NULL, DISPLAY_COLOR_AMBER);
+extern void display_text_utf8_scroll_overlay_max_color(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing,
+                                                       display_text_overlay_cb_t overlay_cb, void *overlay_ctx, uint8_t color);
 // Roluje UTF-8 text MAX fontem (5x8) s rychlosti z registry.scroll_speed.
 // y: offset od spodu u HUB75, jinak odshora.
 extern void display_text_utf8_scroll_date_max(int16_t y, const char *text);

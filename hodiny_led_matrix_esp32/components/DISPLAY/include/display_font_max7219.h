@@ -10,7 +10,7 @@ extern "C" {
 // Font data vytazena z puvodni MAX7219 sady.
 extern const uint8_t display_font_max_stopky4x8[];
 extern const uint8_t display_font_max_square5x8_diak[];
-extern const uint8_t display_font_max_diakritiky[][5];
+extern const uint8_t display_font_max_diac_rows[][3];
 
 #ifdef __cplusplus
 }

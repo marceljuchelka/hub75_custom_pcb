@@ -267,7 +267,10 @@ void vTaskTime_print(void *arg) {
 					uint16_t stay = registry.scroll_speed;
 					if (stay < 50) stay = 50;
 					if (stay > 300) stay = 300;
-					display_text_utf8_scroll_overlay(layout->date_scroll_y, buffer, 2, stay, 3, display_clock_overlay_frame, NULL);
+					display_prepare_frame();
+					display_text_utf8_max(0, 10, "ěščřžýáíé");
+					display_render();
+					vTaskDelay(1000);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/

@@ -293,14 +293,27 @@ static display_text_bitmap_t display_text_bitmap_from_utf8(const char *text, uin
 
 static void display_text_bitmap_draw_char5x8_diak_max(display_text_bitmap_t *bitmap, int16_t x, int16_t y, uint8_t num, uint8_t diak, uint8_t color) {
     if (!bitmap || !bitmap->pixels) return;
-    for (uint8_t col = 0; col < 5; col++) {
-        uint8_t col_byte = display_font_max_square5x8_diak[num * 5 + col];
-        if (diak) {
-            col_byte |= (display_font_max_diakritiky[diak][col] >> 1);
+    // MAX sada je ve formatu radku (row-based) 5x5, ne sloupcu.
+    // 5 radku posun dolu, aby znak sedel na spodni hranu 8px boxu.
+    if (diak > DIAC_NONE && diak <= DIAC_MEKCEN_L) {
+        for (uint8_t row = 0; row < 3; row++) {
+            uint8_t row_bits = display_font_max_diac_rows[diak][row];
+            for (uint8_t col = 0; col < 5; col++) {
+                uint8_t src_col = (uint8_t)(4U - col);
+                if ((row_bits >> src_col) & 0x01) {
+                    display_text_bitmap_pixel(bitmap, x + col, y + row + 1, color);
+                }
+            }
         }
-        for (uint8_t row = 0; row < 8; row++) {
-            if ((col_byte >> row) & 0x01) {
-                display_text_bitmap_pixel(bitmap, x + col, y + row, color);
+    }
+
+    for (uint8_t row = 0; row < 5; row++) {
+        uint8_t row_bits = 0;
+        row_bits = display_font_max_square5x8_diak[num * 5 + row];
+        uint8_t dst_row = (uint8_t)(row + 3U);
+        for (uint8_t col = 0; col < 5; col++) {
+            if ((row_bits >> col) & 0x01) {
+                display_text_bitmap_pixel(bitmap, x + col, y + dst_row, color);
             }
         }
     }
@@ -415,9 +428,89 @@ void display_text_utf8_max(int16_t x, int16_t y, const char *text) {
     display_text_bitmap_free(&bitmap);
 }
 
+void display_text_utf8_max_color(int16_t x, int16_t y, const char *text, uint8_t color) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, color);
+    int16_t dst_y = display_text_map_y_from_bottom(y, bitmap.height);
+    display_text_bitmap_blit(&bitmap, x, dst_y);
+    display_text_bitmap_free(&bitmap);
+}
+
 void display_text_utf8_scroll_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
     display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, DISPLAY_COLOR_WHITE);
     display_text_scroll_bitmap(y, &bitmap, incoming, stay, outgoing);
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_scroll_max_color(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing, uint8_t color) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, color);
+    display_text_scroll_bitmap(y, &bitmap, incoming, stay, outgoing);
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_scroll_overlay_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing,
+                                          display_text_overlay_cb_t overlay_cb, void *overlay_ctx) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, DISPLAY_COLOR_WHITE);
+    int16_t len_px = 0 - (bitmap.pixels ? bitmap.width : 0);
+    int16_t dst_y = y;
+
+    if (bitmap.pixels) {
+        dst_y = display_text_map_y_from_bottom_scroll(y, bitmap.height);
+    }
+
+    for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
+        uint16_t phase_ticks = (pixel_x > 0) ? incoming : (pixel_x == 0 ? stay : outgoing);
+        if (phase_ticks == 0) phase_ticks = 1;
+
+        // Behem cekani prekresluj overlay, aby se nezastavovaly sekundy.
+        uint16_t remaining = phase_ticks;
+        while (remaining > 0) {
+            uint16_t step = remaining > 10 ? 10 : remaining;
+            remaining = (uint16_t)(remaining - step);
+
+            if (overlay_cb) {
+                overlay_cb(overlay_ctx);
+            } else {
+                display_prepare_frame();
+            }
+            display_text_bitmap_blit(&bitmap, pixel_x, dst_y);
+            display_render();
+            vTaskDelay(step);
+        }
+    }
+
+    display_text_bitmap_free(&bitmap);
+}
+
+void display_text_utf8_scroll_overlay_max_color(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing,
+                                                display_text_overlay_cb_t overlay_cb, void *overlay_ctx, uint8_t color) {
+    display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, color);
+    int16_t len_px = 0 - (bitmap.pixels ? bitmap.width : 0);
+    int16_t dst_y = y;
+
+    if (bitmap.pixels) {
+        dst_y = display_text_map_y_from_bottom_scroll(y, bitmap.height);
+    }
+
+    for (int16_t pixel_x = DISPLAY_VIEW_WIDTH_PX; pixel_x > len_px; pixel_x--) {
+        uint16_t phase_ticks = (pixel_x > 0) ? incoming : (pixel_x == 0 ? stay : outgoing);
+        if (phase_ticks == 0) phase_ticks = 1;
+
+        uint16_t remaining = phase_ticks;
+        while (remaining > 0) {
+            uint16_t step = remaining > 10 ? 10 : remaining;
+            remaining = (uint16_t)(remaining - step);
+
+            if (overlay_cb) {
+                overlay_cb(overlay_ctx);
+            } else {
+                display_prepare_frame();
+            }
+            display_text_bitmap_blit(&bitmap, pixel_x, dst_y);
+            display_render();
+            vTaskDelay(step);
+        }
+    }
+
     display_text_bitmap_free(&bitmap);
 }
 
