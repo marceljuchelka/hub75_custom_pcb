@@ -2,6 +2,7 @@
 
 #include "display.h"
 #include "display_scene.h"
+#include "display_layout.h"
 #include "COMMAND.h"
 #include "scroll_font_fixedisk_9x12.h"
 #include "freertos/FreeRTOS.h"
@@ -23,7 +24,6 @@
 // HUB75: rucni X pozice pro kazdy prvek (v pixelech od leveho okraje viewportu).
 // Uprav si podle oka: H1, H2, DH (dvojtecka hodin), M1, M2, DM (dvojtecka minut), S1, S2.
 #define DISPLAY_HUB75_CLK_X_OFFSET 2
-#define DISPLAY_HUB75_CLK_Y_OFFSET -18
 #define DISPLAY_HUB75_CLK_X_H1  2
 #define DISPLAY_HUB75_CLK_X_H2  10
 #define DISPLAY_HUB75_CLK_X_DH  18
@@ -154,25 +154,25 @@ static void display_hub75_build_anim_mask(const uint8_t *last_digits, const uint
 }
 
 static void display_hub75_draw_clock_static(const uint8_t *digits, uint8_t show_seconds, uint8_t blink, uint8_t fg, uint8_t bg, int16_t y) {
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[0]), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[1]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H1 + DISPLAY_HUB75_CLK_X_OFFSET, y, (uint8_t)('0' + digits[0]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H2 + DISPLAY_HUB75_CLK_X_OFFSET, y, (uint8_t)('0' + digits[1]), fg);
     display_fixedisk_draw_char(
         DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET,
-        y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
+        y + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
         (uint8_t)':',
         blink ? fg : bg);
 
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[2]), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[3]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M1 + DISPLAY_HUB75_CLK_X_OFFSET, y, (uint8_t)('0' + digits[2]), fg);
+    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M2 + DISPLAY_HUB75_CLK_X_OFFSET, y, (uint8_t)('0' + digits[3]), fg);
 
     if (show_seconds) {
         display_fixedisk_draw_char(
             DISPLAY_HUB75_CLK_X_DM + DISPLAY_HUB75_CLK_X_OFFSET,
-            y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
+            y + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
             (uint8_t)':',
             blink ? fg : bg);
-        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S1 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[4]), fg);
-        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S2 + DISPLAY_HUB75_CLK_X_OFFSET, y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[5]), fg);
+        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S1 + DISPLAY_HUB75_CLK_X_OFFSET, y, (uint8_t)('0' + digits[4]), fg);
+        display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S2 + DISPLAY_HUB75_CLK_X_OFFSET, y, (uint8_t)('0' + digits[5]), fg);
     }
 }
 
@@ -191,7 +191,7 @@ static void display_hub75_draw_clock_anim(const uint8_t *last_digits, const uint
     int limit = 0;
     display_hub75_build_anim_mask(last_digits, digits, show_seconds, anim_mask, &limit);
 
-    int16_t base_y = (int16_t)(y + DISPLAY_HUB75_CLK_Y_OFFSET);
+    int16_t base_y = y;
     // Animace jen v ramci vysky fontu (ne pres cely viewport).
     int16_t max_shift = (int16_t)DISPLAY_FIXEDISK_DIGIT_HEIGHT;
 
@@ -211,11 +211,11 @@ static void display_hub75_draw_clock_anim(const uint8_t *last_digits, const uint
         }
 
         // Dvojtecka hodin
-        display_fixedisk_draw_char(
-            DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET,
-            base_y + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
-            (uint8_t)':',
-            blink ? fg : bg);
+            display_fixedisk_draw_char(
+                DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET,
+                base_y + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
+                (uint8_t)':',
+                blink ? fg : bg);
 
         if (show_seconds) {
             // Dvojtecka minut
@@ -256,25 +256,25 @@ static void display_hub75_draw_clock_blend_frame(const uint8_t *last_digits, con
         if (anim_mask[i]) {
             display_fixedisk_draw_char_blend_dither(
                 base_x[i],
-                y + DISPLAY_HUB75_CLK_Y_OFFSET,
+                y,
                 (uint8_t)('0' + last_digits[i]),
                 (uint8_t)('0' + digits[i]),
                 fg,
                 threshold16);
         } else {
-            display_fixedisk_draw_char(base_x[i], y + DISPLAY_HUB75_CLK_Y_OFFSET, (uint8_t)('0' + digits[i]), fg);
+            display_fixedisk_draw_char(base_x[i], y, (uint8_t)('0' + digits[i]), fg);
         }
     }
 
     display_fixedisk_draw_char(
         DISPLAY_HUB75_CLK_X_DH + DISPLAY_HUB75_CLK_X_OFFSET,
-        y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
+        y + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
         (uint8_t)':',
         blink ? fg : bg);
     if (show_seconds) {
         display_fixedisk_draw_char(
             DISPLAY_HUB75_CLK_X_DM + DISPLAY_HUB75_CLK_X_OFFSET,
-            y + DISPLAY_HUB75_CLK_Y_OFFSET + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
+            y + DISPLAY_HUB75_CLK_COLON_Y_OFFSET,
             (uint8_t)':',
             blink ? fg : bg);
     }
@@ -317,7 +317,9 @@ static void display_renderer_clock_draw_impl(uint8_t hh, uint8_t mm, uint8_t ss,
     y = (DISPLAY_VIEW_HEIGHT_PX >= DISPLAY_FIXEDISK_DIGIT_HEIGHT)
         ? (DISPLAY_VIEW_HEIGHT_PX - DISPLAY_FIXEDISK_DIGIT_HEIGHT)
         : 0;
-    // y -= 1;
+    const display_layout_t *layout = display_layout_get();
+    y = (int16_t)(y - layout->clock_y_offset);
+    if (y < 0) y = 0;
 #endif
 
     if (x < 0) {

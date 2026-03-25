@@ -11,6 +11,17 @@ Vsechny vyznamne zmeny projektu.
 ### Proc se to menilo
 - Pri dlouhem cekani na konci scrollu se sekundy zastavovaly a pak preskocily.
 
+## 2026-03-25 - `hub75_custom_pcb` (Layout Y + default barvy)
+
+### Zmeneno / pridano
+- Y pozice textu jsou centralne v `display_layout.*` (hodiny/scrolly/alarm banner).
+- Hodiny berou Y offset jako "od spodu" stejny styl jako scroll texty.
+- Defaultni tema je CUSTOM (4) a pozadi RGB je defaultne 0/0/0.
+
+### Proc se to menilo
+- Potreba ladit Y pozice na jednom miste a sjednotit smer offsetu.
+- Pozadi nemelo svitit cervene pri nulovych RGB hodnotach.
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 cas + scroll svatek/teplota)
 
 ### Zmeneno / pridano

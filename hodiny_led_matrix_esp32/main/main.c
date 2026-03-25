@@ -29,6 +29,7 @@
 #include "ALARM.h"
 #include "alarm_types.h"
 #include "display.h"
+#include "display_layout.h"
 #include "display_renderer_clock.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
@@ -59,9 +60,6 @@ const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
 
 uint16_t wifi_error_counter;
-
-// Y offset svatku/eventu pro HUB75 (od spodu viewportu).
-#define DISPLAY_SVATEK_Y_OFFSET 2
 
 /* natazeni cisla verze z CmakeList.txt */
 const char *fw_version_get(void)
@@ -193,6 +191,7 @@ void mk_sta_disconnected_cb(void) {
 
 void vTaskTime_print(void *arg) {
 	const char *TAG = "Time print";
+	const display_layout_t *layout = display_layout_get();
 	time_t now;
 	uint8_t last_second = 0, last_day = 0;
 	int last_chime_hour = -1;
@@ -268,7 +267,7 @@ void vTaskTime_print(void *arg) {
 					uint16_t stay = registry.scroll_speed;
 					if (stay < 50) stay = 50;
 					if (stay > 300) stay = 300;
-					display_text_utf8_scroll_overlay(DISPLAY_SVATEK_Y_OFFSET, buffer, 2, stay, 3, display_clock_overlay_frame, NULL);
+					display_text_utf8_scroll_overlay(layout->date_scroll_y, buffer, 2, stay, 3, display_clock_overlay_frame, NULL);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/
@@ -307,11 +306,11 @@ void vTaskTime_print(void *arg) {
 					send_data.send_data_temp = temp;		
 //					xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
 							snprintf(buffer, sizeof(buffer), "Tem:%0.1fC", temp);
-							display_text_utf8_scroll_overlay(DISPLAY_SVATEK_Y_OFFSET, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
+							display_text_utf8_scroll_overlay(layout->temp_scroll_y, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
 					//					ESP_LOGI(TAG, "teplota = %s\n", buffer);
 							snprintf(buffer, sizeof(buffer), "Hum:%0.f%c", hum, '%');
 						//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
-							display_text_utf8_scroll_overlay(DISPLAY_SVATEK_Y_OFFSET, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
+							display_text_utf8_scroll_overlay(layout->hum_scroll_y, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
 				}
 			}
@@ -538,6 +537,7 @@ void app_main(void) {
 	uint32_t starystatus = uxFlagStatus.Status_flags;
 	// Zvysujeme buffer kvuli delsim labelum budiku s UTF-8 diakritikou.
 	char buffer[ALARM_LABEL_MAX + 32], buffer_out[33];
+	const display_layout_t *layout = display_layout_get();
 	bool alarm_ui_active = false;
 	int64_t alarm_banner_last_us = 0;
 
@@ -584,7 +584,7 @@ void app_main(void) {
 						}
 					}
 				}
-					display_text_utf8_scroll(14, buffer, 1, 50, 3);
+					display_text_utf8_scroll(layout->alarm_banner_y, buffer, 1, 50, 3);
 				alarm_banner_last_us = now_us;
 			}
 

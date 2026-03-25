@@ -1,5 +1,16 @@
 # Texty pro Facebook a GitHub
 
+## Layout Y + default barvy
+
+### Kratky interni souhrn
+- Y pozice textu jsou centralne v `display_layout.*` (hodiny/scrolly/alarm banner).
+- Hodiny pouzivaji Y offset od spodu, stejne jako scroll texty.
+- Defaultni tema je CUSTOM (4) a pozadi RGB je 0/0/0.
+
+### Co je ted dulezite
+- Y ladeni je na jednom miste.
+- Pozadi uz neskace na cervenou, kdyz jsou RGB nuly.
+
 ## HUB75 - scroll bez pauzy sekund
 
 ### Kratky interni souhrn

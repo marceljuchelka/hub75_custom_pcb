@@ -122,3 +122,20 @@ Firmware umi pracovat s uzivatelskymi eventy, ktere se ukladaji do SPIFFS a zobr
 - Pri vice eventech ve stejnem dni se eventy rotuji postupne.
 - Pro porovnani "dnesniho" eventu se pouziva mesic+den (MM-DD), rok se ignoruje.
 - Maximalne se do cache nacita 8 dnesnich eventu (`EVENTS_MAX_TODAY`).
+
+## Nastaveni layoutu a barev
+
+### Layout (Y pozice textu)
+- Centralni Y hodnoty jsou v `components/DISPLAY/display_layout.c`.
+- Hodiny: `clock_y_offset` je offset od spodu viewportu k dolni hrane hodin (HUB75).
+- Scrolly: `*_scroll_y` jsou offsety od spodu (HUB75), na MAX7219 odshora.
+- Alarm banner: `alarm_banner_y`.
+
+### Default barvy
+- Defaulty jsou v `components/CONFIG/CONFIG.c`:
+  - `display_theme` (0..4)
+  - `display_bg_*` (pozadi)
+  - `display_clock_*` (barva hodin)
+- Paleta a logika tema jsou v `components/DISPLAY/display_palette.c`.
+- Custom barvy se pouziji jen kdyz `display_theme = 4 (CUSTOM)`.
+- Pokud existuje `config.ini` ve SPIFFS, jeho hodnoty prepisou defaulty z firmware.
