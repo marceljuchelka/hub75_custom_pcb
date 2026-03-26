@@ -1,9 +1,12 @@
 # Pokyny pro AI agenty (ESP-IDF firmware)
 
-Tento projekt je firmware pro **ESP32-S3** s **8MB PSRAM** **16MB FLASH**.
+Tento projekt je firmware pro  hodiny s diplejeme **ESP32-S3** s **8MB PSRAM** **16MB FLASH**.
+projekt spolupracuje s projektem bridge C:\esp32\workspace\Bridge_esp_modbus_canbus
 
 ## Na zacatku si nacti tyto soubory a CHANGELOG.md a RELEASE_TEXTS
 - vzdy by v nich melo byt na cem jsme pracovali a ukoly
+- nacti i `AGENTS.md`, `CHANGELOG.md`, `RELEASE_TEXTS.md` v partnerskem projektu:
+  `C:\esp32\workspace\Bridge_esp_modbus_canbus\bridge_esp_modbus_canbus`
 
 ## komunikace: informuj uzivatele
 - nez zmenis soubor napis duvod proc ho menis

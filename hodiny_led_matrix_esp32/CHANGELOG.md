@@ -2,6 +2,14 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-26 - `hub75_custom_pcb` (AGENTS propojeni projektu)
+
+### Zmeneno / pridano
+- AGENTS: doplneno nacteni instrukci i z partnerskeho projektu bridge.
+
+### Proc se to menilo
+- Aby bylo pri praci jasne, ze se maji nacitat instrukce z obou projektu.
+
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 scroll bez pauzy sekund)
 
 ### Zmeneno / pridano

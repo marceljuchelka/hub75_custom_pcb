@@ -1,5 +1,13 @@
 # Texty pro Facebook a GitHub
 
+## AGENTS propojeni projektu
+
+### Kratky interni souhrn
+- AGENTS: doplneno nacteni instrukci i z partnerskeho projektu bridge.
+
+### Co je ted dulezite
+- Pri praci na kteremkoli z projektu jsou videt instrukce obou stran.
+
 ## Layout Y + default barvy
 
 ### Kratky interni souhrn
