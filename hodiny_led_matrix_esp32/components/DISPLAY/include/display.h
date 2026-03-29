@@ -120,6 +120,14 @@ extern void display_text_utf8_max_color(int16_t x, int16_t y, const char *text, 
 // Vykresli UTF-8 text MAX fontem (5x8) na absolutni pozici (x,y) s barvou.
 // x, y: absolutni souradnice (0,0 je horni levy roh viewportu).
 extern void display_text_utf8_max_abs_color(int16_t x, int16_t y, const char *text, uint8_t color);
+
+// Vykresli ASCII text tiny fontem 4x6 na absolutni pozici (x,y) s barvou.
+// x, y: absolutni souradnice (0,0 je horni levy roh viewportu).
+extern void display_text_tiny4x6_abs_color(int16_t x, int16_t y, const char *text, uint8_t color);
+
+// Vykresli ASCII text tiny fontem 3x5 na absolutni pozici (x,y) s barvou.
+// x, y: absolutni souradnice (0,0 je horni levy roh viewportu).
+extern void display_text_tiny3x5_abs_color(int16_t x, int16_t y, const char *text, uint8_t color);
 // Roluje UTF-8 text MAX fontem (5x8) na Y (offset od spodu u HUB75).
 // y: offset od spodu u HUB75, jinak odshora.
 // incoming/stay/outgoing: casy zpozdeni v ms.

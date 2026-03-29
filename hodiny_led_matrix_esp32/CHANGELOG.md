@@ -13,6 +13,9 @@ Vsechny vyznamne zmeny projektu.
 - Build: main komponenta doplnena o `esp_http_client` a `json` zavislosti.
 - VS Code: odstranena volba `OPENOCD_USB_ADAPTER_LOCATION`.
 - AGENTS: upresnena komunikace (nejdriv popsat krok a duvod).
+- DISPLAY: pridany tiny fonty 4x6 a 3x5 pro kompaktni zobrazeni hodnot.
+- Displej: spodni info prepnuto na tiny 3x5 + mezera mezi hodnotami.
+- Displej: po scrollu svatku/teploty/vlhkosti se hned vrati aktualni cas + bridge data.
 
 ### Proc se to menilo
 - Potreba zobrazit data menice z bridge na HUB75 a zvysit citelnost.

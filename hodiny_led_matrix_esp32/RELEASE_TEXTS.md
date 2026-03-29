@@ -6,6 +6,9 @@
 - Spodni 2 radky HUB75 zobrazuji PV/AC/GRID/BAT z bridge (`bridge.local/api/inverter`).
 - Hodnoty jsou barevne odlisene (PV/AC/GRID/BAT).
 - Hodiny + spodni info se renderuji v jednom framu (bez blikani).
+- Pridany tiny fonty 4x6 a 3x5 pro kompaktni zobrazeni.
+- Spodni info pouziva tiny 3x5 a mezeru mezi hodnotami.
+- Po scrollu svatku/teploty/vlhkosti se cas ihned vrati.
 
 ### Co je ted dulezite
 - Display ted umi zobrazit hlavni hodnoty menice bez scrollu.

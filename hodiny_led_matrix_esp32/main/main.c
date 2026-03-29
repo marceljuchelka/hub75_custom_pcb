@@ -121,6 +121,20 @@ static void display_clock_overlay_frame(void *ctx) {
 	display_renderer_clock_draw_static_layer((uint8_t)display_hour, (uint8_t)timeinfo.tm_min, (uint8_t)timeinfo.tm_sec, 1);
 }
 
+static uint8_t display_get_hour(const struct tm *timeinfo) {
+	if (!timeinfo) return 0;
+	int display_hour = timeinfo->tm_hour;
+	if (!registry.time_24h) {
+		display_hour = timeinfo->tm_hour % 12;
+		if (display_hour == 0) display_hour = 12;
+	}
+	return (uint8_t)display_hour;
+}
+
+// Forward deklarace: pouziva se v overlay callbacku.
+static void inverter_draw_bottom_info(void);
+
+
 static int clamp_int(int value, int lo, int hi) {
 	if (value < lo) return lo;
 	if (value > hi) return hi;
@@ -238,32 +252,30 @@ static void vTaskInverterPoll(void *arg) {
 
 static int16_t inverter_text_width_px(const char *text) {
 	if (!text) return 0;
-	return (int16_t)(strlen(text) * 6);
-}
-
-static void inverter_draw_line(int16_t y, const char *text, uint8_t color) {
-	int16_t width = inverter_text_width_px(text);
-	int16_t x = 0;
-	if (width > 0 && width < DISPLAY_VIEW_WIDTH_PX) {
-		x = (int16_t)((DISPLAY_VIEW_WIDTH_PX - width) / 2);
-	}
-	display_text_utf8_max_abs_color(x, y, text, color);
+	return (int16_t)(strlen(text) * 4);
 }
 
 static void inverter_draw_segments(int16_t y, const char *left, uint8_t left_color, const char *right, uint8_t right_color) {
 	int16_t w_left = inverter_text_width_px(left);
 	int16_t w_right = inverter_text_width_px(right);
+	int16_t gap = 4;
 	int16_t width = (int16_t)(w_left + w_right);
+	if (left && left[0] && right && right[0]) {
+		width = (int16_t)(width + gap);
+	}
 	int16_t x = 0;
 	if (width > 0 && width < DISPLAY_VIEW_WIDTH_PX) {
 		x = (int16_t)((DISPLAY_VIEW_WIDTH_PX - width) / 2);
 	}
 	if (left && left[0]) {
-		display_text_utf8_max_abs_color(x, y, left, left_color);
+		display_text_tiny3x5_abs_color(x, y, left, left_color);
 		x = (int16_t)(x + w_left);
+		if (right && right[0]) {
+			x = (int16_t)(x + gap);
+		}
 	}
 	if (right && right[0]) {
-		display_text_utf8_max_abs_color(x, y, right, right_color);
+		display_text_tiny3x5_abs_color(x, y, right, right_color);
 	}
 }
 
@@ -445,29 +457,25 @@ void vTaskTime_print(void *arg) {
 						last_chime_yday = timeinfo.tm_yday;
 					}
 				}
-			int display_hour = timeinfo.tm_hour;
-			if (!registry.time_24h) {
-				display_hour = timeinfo.tm_hour % 12;
-				if (display_hour == 0) display_hour = 12;
-			}
+			uint8_t display_hour = display_get_hour(&timeinfo);
 			//			max_7219_time_show(timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);  // ukaz hodiny
 			if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_time_first)) {
 #if CONFIG_DISPLAY_BACKEND_HUB75
-					display_clock_and_inverter((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+					display_clock_and_inverter(display_hour, timeinfo.tm_min, timeinfo.tm_sec);
 #else
 					if (night_quiet) {
-						display_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+						display_time_anim_vertical(display_hour, timeinfo.tm_min, timeinfo.tm_sec);
 					} else {
-						display_time_t my_timenow = {.hh = (uint8_t)display_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
+						display_time_t my_timenow = {.hh = display_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
 						display_full_time_show_anim(&my_timenow);
 					}
 #endif
 				xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_first));
 				} else {
 #if CONFIG_DISPLAY_BACKEND_HUB75
-					display_clock_and_inverter((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+					display_clock_and_inverter(display_hour, timeinfo.tm_min, timeinfo.tm_sec);
 #else
-					display_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
+					display_time_anim_vertical(display_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
 #endif
 				}
 
@@ -505,7 +513,15 @@ void vTaskTime_print(void *arg) {
 					display_prepare_frame();
 					display_text_utf8_scroll_overlay(layout->date_scroll_y, buffer, 2, stay, 3, display_clock_overlay_frame, NULL);
 					display_render();
-					vTaskDelay(1000);
+#if CONFIG_DISPLAY_BACKEND_HUB75
+					// Po scrollu hned vrat aktualni cas + bridge data a vynut dalsi refresh.
+					time(&now);
+					localtime_r(&now, &timeinfo);
+					display_hour = display_get_hour(&timeinfo);
+					display_clock_and_inverter(display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+					last_second = 255; // vynuti prekresleni hned v dalsim cyklu
+#endif
+					vTaskDelay(10);
 			}
 
 			/* spusteni nacteni svatku  kazdy novy den*/
@@ -550,6 +566,14 @@ void vTaskTime_print(void *arg) {
 						//					ESP_LOGI(TAG, "vlhkost = %s\n", buffer);
 							display_text_utf8_scroll_overlay(layout->hum_scroll_y, buffer, 1, registry.scroll_speed, 4, display_clock_overlay_frame, NULL);
 					xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_time_first)); // nastaveni informace, ze se ma ukazat cely cas napoprve
+#if CONFIG_DISPLAY_BACKEND_HUB75
+					// Po scrollu hned vrat aktualni cas + bridge data a vynut refresh.
+					time(&now);
+					localtime_r(&now, &timeinfo);
+					display_hour = display_get_hour(&timeinfo);
+					display_clock_and_inverter(display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+					last_second = 255;
+#endif
 				}
 			}
 		}

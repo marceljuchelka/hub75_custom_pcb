@@ -3,6 +3,8 @@
 
 #include "display.h"
 #include "display_font_max7219.h"
+#include "display_font_tiny4x6.h"
+#include "display_font_tiny3x5.h"
 #include "../../main/main.h"
 #include "display_palette.h"
 #include "scroll_font_fixedisk_9x12.h"
@@ -12,6 +14,8 @@
 
 #define DISPLAY_TEXT_FIXEDISK_CHAR_OFFSET (DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH + 1)
 #define DISPLAY_TEXT_MAX_CHAR_OFFSET 6
+#define DISPLAY_TEXT_TINY_CHAR_OFFSET 5
+#define DISPLAY_TEXT_TINY3_CHAR_OFFSET 4
 #define DISPLAY_TEXT_DIAK_TOP_ROWS 4
 #define DISPLAY_TEXT_BITMAP_HEIGHT (DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT + DISPLAY_TEXT_DIAK_TOP_ROWS)
 
@@ -445,6 +449,56 @@ void display_text_utf8_max_abs_color(int16_t x, int16_t y, const char *text, uin
     display_text_bitmap_t bitmap = display_text_bitmap_from_utf8_max(text, color);
     display_text_bitmap_blit(&bitmap, x, y);
     display_text_bitmap_free(&bitmap);
+}
+
+void display_text_tiny4x6_abs_color(int16_t x, int16_t y, const char *text, uint8_t color) {
+    if (!text) return;
+    int16_t pos_x = x;
+    while (*text) {
+        char c = *text++;
+        if (c >= 'a' && c <= 'z') {
+            c = (char)(c - 'a' + 'A');
+        }
+
+        uint8_t rows[DISPLAY_TINY4X6_HEIGHT] = {0};
+        if (display_tiny4x6_get_glyph(c, rows)) {
+            for (uint8_t row = 0; row < DISPLAY_TINY4X6_HEIGHT; row++) {
+                uint8_t bits = rows[row];
+                for (uint8_t col = 0; col < DISPLAY_TINY4X6_WIDTH; col++) {
+                    uint8_t mask = (uint8_t)(1U << (DISPLAY_TINY4X6_WIDTH - 1U - col));
+                    if (bits & mask) {
+                        display_pixel(pos_x + col, y + row, color);
+                    }
+                }
+            }
+        }
+        pos_x = (int16_t)(pos_x + DISPLAY_TEXT_TINY_CHAR_OFFSET);
+    }
+}
+
+void display_text_tiny3x5_abs_color(int16_t x, int16_t y, const char *text, uint8_t color) {
+    if (!text) return;
+    int16_t pos_x = x;
+    while (*text) {
+        char c = *text++;
+        if (c >= 'a' && c <= 'z') {
+            c = (char)(c - 'a' + 'A');
+        }
+
+        uint8_t rows[DISPLAY_TINY3X5_HEIGHT] = {0};
+        if (display_tiny3x5_get_glyph(c, rows)) {
+            for (uint8_t row = 0; row < DISPLAY_TINY3X5_HEIGHT; row++) {
+                uint8_t bits = rows[row];
+                for (uint8_t col = 0; col < DISPLAY_TINY3X5_WIDTH; col++) {
+                    uint8_t mask = (uint8_t)(1U << (DISPLAY_TINY3X5_WIDTH - 1U - col));
+                    if (bits & mask) {
+                        display_pixel(pos_x + col, y + row, color);
+                    }
+                }
+            }
+        }
+        pos_x = (int16_t)(pos_x + DISPLAY_TEXT_TINY3_CHAR_OFFSET);
+    }
 }
 
 void display_text_utf8_scroll_max(int16_t y, const char *text, uint16_t incoming, uint16_t stay, uint16_t outgoing) {
