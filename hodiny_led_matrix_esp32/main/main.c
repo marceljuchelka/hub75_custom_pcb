@@ -9,12 +9,14 @@
 #include "esp_tls.h"
 #include "esp_vfs.h"
 #include "esp_vfs_fat.h"
+#include "esp_http_client.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include <cJSON.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -30,7 +32,9 @@
 #include "alarm_types.h"
 #include "display.h"
 #include "display_layout.h"
+#include "display_palette.h"
 #include "display_renderer_clock.h"
+#include "display_scene.h"
 #include "MY_MAX7219.h"
 #include "MY_OTA.h"
 #include "OTA_PATHS.h"
@@ -60,6 +64,22 @@ const char buildate[] = __DATE__;
 const char builtime[] = __TIME__;
 
 uint16_t wifi_error_counter;
+
+#define INVERTER_URL "http://bridge.local/api/inverter"
+#define INVERTER_POLL_MS 5000
+#define INVERTER_STALE_US (20000000)
+
+typedef struct {
+	bool valid;
+	int pv_w;
+	int ac_w;
+	int grid_w;
+	int bat_soc;
+	int64_t last_update_us;
+} inverter_data_t;
+
+static inverter_data_t s_inverter = {0};
+static portMUX_TYPE s_inverter_lock = portMUX_INITIALIZER_UNLOCKED;
 
 /* natazeni cisla verze z CmakeList.txt */
 const char *fw_version_get(void)
@@ -99,6 +119,213 @@ static void display_clock_overlay_frame(void *ctx) {
 
 	display_prepare_frame();
 	display_renderer_clock_draw_static_layer((uint8_t)display_hour, (uint8_t)timeinfo.tm_min, (uint8_t)timeinfo.tm_sec, 1);
+}
+
+static int clamp_int(int value, int lo, int hi) {
+	if (value < lo) return lo;
+	if (value > hi) return hi;
+	return value;
+}
+
+static inverter_data_t inverter_get_copy(void) {
+	inverter_data_t out;
+	taskENTER_CRITICAL(&s_inverter_lock);
+	out = s_inverter;
+	taskEXIT_CRITICAL(&s_inverter_lock);
+	return out;
+}
+
+static void inverter_store(const inverter_data_t *in) {
+	if (!in) return;
+	taskENTER_CRITICAL(&s_inverter_lock);
+	s_inverter = *in;
+	taskEXIT_CRITICAL(&s_inverter_lock);
+}
+
+static bool inverter_parse_json(const char *json, inverter_data_t *out) {
+	if (!json || !out) return false;
+
+	cJSON *root = cJSON_Parse(json);
+	if (!root || !cJSON_IsObject(root)) {
+		if (root) cJSON_Delete(root);
+		return false;
+	}
+
+	cJSON *pv = cJSON_GetObjectItem(root, "pv");
+	cJSON *ac = cJSON_GetObjectItem(root, "ac");
+	cJSON *grid = cJSON_GetObjectItem(root, "grid");
+	cJSON *bat = cJSON_GetObjectItem(root, "bat");
+	if (!cJSON_IsObject(pv) || !cJSON_IsObject(ac) || !cJSON_IsObject(grid) || !cJSON_IsObject(bat)) {
+		cJSON_Delete(root);
+		return false;
+	}
+
+	cJSON *pv_p = cJSON_GetObjectItem(pv, "p");
+	cJSON *ac_p = cJSON_GetObjectItem(ac, "p");
+	cJSON *grid_imp = cJSON_GetObjectItem(grid, "import");
+	cJSON *grid_exp = cJSON_GetObjectItem(grid, "export");
+	cJSON *bat_soc = cJSON_GetObjectItem(bat, "soc");
+	if (!cJSON_IsNumber(pv_p) || !cJSON_IsNumber(ac_p) ||
+	    !cJSON_IsNumber(grid_imp) || !cJSON_IsNumber(grid_exp) ||
+	    !cJSON_IsNumber(bat_soc)) {
+		cJSON_Delete(root);
+		return false;
+	}
+
+	out->pv_w = (int)pv_p->valuedouble;
+	out->ac_w = (int)ac_p->valuedouble;
+	out->grid_w = (int)grid_exp->valuedouble - (int)grid_imp->valuedouble;
+	out->bat_soc = (int)bat_soc->valuedouble;
+	out->valid = true;
+	out->last_update_us = esp_timer_get_time();
+
+	cJSON_Delete(root);
+	return true;
+}
+
+static bool inverter_fetch_once(inverter_data_t *out) {
+	if (!out) return false;
+
+	esp_http_client_config_t cfg = {
+		.url = INVERTER_URL,
+		.timeout_ms = 1500,
+		.method = HTTP_METHOD_GET,
+	};
+
+	esp_http_client_handle_t client = esp_http_client_init(&cfg);
+	if (!client) return false;
+
+	esp_err_t err = esp_http_client_open(client, 0);
+	if (err != ESP_OK) {
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	esp_http_client_fetch_headers(client);
+	int status = esp_http_client_get_status_code(client);
+	if (status != 200) {
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		return false;
+	}
+
+	char buf[512];
+	int total = 0;
+	int r = 0;
+	while ((r = esp_http_client_read(client, buf + total, (int)sizeof(buf) - 1 - total)) > 0) {
+		total += r;
+		if (total >= (int)sizeof(buf) - 1) break;
+	}
+	buf[total] = '\0';
+
+	esp_http_client_close(client);
+	esp_http_client_cleanup(client);
+
+	if (total <= 0) return false;
+	return inverter_parse_json(buf, out);
+}
+
+static void vTaskInverterPoll(void *arg) {
+	(void)arg;
+	while (1) {
+		inverter_data_t tmp = {0};
+		if (inverter_fetch_once(&tmp)) {
+			inverter_store(&tmp);
+		}
+		vTaskDelay(pdMS_TO_TICKS(INVERTER_POLL_MS));
+	}
+}
+
+static int16_t inverter_text_width_px(const char *text) {
+	if (!text) return 0;
+	return (int16_t)(strlen(text) * 6);
+}
+
+static void inverter_draw_line(int16_t y, const char *text, uint8_t color) {
+	int16_t width = inverter_text_width_px(text);
+	int16_t x = 0;
+	if (width > 0 && width < DISPLAY_VIEW_WIDTH_PX) {
+		x = (int16_t)((DISPLAY_VIEW_WIDTH_PX - width) / 2);
+	}
+	display_text_utf8_max_abs_color(x, y, text, color);
+}
+
+static void inverter_draw_segments(int16_t y, const char *left, uint8_t left_color, const char *right, uint8_t right_color) {
+	int16_t w_left = inverter_text_width_px(left);
+	int16_t w_right = inverter_text_width_px(right);
+	int16_t width = (int16_t)(w_left + w_right);
+	int16_t x = 0;
+	if (width > 0 && width < DISPLAY_VIEW_WIDTH_PX) {
+		x = (int16_t)((DISPLAY_VIEW_WIDTH_PX - width) / 2);
+	}
+	if (left && left[0]) {
+		display_text_utf8_max_abs_color(x, y, left, left_color);
+		x = (int16_t)(x + w_left);
+	}
+	if (right && right[0]) {
+		display_text_utf8_max_abs_color(x, y, right, right_color);
+	}
+}
+
+static void inverter_draw_bottom_info(void) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+	inverter_data_t inv = inverter_get_copy();
+	int64_t now_us = esp_timer_get_time();
+	bool stale = (!inv.valid) || ((now_us - inv.last_update_us) > INVERTER_STALE_US);
+	char pv_txt[8];
+	char ac_txt[8];
+	char grid_txt[8];
+	char bat_txt[8];
+
+	if (stale) {
+		snprintf(pv_txt, sizeof(pv_txt), "P----");
+		snprintf(ac_txt, sizeof(ac_txt), "A----");
+		snprintf(grid_txt, sizeof(grid_txt), "G----");
+		snprintf(bat_txt, sizeof(bat_txt), "B---");
+	} else {
+		int pv = clamp_int(inv.pv_w, 0, 9999);
+		int ac = clamp_int(inv.ac_w, 0, 9999);
+		int grid = clamp_int(inv.grid_w, -999, 999);
+		int bat = clamp_int(inv.bat_soc, 0, 100);
+		snprintf(pv_txt, sizeof(pv_txt), "P%04d", pv);
+		snprintf(ac_txt, sizeof(ac_txt), "A%04d", ac);
+		snprintf(grid_txt, sizeof(grid_txt), "G%+d", grid);
+		snprintf(bat_txt, sizeof(bat_txt), "B%d", bat);
+	}
+
+	// Vymazeme spodnich 16 px a vykreslime info z bridge v MAX fontu.
+	uint8_t bg = display_scene_background();
+	for (int16_t y = 16; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
+		for (int16_t x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
+			display_pixel(x, y, bg);
+		}
+	}
+
+	uint8_t pv_color = stale ? DISPLAY_COLOR_GRAY : DISPLAY_COLOR_GREEN;
+	uint8_t ac_color = stale ? DISPLAY_COLOR_GRAY : DISPLAY_COLOR_AMBER;
+	uint8_t grid_color = DISPLAY_COLOR_GRAY;
+	uint8_t bat_color = stale ? DISPLAY_COLOR_GRAY : DISPLAY_COLOR_WHITE;
+	if (!stale) {
+		// Grid: export = modra, import = cervena.
+		grid_color = (inv.grid_w >= 0) ? DISPLAY_COLOR_BLUE : DISPLAY_COLOR_RED;
+	}
+
+	inverter_draw_segments(16, pv_txt, pv_color, ac_txt, ac_color);
+	inverter_draw_segments(24, grid_txt, grid_color, bat_txt, bat_color);
+#endif
+}
+
+static void display_clock_and_inverter(uint8_t hh, uint8_t mm, uint8_t ss) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+	display_prepare_frame();
+	display_renderer_clock_draw_layer(hh, mm, ss, 1);
+	inverter_draw_bottom_info();
+	display_render();
+#else
+	(void)hh;
+	(void)mm;
+	(void)ss;
+#endif
 }
 
 void mk_got_ip_cb(char *ip);
@@ -225,15 +452,23 @@ void vTaskTime_print(void *arg) {
 			}
 			//			max_7219_time_show(timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);  // ukaz hodiny
 			if (xEventGroupGetBits(xEventStatusHandle) & uxSetFlag(flag_time_first)) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+					display_clock_and_inverter((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+#else
 					if (night_quiet) {
 						display_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
 					} else {
 						display_time_t my_timenow = {.hh = (uint8_t)display_hour, .mm = timeinfo.tm_min, .ss = timeinfo.tm_sec};
 						display_full_time_show_anim(&my_timenow);
 					}
+#endif
 				xEventGroupClearBits(xEventStatusHandle, uxSetFlag(flag_time_first));
 				} else {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+					display_clock_and_inverter((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec);
+#else
 					display_time_anim_vertical((uint8_t)display_hour, timeinfo.tm_min, timeinfo.tm_sec); // ukaz hodiny
+#endif
 				}
 
 			if ((timeinfo.tm_sec == 0) && (timeinfo.tm_min % 30 == 0)) { // nacitani SNTP co 30 minut
@@ -536,6 +771,7 @@ void app_main(void) {
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
+	xTaskCreate(vTaskInverterPoll, "INVERTER_POLL", 4096, NULL, 1, NULL);
 
 	uint32_t starystatus = uxFlagStatus.Status_flags;
 	// Zvysujeme buffer kvuli delsim labelum budiku s UTF-8 diakritikou.

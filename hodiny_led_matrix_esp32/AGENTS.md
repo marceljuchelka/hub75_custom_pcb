@@ -9,7 +9,7 @@ projekt spolupracuje s projektem bridge C:\esp32\workspace\Bridge_esp_modbus_can
   `C:\esp32\workspace\Bridge_esp_modbus_canbus\bridge_esp_modbus_canbus`
 
 ## komunikace: informuj uzivatele
-- nez zmenis soubor napis duvod proc ho menis
+- pred kazdym krokem strucne popis co budes delat a proc, az pak proved zmeny
 
 ## Git: interaktivnes  uzivatelem 
 - vzdy se dotazat zda comitnout, nebo na pozadani uzivatelem

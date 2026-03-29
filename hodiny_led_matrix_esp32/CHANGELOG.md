@@ -2,6 +2,22 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-29 - `hub75_custom_pcb_zobrazeni` (Bridge data na displeji)
+
+### Zmeneno / pridano
+- Displej: spodni 2 radky zobrazuji PV/AC/GRID/BAT z bridge (`bridge.local/api/inverter`).
+- Displej: barevne odliseni hodnot (PV zelena, AC amber, GRID modra/cervena, BAT bila; stale = seda).
+- Displej: hodiny + spodni info se renderuji v jednom framu (bez blikani).
+- FW: periodicky HTTP GET na bridge + JSON parse pro zisk hodnot.
+- DISPLAY: pridane API pro absolutni vykresleni MAX fontu.
+- Build: main komponenta doplnena o `esp_http_client` a `json` zavislosti.
+- VS Code: odstranena volba `OPENOCD_USB_ADAPTER_LOCATION`.
+- AGENTS: upresnena komunikace (nejdriv popsat krok a duvod).
+
+### Proc se to menilo
+- Potreba zobrazit data menice z bridge na HUB75 a zvysit citelnost.
+- Jednorazovy render odstranuje blikani pri sekundovem prekresleni.
+
 ## 2026-03-26 - `hub75_custom_pcb` (AGENTS propojeni projektu)
 
 ### Zmeneno / pridano

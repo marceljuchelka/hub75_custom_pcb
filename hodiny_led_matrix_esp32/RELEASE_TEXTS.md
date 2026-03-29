@@ -1,5 +1,16 @@
 # Texty pro Facebook a GitHub
 
+## Bridge data na displeji
+
+### Kratky interni souhrn
+- Spodni 2 radky HUB75 zobrazuji PV/AC/GRID/BAT z bridge (`bridge.local/api/inverter`).
+- Hodnoty jsou barevne odlisene (PV/AC/GRID/BAT).
+- Hodiny + spodni info se renderuji v jednom framu (bez blikani).
+
+### Co je ted dulezite
+- Display ted umi zobrazit hlavni hodnoty menice bez scrollu.
+- Barevne odliseni zlepsuje citelnost na 64x32.
+
 ## AGENTS propojeni projektu
 
 ### Kratky interni souhrn

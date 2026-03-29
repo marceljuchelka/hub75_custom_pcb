@@ -110,10 +110,16 @@ extern void display_text_utf8_scroll_overlay(int16_t y, const char *text, uint16
 // x: pozice zleva. y: offset od spodu u HUB75, jinak odshora.
 // text: UTF-8 retezec.
 extern void display_text_utf8_max(int16_t x, int16_t y, const char *text);
+// Vykresli UTF-8 text MAX fontem (5x8) na absolutni pozici (x,y) ve viewportu.
+// x, y: absolutni souradnice (0,0 je horni levy roh viewportu).
+extern void display_text_utf8_max_abs(int16_t x, int16_t y, const char *text);
 // Vykresli UTF-8 text MAX fontem (5x8) na pozici (x,y) s barvou.
 // color: index barvy v palete.
 // Pouziti: display_text_utf8_max_color(0, 0, "Ahoj", DISPLAY_COLOR_AMBER);
 extern void display_text_utf8_max_color(int16_t x, int16_t y, const char *text, uint8_t color);
+// Vykresli UTF-8 text MAX fontem (5x8) na absolutni pozici (x,y) s barvou.
+// x, y: absolutni souradnice (0,0 je horni levy roh viewportu).
+extern void display_text_utf8_max_abs_color(int16_t x, int16_t y, const char *text, uint8_t color);
 // Roluje UTF-8 text MAX fontem (5x8) na Y (offset od spodu u HUB75).
 // y: offset od spodu u HUB75, jinak odshora.
 // incoming/stay/outgoing: casy zpozdeni v ms.

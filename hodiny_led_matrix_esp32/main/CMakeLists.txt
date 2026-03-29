@@ -5,6 +5,6 @@ idf_component_register(
     SRCS main.c         # list the source files of this component
     INCLUDE_DIRS        # optional, add here public include directories
     PRIV_INCLUDE_DIRS   # optional, add here private include directories
-    REQUIRES COMMAND COMUNICATION MK_WIFI DISPLAY MY_OTA ESP_WEB_MY MJ_HDC1080 ALARM
+    REQUIRES COMMAND COMUNICATION MK_WIFI DISPLAY MY_OTA ESP_WEB_MY MJ_HDC1080 ALARM esp_http_client json
     PRIV_REQUIRES       # optional, list the private requirements
 )
