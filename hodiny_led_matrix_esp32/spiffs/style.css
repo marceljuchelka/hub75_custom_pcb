@@ -1242,6 +1242,72 @@ input[type="text"]:focus {
   font-weight: bold;
 }
 
+.inv-help-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.inv-help-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #00ff88;
+  background: #121212;
+  color: #00ff88;
+  font-weight: 700;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+
+.inv-help-btn:hover {
+  background: #1b1b1b;
+}
+
+.inv-help-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.inv-help-modal.show {
+  display: flex;
+}
+
+.inv-help-card {
+  background: #121212;
+  border: 1px solid #00ff88;
+  border-radius: 10px;
+  padding: 16px 18px;
+  width: min(720px, 92vw);
+  box-shadow: 0 0 24px rgba(0, 255, 136, 0.12);
+}
+
+.inv-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.inv-help-close {
+  margin: 0;
+  padding: 8px 14px;
+}
+
+.inv-help-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #00ff88;
+  line-height: 1.4;
+}
+
 /* Konsistence logu ve strankach */
 .app-page .log {
   width: 100%;

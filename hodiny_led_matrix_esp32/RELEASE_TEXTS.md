@@ -33,6 +33,16 @@
 - Uzivatel jen zapina sloty, poradi je pevne.
 - Prahy barvy jdou nastavovat primo v procentech.
 
+## Menic help + minimum pixel
+
+### Kratky interni souhrn
+- Menic UI: tlacitko ? otevre help s popisem hodnot.
+- Graf: i mala nenulova hodnota sviti aspon 1px.
+
+### Co je ted dulezite
+- Uzivatel vidi rychle vyznam veličin.
+- Male hodnoty uz nevypadaji jako nula.
+
 ## Bridge data na displeji
 
 ### Kratky interni souhrn

@@ -580,6 +580,10 @@ static void inverter_draw_bottom_info(void) {
 		if (ratio < 0.0f) ratio = 0.0f;
 		if (ratio > 1.0f) ratio = 1.0f;
 		int bar_h = (int)(ratio * bar_max_h + 0.5f);
+		if (ratio > 0.0f && bar_h == 0) {
+			// I mala nenulova hodnota musi aspon slabě svitit (jinak to vypada jako nula).
+			bar_h = 1;
+		}
 		if (bar_h < 0) bar_h = 0;
 		if (bar_h > bar_max_h) bar_h = bar_max_h;
 

@@ -36,6 +36,14 @@ Vsechny vyznamne zmeny projektu.
 - Uzivatel chce jen zapinat sloty bez volby pozice.
 - Snazsi nastaveni prahu barvy podle procent z min/max.
 
+### Zmeneno / pridano (Menic help + minimum pixel)
+- Web UI: Menic ma vyskakovaci help s popisem hodnot.
+- Displej: pro nenulove hodnoty se vzdy zobrazi aspon 1px graf.
+
+### Proc se to menilo (Menic help + minimum pixel)
+- Uzivatel potrebuje rychly popis vyznamu veličin.
+- Nizke hodnoty nemaji vypadat jako nula.
+
 ## 2026-03-29 - `hub75_custom_pcb_zobrazeni` (Bridge data na displeji)
 
 ### Zmeneno / pridano

@@ -13,7 +13,10 @@
     <h2 class="ws-page-title">Nastavení měniče</h2>
 
     <div class="card">
-      <h3>Display hodnoty</h3>
+      <div class="inv-help-row">
+        <h3>Display hodnoty</h3>
+        <button class="inv-help-btn" id="inv-help-open" type="button">?</button>
+      </div>
       <p>Maximálně 8 aktivních slotů. Neaktivní sloty se nezobrazí a layout se vycentruje.</p>
       <p>Barva od/do (%) určuje přechod zelená → červená. Když hodnoty prohodíš, přechod je opačně. Prázdné = bez změny barvy.</p>
 
@@ -200,6 +203,16 @@
 
     window.addEventListener("DOMContentLoaded", async () => {
       loadHeader();
+      const helpOpen = document.getElementById("inv-help-open");
+      const helpModal = document.getElementById("inv-help-modal");
+      const helpClose = document.getElementById("inv-help-close");
+      if (helpOpen && helpModal && helpClose) {
+        helpOpen.addEventListener("click", () => helpModal.classList.add("show"));
+        helpClose.addEventListener("click", () => helpModal.classList.remove("show"));
+        helpModal.addEventListener("click", (e) => {
+          if (e.target === helpModal) helpModal.classList.remove("show");
+        });
+      }
       try {
         await loadData();
       } catch (err) {
@@ -219,5 +232,29 @@
       setInterval(refreshCurrent, 2000);
     });
   </script>
+
+  <div class="inv-help-modal" id="inv-help-modal">
+    <div class="inv-help-card">
+      <div class="inv-help-head">
+        <h3>Význam hodnot</h3>
+        <button class="inv-help-close" id="inv-help-close" type="button">Zavřít</button>
+      </div>
+      <ul class="inv-help-list">
+        <li><strong>PV výkon (W)</strong> = výkon z panelů.</li>
+        <li><strong>AC výkon (W)</strong> = výkon na AC výstupu měniče.</li>
+        <li><strong>GRID import/export (W)</strong> = kladné číslo = export do sítě, záporné = import ze sítě.</li>
+        <li><strong>Baterie SOC (%)</strong> = stav nabití baterie v procentech.</li>
+        <li><strong>Baterie výkon (W)</strong> = kladné = vybíjení, záporné = nabíjení.</li>
+        <li><strong>Energie dnes (kWh)</strong> = energie za dnešní den (od půlnoci).</li>
+        <li><strong>Energie celkem (kWh)</strong> = celková kumulovaná energie.</li>
+        <li><strong>PV napětí (V)</strong> = napětí z panelů.</li>
+        <li><strong>AC napětí (V)</strong> = napětí na AC výstupu.</li>
+        <li><strong>Frekvence (Hz)</strong> = frekvence AC výstupu.</li>
+        <li><strong>Teplota (°C)</strong> = teplota z čidla.</li>
+        <li><strong>Vlhkost (%)</strong> = vlhkost z čidla.</li>
+        <li><strong>Stav (RUN/STANDBY/FAULT)</strong> = RUN běží, STANDBY čeká, FAULT chyba.</li>
+      </ul>
+    </div>
+  </div>
 </body>
 </html>
