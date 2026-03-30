@@ -88,7 +88,7 @@
         const row = document.createElement("tr");
         row.innerHTML = `
           <td><input type="checkbox" class="inv-enabled" data-i="${i}" ${s.enabled ? "checked" : ""}></td>
-          <td><input type="text" maxlength="1" class="inv-label" data-i="${i}" value="${s.label || "X"}"></td>
+          <td><input type="text" maxlength="2" class="inv-label" data-i="${i}" value="${s.label || "X"}"></td>
           <td>
             <select class="inv-key" data-i="${i}">
               ${buildOptions(s.key)}
@@ -133,7 +133,7 @@
       const slots = [];
       for (let i = 0; i < SLOT_COUNT; i++) {
         const enabled = document.querySelector(`.inv-enabled[data-i="${i}"]`).checked ? 1 : 0;
-        const label = document.querySelector(`.inv-label[data-i="${i}"]`).value.trim().slice(0, 1) || "X";
+        const label = document.querySelector(`.inv-label[data-i="${i}"]`).value.trim().slice(0, 2) || "X";
         const key = document.querySelector(`.inv-key[data-i="${i}"]`).value;
         const min = parseFloat(document.querySelector(`.inv-min[data-i="${i}"]`).value);
         const max = parseFloat(document.querySelector(`.inv-max[data-i="${i}"]`).value);

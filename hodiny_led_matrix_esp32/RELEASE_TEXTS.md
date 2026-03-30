@@ -43,6 +43,18 @@
 - Uzivatel vidi rychle vyznam veličin.
 - Male hodnoty uz nevypadaji jako nula.
 
+## Menic 2 znaky + defaulty + ASCII + 30 kroku
+
+### Kratky interni souhrn
+- Popisky u slotu umi 2 znaky (vhodne pro B%/BW/AC/PW).
+- Defaultni nastaveni menice odpovida nejcastejsim hodnotam.
+- Tiny 3x5 font doplnen o ASCII znaky (vcetne %).
+- Graf ma 30 kroku (3 kroky na kazdy radek).
+
+### Co je ted dulezite
+- Snazsi orientace v hodnotach baterie.
+- Jemnejsi krokovani grafu je citelnejsi.
+
 ## Bridge data na displeji
 
 ### Kratky interni souhrn

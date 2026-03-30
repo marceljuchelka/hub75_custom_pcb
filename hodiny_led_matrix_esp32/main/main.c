@@ -95,7 +95,7 @@ static portMUX_TYPE s_inverter_lock = portMUX_INITIALIZER_UNLOCKED;
 
 typedef struct {
 	uint8_t enabled;
-	char label;
+	char label[3];
 	char key[16];
 	int min;
 	int max;
@@ -230,14 +230,14 @@ static void inverter_cfg_store(const inverter_display_cfg_t *in) {
 static void inverter_cfg_set_default(inverter_display_cfg_t *cfg) {
 	if (!cfg) return;
 	memset(cfg, 0, sizeof(*cfg));
-	cfg->slots[0] = (inverter_slot_t){1, 'P', "pv_p", 0, 3000, -1, -1};
-	cfg->slots[1] = (inverter_slot_t){1, 'A', "ac_p", 0, 3000, -1, -1};
-	cfg->slots[2] = (inverter_slot_t){1, 'G', "grid_p", -1000, 1000, -1, -1};
-	cfg->slots[3] = (inverter_slot_t){1, 'B', "bat_soc", 0, 100, -1, -1};
-	cfg->slots[4] = (inverter_slot_t){1, 'E', "energy_today", 0, 20, -1, -1};
-	cfg->slots[5] = (inverter_slot_t){1, 'T', "temp", 0, 50, -1, -1};
-	cfg->slots[6] = (inverter_slot_t){0, 'H', "hum", 0, 100, -1, -1};
-	cfg->slots[7] = (inverter_slot_t){0, 'S', "status", 0, 5, -1, -1};
+	cfg->slots[0] = (inverter_slot_t){1, "PW", "pv_p", 0, 3000, 80, 20};
+	cfg->slots[1] = (inverter_slot_t){1, "AC", "ac_p", 0, 3000, 20, 80};
+	cfg->slots[2] = (inverter_slot_t){1, "BW", "bat_p", 0, 1300, 0, 90};
+	cfg->slots[3] = (inverter_slot_t){1, "B%", "bat_soc", 0, 100, 80, 20};
+	cfg->slots[4] = (inverter_slot_t){1, "ET", "energy_today", 0, 20, -1, -1};
+	cfg->slots[5] = (inverter_slot_t){0, "T", "temp", 0, 50, -1, -1};
+	cfg->slots[6] = (inverter_slot_t){0, "H", "hum", 0, 100, -1, -1};
+	cfg->slots[7] = (inverter_slot_t){1, "ST", "status", 0, 5, -1, -1};
 }
 
 static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
@@ -307,9 +307,18 @@ static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
 		else if (cJSON_IsNumber(en)) s->enabled = en->valueint ? 1 : 0;
 
 		if (cJSON_IsString(label) && label->valuestring && label->valuestring[0]) {
-			char c = label->valuestring[0];
-			if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
-			if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) s->label = c;
+			int out_len = 0;
+			for (int j = 0; label->valuestring[j] && out_len < 2; j++) {
+				char c = label->valuestring[j];
+				if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+				if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '%') {
+					s->label[out_len++] = c;
+				}
+			}
+			s->label[out_len] = '\0';
+			if (out_len == 0) {
+				snprintf(s->label, sizeof(s->label), "X");
+			}
 		}
 		if (cJSON_IsString(key) && key->valuestring) {
 			snprintf(s->key, sizeof(s->key), "%s", key->valuestring);
@@ -579,13 +588,14 @@ static void inverter_draw_bottom_info(void) {
 		float ratio = (float)(value - vmin) / (float)(vmax - vmin);
 		if (ratio < 0.0f) ratio = 0.0f;
 		if (ratio > 1.0f) ratio = 1.0f;
-		int bar_h = (int)(ratio * bar_max_h + 0.5f);
-		if (ratio > 0.0f && bar_h == 0) {
+		int steps_max = bar_max_h * 3;
+		int steps = (int)(ratio * steps_max + 0.5f);
+		if (ratio > 0.0f && steps == 0) {
 			// I mala nenulova hodnota musi aspon slabě svitit (jinak to vypada jako nula).
-			bar_h = 1;
+			steps = 1;
 		}
-		if (bar_h < 0) bar_h = 0;
-		if (bar_h > bar_max_h) bar_h = bar_max_h;
+		if (steps < 0) steps = 0;
+		if (steps > steps_max) steps = steps_max;
 
 		uint8_t color = DISPLAY_COLOR_WHITE;
 		if (strcmp(s->key, "pv_p") == 0) color = DISPLAY_COLOR_GREEN;
@@ -626,17 +636,35 @@ static void inverter_draw_bottom_info(void) {
 				}
 			}
 		} else {
-			for (int h = 0; h < bar_h; h++) {
+			int full_rows = steps / 3;
+			int rem = steps % 3;
+			for (int h = 0; h < bar_max_h; h++) {
+				int level = 0;
+				if (h < full_rows) level = 3;
+				else if (h == full_rows) level = rem;
+				else level = 0;
+
+				if (level <= 0) continue;
 				int y = bar_bottom - h;
-				display_pixel(bar_x, y, color);
-				display_pixel(bar_x + 1, y, color);
-				display_pixel(bar_x + 2, y, color);
+				if (level == 1) {
+					display_pixel(bar_x + 1, y, color);
+				} else if (level == 2) {
+					display_pixel(bar_x, y, color);
+					display_pixel(bar_x + 1, y, color);
+				} else {
+					display_pixel(bar_x, y, color);
+					display_pixel(bar_x + 1, y, color);
+					display_pixel(bar_x + 2, y, color);
+				}
 			}
 		}
 
-		char label_str[2] = {s->label ? s->label : 'X', '\0'};
-		int letter_x = slot_x + (slot_w - 3) / 2;
-		display_text_tiny3x5_abs_color(letter_x, letter_y, label_str, color);
+		const char *label_ptr = (s->label[0] != '\0') ? s->label : "X";
+		int label_len = (int)strlen(label_ptr);
+		if (label_len > 2) label_len = 2;
+		int label_w = (label_len == 2) ? 7 : 3;
+		int letter_x = slot_x + (slot_w - label_w) / 2;
+		display_text_tiny3x5_abs_color(letter_x, letter_y, label_ptr, color);
 
 		slot_idx++;
 		if (slot_idx >= enabled_count) break;

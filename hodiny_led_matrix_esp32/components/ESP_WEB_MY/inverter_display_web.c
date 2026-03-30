@@ -1,4 +1,4 @@
-#include "inverter_display_web.h"
+﻿#include "inverter_display_web.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -20,14 +20,14 @@ static const char *TAG = "INVERTER_DISPLAY";
 static const char *s_default_json =
     "{"
     "\"slots\":["
-    "{\"enabled\":1,\"label\":\"P\",\"key\":\"pv_p\",\"min\":0,\"max\":3000,\"color_from\":-1,\"color_to\":-1},"
-    "{\"enabled\":1,\"label\":\"A\",\"key\":\"ac_p\",\"min\":0,\"max\":3000,\"color_from\":-1,\"color_to\":-1},"
-    "{\"enabled\":1,\"label\":\"G\",\"key\":\"grid_p\",\"min\":-1000,\"max\":1000,\"color_from\":-1,\"color_to\":-1},"
-    "{\"enabled\":1,\"label\":\"B\",\"key\":\"bat_soc\",\"min\":0,\"max\":100,\"color_from\":-1,\"color_to\":-1},"
-    "{\"enabled\":1,\"label\":\"E\",\"key\":\"energy_today\",\"min\":0,\"max\":20,\"color_from\":-1,\"color_to\":-1},"
-    "{\"enabled\":1,\"label\":\"T\",\"key\":\"temp\",\"min\":0,\"max\":50,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":1,\"label\":\"PW\",\"key\":\"pv_p\",\"min\":0,\"max\":3000,\"color_from\":80,\"color_to\":20},"
+    "{\"enabled\":1,\"label\":\"AC\",\"key\":\"ac_p\",\"min\":0,\"max\":3000,\"color_from\":20,\"color_to\":80},"
+    "{\"enabled\":1,\"label\":\"BW\",\"key\":\"bat_p\",\"min\":0,\"max\":1300,\"color_from\":0,\"color_to\":90},"
+    "{\"enabled\":1,\"label\":\"B%\",\"key\":\"bat_soc\",\"min\":0,\"max\":100,\"color_from\":80,\"color_to\":20},"
+    "{\"enabled\":1,\"label\":\"ET\",\"key\":\"energy_today\",\"min\":0,\"max\":20,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":0,\"label\":\"T\",\"key\":\"temp\",\"min\":0,\"max\":50,\"color_from\":-1,\"color_to\":-1},"
     "{\"enabled\":0,\"label\":\"H\",\"key\":\"hum\",\"min\":0,\"max\":100,\"color_from\":-1,\"color_to\":-1},"
-    "{\"enabled\":0,\"label\":\"S\",\"key\":\"status\",\"min\":0,\"max\":5,\"color_from\":-1,\"color_to\":-1}"
+    "{\"enabled\":1,\"label\":\"ST\",\"key\":\"status\",\"min\":0,\"max\":5,\"color_from\":-1,\"color_to\":-1}"
     "]"
     "}";
 
@@ -75,15 +75,28 @@ static char *inverter_display_read_file(void) {
 }
 
 static bool is_label_char(char c) {
-    return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '%';
 }
 
-static char normalize_label(const char *s) {
-    if (!s || !s[0]) return 'X';
-    char c = s[0];
-    if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
-    if (!is_label_char(c)) return 'X';
-    return c;
+static void normalize_label(const char *s, char out[3]) {
+    if (!out) return;
+    out[0] = 'X';
+    out[1] = '\0';
+    out[2] = '\0';
+    if (!s || !s[0]) return;
+
+    int out_len = 0;
+    for (int i = 0; s[i] && out_len < 2; i++) {
+        char c = s[i];
+        if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+        if (!is_label_char(c)) continue;
+        out[out_len++] = c;
+    }
+    out[out_len] = '\0';
+    if (out_len == 0) {
+        out[0] = 'X';
+        out[1] = '\0';
+    }
 }
 
 static bool json_get_int(cJSON *obj, const char *key, int *out) {
@@ -202,8 +215,8 @@ static esp_err_t inverter_display_post_handler(httpd_req_t *req) {
             vmax = tmp;
         }
 
-        char label = normalize_label(label_in);
-        char label_str[2] = {label, '\0'};
+        char label_str[3];
+        normalize_label(label_in, label_str);
 
         cJSON *out = cJSON_CreateObject();
         cJSON_AddBoolToObject(out, "enabled", enabled ? 1 : 0);
@@ -286,3 +299,4 @@ void register_inverter_display_handlers(httpd_handle_t server) {
     register_api(server, "/inverter/display", HTTP_POST, inverter_display_post_handler);
     register_api(server, "/inverter/current", HTTP_GET, inverter_current_get_handler);
 }
+
