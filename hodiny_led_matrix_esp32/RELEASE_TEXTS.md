@@ -1,5 +1,16 @@
 # Texty pro Facebook a GitHub
 
+## UI Menic + intervaly scrollu
+
+### Kratky interni souhrn
+- V hlavicce je nove tlacitko `Měnič` + placeholder stranka `inverter_settings.html`.
+- Navigace ma 6 sloupcu na desktopu, aby se tlacitka vešla do jednoho radku.
+- Svatky a teplota/vlhkost se zobrazuji jen kazdych 5 minut.
+
+### Co je ted dulezite
+- Menu je pripravene pro budouci nastaveni menice.
+- Scrolly neotravují prilis casto.
+
 ## Bridge data na displeji
 
 ### Kratky interni souhrn

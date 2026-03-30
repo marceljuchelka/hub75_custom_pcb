@@ -123,6 +123,11 @@ window.alarms = function () {
   window.navigate("alarm.html");
 };
 
+//spusteni stranky nastaveni menice
+window.inverter_settings = function () {
+  window.navigate("inverter_settings.html");
+};
+
 window.goHome = function () {
   window.navigate("index.html");
 };

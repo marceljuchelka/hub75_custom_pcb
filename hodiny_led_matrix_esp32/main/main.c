@@ -491,7 +491,7 @@ void vTaskTime_print(void *arg) {
 			}
 
 			/* poslani datumu na displej v 10 sekunde   */
-			if (!night_quiet && timeinfo.tm_sec == 10) { // ukaz datum
+			if (!night_quiet && timeinfo.tm_sec == 10 && (timeinfo.tm_min % 5 == 0)) { // ukaz datum kazdych 5 minut
 				//				if (timeinfo.tm_hour >= 6 && timeinfo.tm_hour < 22) {}						//v noci neukazovat
 
 					events_refresh_today();
@@ -535,7 +535,7 @@ void vTaskTime_print(void *arg) {
 			}
 			
 			/* poslani teploty a vlhkosti na displej v 30 sekunde   */
-			if (!night_quiet && timeinfo.tm_sec == 30) { // ukaz teplotu a vlhkost
+			if (!night_quiet && timeinfo.tm_sec == 30 && (timeinfo.tm_min % 5 == 0)) { // ukaz teplotu a vlhkost kazdych 5 minut
 				float temp = 0, hum = 0;
 				float static last_hum = 0;
 

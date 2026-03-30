@@ -2,6 +2,19 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-03-30 - `hub75_custom_pcb_zobrazeni` (UI Menic + intervaly scrollu)
+
+### Zmeneno / pridano
+- UI: v hlavicce je nove tlacitko `Měnič` (odkaz na stranku nastaveni).
+- UI: pridana stranka `inverter_settings.html` (placeholder pro budoucni nastaveni).
+- UI: navigace ma 6 sloupcu na desktopu, aby tlacitko `Měnič` zustalo v prvnim radku.
+- UI: pridana navigace `inverter_settings()` v `script.js`.
+- Display: svatek a teplota/vlhkost se zobrazji jen kazdych 5 minut.
+
+### Proc se to menilo
+- Potreba mit rychly vstup do budoucich nastaveni menice.
+- Snizeni frekvence scrollu, aby neprehlusoval zobrazeni hodnot.
+
 ## 2026-03-29 - `hub75_custom_pcb_zobrazeni` (Bridge data na displeji)
 
 ### Zmeneno / pridano
