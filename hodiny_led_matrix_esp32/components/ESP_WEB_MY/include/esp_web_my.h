@@ -14,6 +14,7 @@
 #include "system_web.h"
 #include "watch_setting.h"
 #include "alarm_web.h"
+#include "inverter_display_web.h"
 
 
 // typ ukazatele na puvodni handler

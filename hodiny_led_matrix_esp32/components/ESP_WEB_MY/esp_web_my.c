@@ -107,6 +107,7 @@ void web_server_start(void) {
 			register_watch_setting_handlers(server);
 			register_events_web_handlers(server);
 			register_alarm_web_handlers(server);
+			register_inverter_display_handlers(server);
 			register_spiffs_handlers(server); // registruje spiffs editor - musi byt vzdy posledni
 		ESP_LOGI(TAG, "HTTP server started");
 

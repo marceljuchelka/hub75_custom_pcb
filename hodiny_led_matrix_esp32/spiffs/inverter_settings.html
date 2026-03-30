@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="cs">
 <head>
   <meta charset="UTF-8" />
@@ -14,14 +14,192 @@
 
     <div class="card">
       <h3>Display hodnoty</h3>
-      <p>TODO: tady bude výběr hodnot a škál pro grafy.</p>
+      <p>Maximálně 8 aktivních slotů. Neaktivní sloty se nezobrazí a layout se vycentruje.</p>
+
+      <div class="table-wrap">
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th>Aktivní</th>
+              <th>Slot</th>
+              <th>Písmeno</th>
+              <th>Hodnota</th>
+              <th>Min</th>
+              <th>Max</th>
+              <th>Aktuální</th>
+            </tr>
+          </thead>
+          <tbody id="inv-slots"></tbody>
+        </table>
+      </div>
+
+      <div class="ws-btn-row">
+        <button class="ws-btn" id="inv-save">Uložit</button>
+        <span id="inv-status" class="ws-hint"></span>
+      </div>
     </div>
   </div>
 
   <script src="script.js"></script>
   <script>
-    window.addEventListener("DOMContentLoaded", () => {
+    const SLOT_COUNT = 8;
+    const MAX_ENABLED = 8;
+    const OPTIONS = [
+      { key: "pv_p", label: "PV výkon (W)" },
+      { key: "ac_p", label: "AC výkon (W)" },
+      { key: "grid_p", label: "GRID import/export (W)" },
+      { key: "bat_soc", label: "Baterie SOC (%)" },
+      { key: "bat_p", label: "Baterie výkon (W)" },
+      { key: "energy_today", label: "Energie dnes (kWh)" },
+      { key: "energy_total", label: "Energie celkem (kWh)" },
+      { key: "pv_v", label: "PV napětí (V)" },
+      { key: "ac_v", label: "AC napětí (V)" },
+      { key: "ac_f", label: "Frekvence (Hz)" },
+      { key: "temp", label: "Teplota (°C)" },
+      { key: "hum", label: "Vlhkost (%)" },
+      { key: "status", label: "Stav (RUN/STANDBY/FAULT)" }
+    ];
+
+    function getEnabledCount() {
+      return Array.from(document.querySelectorAll(".inv-enabled"))
+        .filter(ch => ch.checked).length;
+    }
+
+    function buildOptions(selected) {
+      return OPTIONS.map(o => {
+        const sel = o.key === selected ? "selected" : "";
+        return `<option value="${o.key}" ${sel}>${o.label}</option>`;
+      }).join("");
+    }
+
+    function renderSlots(slots) {
+      const body = document.getElementById("inv-slots");
+      body.innerHTML = "";
+
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const s = slots[i] || { enabled: 0, label: "X", key: "pv_p", min: 0, max: 100 };
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td><input type="checkbox" class="inv-enabled" data-i="${i}" ${s.enabled ? "checked" : ""}></td>
+          <td>${i + 1}</td>
+          <td><input type="text" maxlength="1" class="inv-label" data-i="${i}" value="${s.label || "X"}"></td>
+          <td>
+            <select class="inv-key" data-i="${i}">
+              ${buildOptions(s.key)}
+            </select>
+          </td>
+          <td><input type="number" class="inv-min" data-i="${i}" value="${s.min ?? 0}"></td>
+          <td><input type="number" class="inv-max" data-i="${i}" value="${s.max ?? 100}"></td>
+          <td><span class="inv-current" data-i="${i}">—</span></td>
+        `;
+        body.appendChild(row);
+      }
+
+      document.querySelectorAll(".inv-enabled").forEach(ch => {
+        ch.addEventListener("change", () => {
+          if (getEnabledCount() > MAX_ENABLED) {
+            ch.checked = false;
+            setStatus(`Maximálně ${MAX_ENABLED} aktivních slotů.`, true);
+          } else {
+            setStatus("");
+          }
+        });
+      });
+    }
+
+    function setStatus(msg, isError = false) {
+      const el = document.getElementById("inv-status");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.style.color = isError ? "#ff6b6b" : "";
+    }
+
+    async function loadData() {
+      const res = await fetch(api("/inverter/display"));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderSlots(data.slots || []);
+    }
+
+    function collectData() {
+      const slots = [];
+      for (let i = 0; i < SLOT_COUNT; i++) {
+        const enabled = document.querySelector(`.inv-enabled[data-i="${i}"]`).checked ? 1 : 0;
+        const label = document.querySelector(`.inv-label[data-i="${i}"]`).value.trim().slice(0, 1) || "X";
+        const key = document.querySelector(`.inv-key[data-i="${i}"]`).value;
+        const min = parseFloat(document.querySelector(`.inv-min[data-i="${i}"]`).value);
+        const max = parseFloat(document.querySelector(`.inv-max[data-i="${i}"]`).value);
+        slots.push({ enabled, label, key, min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) ? max : 1 });
+      }
+      return { slots };
+    }
+
+    async function saveData() {
+      if (getEnabledCount() > MAX_ENABLED) {
+        setStatus(`Maximálně ${MAX_ENABLED} aktivních slotů.`, true);
+        return;
+      }
+      const payload = collectData();
+      const res = await fetch(api("/inverter/display"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || `HTTP ${res.status}`);
+      }
+      setStatus("Uloženo.");
+    }
+
+    function formatCurrentValue(key, data) {
+      if (!data || data.stale || !data.valid) return "—";
+      switch (key) {
+        case "grid_p": {
+          const v = Number(data.grid_p || 0);
+          return v > 0 ? `+${v}` : `${v}`;
+        }
+        case "status": return data.status_text || "OFF";
+        default: {
+          const v = data[key];
+          if (v === undefined || v === null) return "—";
+          return String(v);
+        }
+      }
+    }
+
+    async function refreshCurrent() {
+      try {
+        const res = await fetch(api("/inverter/current"));
+        if (!res.ok) return;
+        const data = await res.json();
+        for (let i = 0; i < SLOT_COUNT; i++) {
+          const key = document.querySelector(`.inv-key[data-i="${i}"]`).value;
+          const el = document.querySelector(`.inv-current[data-i="${i}"]`);
+          if (el) el.textContent = formatCurrentValue(key, data);
+        }
+      } catch {}
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
       loadHeader();
+      try {
+        await loadData();
+      } catch (err) {
+        setStatus("Chyba načtení nastavení.", true);
+        renderSlots([]);
+      }
+
+      document.getElementById("inv-save").addEventListener("click", async () => {
+        try {
+          await saveData();
+        } catch (err) {
+          setStatus("Chyba uložení.", true);
+        }
+      });
+
+      refreshCurrent();
+      setInterval(refreshCurrent, 2000);
     });
   </script>
 </body>

@@ -1,15 +1,27 @@
-# Texty pro Facebook a GitHub
+﻿# Texty pro Facebook a GitHub
 
 ## UI Menic + intervaly scrollu
 
 ### Kratky interni souhrn
-- V hlavicce je nove tlacitko `Měnič` + placeholder stranka `inverter_settings.html`.
-- Navigace ma 6 sloupcu na desktopu, aby se tlacitka vešla do jednoho radku.
+- V hlavicce je nove tlacitko `MÄ›niÄŤ` + placeholder stranka `inverter_settings.html`.
+- Navigace ma 6 sloupcu na desktopu, aby se tlacitka veĹˇla do jednoho radku.
 - Svatky a teplota/vlhkost se zobrazuji jen kazdych 5 minut.
 
 ### Co je ted dulezite
 - Menu je pripravene pro budouci nastaveni menice.
-- Scrolly neotravují prilis casto.
+- Scrolly neotravujĂ­ prilis casto.
+
+## Menic graf + nastaveni
+
+### Kratky interni souhrn
+- Menic ma stranku s konfiguraci 8 slotu a limitem 8 aktivnich.
+- Web API: `/inverter/display` (ulozeni nastaveni) + `/inverter/current` (aktualni hodnoty).
+- Displej vykresluje 3px siroke grafy s vyskou 10px a mezerou 1px nad pismeny.
+- Tiny 3x5 font je doplnen o pismena A-Z.
+
+### Co je ted dulezite
+- Uzivatel si nastavi, co se ma ukazovat a v jakem rozsahu.
+- 8 sloupcu se vejde na sirku 64px a zustava citelnost.
 
 ## Bridge data na displeji
 
@@ -67,7 +79,7 @@
 ## HUB75 - cas + scroll svatek/teplota
 
 ### Kratky interni souhrn
-- Scroll svatku/eventu a teploty/vlhkosti bezi dole, hodiny zustavaji nahoře.
+- Scroll svatku/eventu a teploty/vlhkosti bezi dole, hodiny zustavaji nahoĹ™e.
 - Pridan overlay scroll s callbackem pro hodiny a staticky layer renderer.
 - Y svatku je definice `DISPLAY_SVATEK_Y_OFFSET`.
 
@@ -81,7 +93,7 @@
 - Defaultni `ambient_offset` je 5.
 
 ### Co je ted dulezite
-- Lepší pozice hodin a viditelnost pri nizkem okolnim svetle bez rucniho nastavovani.
+- LepĹˇĂ­ pozice hodin a viditelnost pri nizkem okolnim svetle bez rucniho nastavovani.
 
 ## HUB75 - blend animace + blikani dvojtecek
 

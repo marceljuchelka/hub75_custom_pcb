@@ -65,6 +65,28 @@ extern EventGroupHandle_t xEventStatusHandle;			//promenna	handleru status event
 extern REGISTRY_T	registry;
 extern TaskHandle_t sc_line_task;
 
+// Snapshot hodnot z bridge pro webove zobrazeni.
+typedef struct {
+    uint8_t valid;
+    uint8_t stale;
+    int pv_p;
+    int ac_p;
+    int grid_p;
+    int bat_soc;
+    int bat_p;
+    int energy_today;
+    int energy_total;
+    int pv_v;
+    int pv_i;
+    int ac_v;
+    int ac_i;
+    int ac_f;
+    int status_code;
+} inverter_snapshot_t;
+
+// Vrati aktualni hodnoty z bridge (false = neni platne nebo je to stare).
+bool inverter_get_current_snapshot(inverter_snapshot_t *out);
+
 typedef struct{
 	char device_name[9];
 	char device_key[65];

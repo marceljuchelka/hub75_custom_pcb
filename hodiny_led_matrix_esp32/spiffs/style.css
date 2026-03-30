@@ -1,4 +1,4 @@
-/* Globální nastavení pro celou stránku */
+﻿/* Globalni nastaveni pro celou stranku */
 body {
     background-color: #121212;
     color: #00ff88;
@@ -1209,6 +1209,37 @@ input[type="text"]:focus {
 .site-nav button {
   width: 100%;
   margin: 0;
+}
+
+/* Menic nastaveni */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+.inv-table th,
+.inv-table td {
+  border: 1px solid #00ff88;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.inv-table input,
+.inv-table select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.inv-current {
+  display: inline-block;
+  min-width: 3.5ch;
+  font-weight: bold;
 }
 
 /* Konsistence logu ve strankach */

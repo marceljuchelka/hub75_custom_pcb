@@ -1,19 +1,31 @@
-# Changelog
+﻿# Changelog
 
 Vsechny vyznamne zmeny projektu.
 
 ## 2026-03-30 - `hub75_custom_pcb_zobrazeni` (UI Menic + intervaly scrollu)
 
 ### Zmeneno / pridano
-- UI: v hlavicce je nove tlacitko `Měnič` (odkaz na stranku nastaveni).
+- UI: v hlavicce je nove tlacitko `MÄ›niÄŤ` (odkaz na stranku nastaveni).
 - UI: pridana stranka `inverter_settings.html` (placeholder pro budoucni nastaveni).
-- UI: navigace ma 6 sloupcu na desktopu, aby tlacitko `Měnič` zustalo v prvnim radku.
+- UI: navigace ma 6 sloupcu na desktopu, aby tlacitko `MÄ›niÄŤ` zustalo v prvnim radku.
 - UI: pridana navigace `inverter_settings()` v `script.js`.
 - Display: svatek a teplota/vlhkost se zobrazji jen kazdych 5 minut.
 
 ### Proc se to menilo
 - Potreba mit rychly vstup do budoucich nastaveni menice.
 - Snizeni frekvence scrollu, aby neprehlusoval zobrazeni hodnot.
+
+### Zmeneno / pridano (Menic graf + nastaveni)
+- Web UI: stranka Menic ma tabulku se sloty (8), limitem aktivnich (8) a sloupcem "Aktualni".
+- Web: API `/inverter/display` uklada nastaveni slotu do SPIFFS a validuje limit.
+- Web: API `/inverter/current` vraci aktualni snapshot hodnot pro UI.
+- Displej: spodni radek renderuje grafy s 10px vyskou a 3px sirou sloupku.
+- Displej: mezi grafem a pismeny je 1px mezera.
+- Display font: tiny 3x5 doplnen o pismena A-Z.
+
+### Proc se to menilo (Menic graf + nastaveni)
+- Uzivatel chce mit volbu, ktere hodnoty se zobrazuji a jaky maji rozsah.
+- Grafy a pismena musi byt citelne pri 8 sloupcich na sirku 64px.
 
 ## 2026-03-29 - `hub75_custom_pcb_zobrazeni` (Bridge data na displeji)
 
@@ -92,7 +104,7 @@ Vsechny vyznamne zmeny projektu.
 - Defaultni `ambient_offset` nastaven na 5.
 
 ### Proc se to menilo
-- Lepší vertikalni pozice hodin a viditelnost v noci bez rucniho nastavovani.
+- LepĹˇĂ­ vertikalni pozice hodin a viditelnost v noci bez rucniho nastavovani.
 
 ## 2026-03-24 - `hub75_custom_pcb` (HUB75 blend animace + blikani dvojtecek)
 
@@ -363,7 +375,7 @@ Vsechny vyznamne zmeny projektu.
 - Do `DISPLAY` vrstvy byl napojen novy scroll font `fixedisk 9x12`:
   - zdrojovy AVR export je ulozeny jako `scroll_font_fixedisk_9x12.c`
   - pro build je vytvorena cista ESP-IDF kopie `scroll_font_fixedisk_9x12_idf.c`
-  - hlavicka `scroll_font_fixedisk_9x12.h` zavadí explicitni pojmenovani `FIXEDISK`
+  - hlavicka `scroll_font_fixedisk_9x12.h` zavadĂ­ explicitni pojmenovani `FIXEDISK`
 - Budikovy banner byl prepojen na UTF-8 scroll (`display_text_utf8_scroll()`), aby slo realne testovat novy font i CZ text v rezimu budiku.
 - Pri webovem testu melodie se na panelu zobrazi `BUDIK TEST`, aby slo render budiku ladit i bez cekani na realne zazvoneni.
 
@@ -462,7 +474,7 @@ Vsechny vyznamne zmeny projektu.
 - HUB75 S3 parallel: pridany double buffer (swap v `display_render()`), aby se zmensilo tearing pri animacich/rolovani.
 
 ### Poznamka ke konfiguraci
-- Aktualni `sdkconfig.defaults` pro tuto vetev pocita s otocenim o 180° (`FLIP_X=y` + `FLIP_Y=y`), protoze panel je fyzicky otoceny.
+- Aktualni `sdkconfig.defaults` pro tuto vetev pocita s otocenim o 180Â° (`FLIP_X=y` + `FLIP_Y=y`), protoze panel je fyzicky otoceny.
 - Debug marker je urceny jen pro kalibraci; pred releasem ho doporucuju vypnout.
 - Default pro HUB75 S3 je ted `ROWSCAN_DMA` + `ROW_HOLD_US=80`. Duvod: `FULLSTREAM` (LAT/OE v datovem streamu) muze na nekterych panelech delat cervene linky (typicky radek 1 a 17) kvuli tomu, ze behem OE=0 stale bezi CLK pulzy.
 

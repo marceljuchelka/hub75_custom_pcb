@@ -68,6 +68,9 @@ uint16_t wifi_error_counter;
 #define INVERTER_URL "http://bridge.local/api/inverter"
 #define INVERTER_POLL_MS 5000
 #define INVERTER_STALE_US (20000000)
+#define INVERTER_DISPLAY_FILE "/spiffs/inverter_display.json"
+#define INVERTER_SLOTS_MAX 8
+#define INVERTER_ACTIVE_MAX 8
 
 typedef struct {
 	bool valid;
@@ -75,11 +78,36 @@ typedef struct {
 	int ac_w;
 	int grid_w;
 	int bat_soc;
+	int bat_w;
+	int pv_v;
+	int pv_i;
+	int ac_v;
+	int ac_i;
+	int ac_f;
+	int energy_today;
+	int energy_total;
+	int status_code;
 	int64_t last_update_us;
 } inverter_data_t;
 
 static inverter_data_t s_inverter = {0};
 static portMUX_TYPE s_inverter_lock = portMUX_INITIALIZER_UNLOCKED;
+
+typedef struct {
+	uint8_t enabled;
+	char label;
+	char key[16];
+	int min;
+	int max;
+} inverter_slot_t;
+
+typedef struct {
+	inverter_slot_t slots[INVERTER_SLOTS_MAX];
+	int64_t last_load_us;
+} inverter_display_cfg_t;
+
+static inverter_display_cfg_t s_inverter_cfg = {0};
+static portMUX_TYPE s_inverter_cfg_lock = portMUX_INITIALIZER_UNLOCKED;
 
 /* natazeni cisla verze z CmakeList.txt */
 const char *fw_version_get(void)
@@ -156,6 +184,160 @@ static void inverter_store(const inverter_data_t *in) {
 	taskEXIT_CRITICAL(&s_inverter_lock);
 }
 
+bool inverter_get_current_snapshot(inverter_snapshot_t *out) {
+	if (!out) return false;
+	inverter_data_t inv = inverter_get_copy();
+	int64_t now_us = esp_timer_get_time();
+	bool stale = (!inv.valid) || ((now_us - inv.last_update_us) > INVERTER_STALE_US);
+
+	memset(out, 0, sizeof(*out));
+	out->valid = inv.valid ? 1 : 0;
+	out->stale = stale ? 1 : 0;
+	out->pv_p = inv.pv_w;
+	out->ac_p = inv.ac_w;
+	out->grid_p = inv.grid_w;
+	out->bat_soc = inv.bat_soc;
+	out->bat_p = inv.bat_w;
+	out->energy_today = inv.energy_today;
+	out->energy_total = inv.energy_total;
+	out->pv_v = inv.pv_v;
+	out->pv_i = inv.pv_i;
+	out->ac_v = inv.ac_v;
+	out->ac_i = inv.ac_i;
+	out->ac_f = inv.ac_f;
+	out->status_code = inv.status_code;
+
+	return (out->valid && !out->stale);
+}
+
+static inverter_display_cfg_t inverter_cfg_get_copy(void) {
+	inverter_display_cfg_t out;
+	taskENTER_CRITICAL(&s_inverter_cfg_lock);
+	out = s_inverter_cfg;
+	taskEXIT_CRITICAL(&s_inverter_cfg_lock);
+	return out;
+}
+
+static void inverter_cfg_store(const inverter_display_cfg_t *in) {
+	if (!in) return;
+	taskENTER_CRITICAL(&s_inverter_cfg_lock);
+	s_inverter_cfg = *in;
+	taskEXIT_CRITICAL(&s_inverter_cfg_lock);
+}
+
+static void inverter_cfg_set_default(inverter_display_cfg_t *cfg) {
+	if (!cfg) return;
+	memset(cfg, 0, sizeof(*cfg));
+	cfg->slots[0] = (inverter_slot_t){1, 'P', "pv_p", 0, 3000};
+	cfg->slots[1] = (inverter_slot_t){1, 'A', "ac_p", 0, 3000};
+	cfg->slots[2] = (inverter_slot_t){1, 'G', "grid_p", -1000, 1000};
+	cfg->slots[3] = (inverter_slot_t){1, 'B', "bat_soc", 0, 100};
+	cfg->slots[4] = (inverter_slot_t){1, 'E', "energy_today", 0, 20};
+	cfg->slots[5] = (inverter_slot_t){1, 'T', "temp", 0, 50};
+	cfg->slots[6] = (inverter_slot_t){0, 'H', "hum", 0, 100};
+	cfg->slots[7] = (inverter_slot_t){0, 'S', "status", 0, 5};
+}
+
+static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
+	if (!cfg) return false;
+	FILE *f = fopen(INVERTER_DISPLAY_FILE, "r");
+	if (!f) {
+		inverter_cfg_set_default(cfg);
+		return false;
+	}
+	fseek(f, 0, SEEK_END);
+	long len = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (len <= 0 || len > 4096) {
+		fclose(f);
+		inverter_cfg_set_default(cfg);
+		return false;
+	}
+	char *buf = (char *)calloc((size_t)len + 1, 1);
+	if (!buf) {
+		fclose(f);
+		inverter_cfg_set_default(cfg);
+		return false;
+	}
+	size_t r = fread(buf, 1, (size_t)len, f);
+	fclose(f);
+	if (r != (size_t)len) {
+		free(buf);
+		inverter_cfg_set_default(cfg);
+		return false;
+	}
+	buf[len] = '\0';
+
+	cJSON *root = cJSON_Parse(buf);
+	free(buf);
+	if (!root || !cJSON_IsObject(root)) {
+		if (root) cJSON_Delete(root);
+		inverter_cfg_set_default(cfg);
+		return false;
+	}
+
+	cJSON *slots = cJSON_GetObjectItem(root, "slots");
+	if (!cJSON_IsArray(slots)) {
+		cJSON_Delete(root);
+		inverter_cfg_set_default(cfg);
+		return false;
+	}
+
+	inverter_cfg_set_default(cfg);
+	int count = cJSON_GetArraySize(slots);
+	if (count > INVERTER_SLOTS_MAX) count = INVERTER_SLOTS_MAX;
+	int enabled_count = 0;
+
+	for (int i = 0; i < count; i++) {
+		cJSON *it = cJSON_GetArrayItem(slots, i);
+		if (!cJSON_IsObject(it)) continue;
+
+		cJSON *en = cJSON_GetObjectItem(it, "enabled");
+		cJSON *label = cJSON_GetObjectItem(it, "label");
+		cJSON *key = cJSON_GetObjectItem(it, "key");
+		cJSON *vmin = cJSON_GetObjectItem(it, "min");
+		cJSON *vmax = cJSON_GetObjectItem(it, "max");
+
+		inverter_slot_t *s = &cfg->slots[i];
+		if (cJSON_IsBool(en)) s->enabled = cJSON_IsTrue(en) ? 1 : 0;
+		else if (cJSON_IsNumber(en)) s->enabled = en->valueint ? 1 : 0;
+
+		if (cJSON_IsString(label) && label->valuestring && label->valuestring[0]) {
+			char c = label->valuestring[0];
+			if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+			if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) s->label = c;
+		}
+		if (cJSON_IsString(key) && key->valuestring) {
+			snprintf(s->key, sizeof(s->key), "%s", key->valuestring);
+		}
+		if (cJSON_IsNumber(vmin)) s->min = (int)vmin->valuedouble;
+		if (cJSON_IsNumber(vmax)) s->max = (int)vmax->valuedouble;
+		if (s->max == s->min) s->max = s->min + 1;
+		if (s->max < s->min) {
+			int tmp = s->min;
+			s->min = s->max;
+			s->max = tmp;
+		}
+		if (s->enabled) enabled_count++;
+	}
+
+	if (enabled_count > INVERTER_ACTIVE_MAX) {
+		// Omez aktivni sloty podle poradi.
+		int left = INVERTER_ACTIVE_MAX;
+		for (int i = 0; i < INVERTER_SLOTS_MAX; i++) {
+			if (!cfg->slots[i].enabled) continue;
+			if (left > 0) {
+				left--;
+			} else {
+				cfg->slots[i].enabled = 0;
+			}
+		}
+	}
+
+	cJSON_Delete(root);
+	return true;
+}
+
 static bool inverter_parse_json(const char *json, inverter_data_t *out) {
 	if (!json || !out) return false;
 
@@ -169,16 +351,26 @@ static bool inverter_parse_json(const char *json, inverter_data_t *out) {
 	cJSON *ac = cJSON_GetObjectItem(root, "ac");
 	cJSON *grid = cJSON_GetObjectItem(root, "grid");
 	cJSON *bat = cJSON_GetObjectItem(root, "bat");
+	cJSON *energy = cJSON_GetObjectItem(root, "energy");
+	cJSON *status = cJSON_GetObjectItem(root, "status");
 	if (!cJSON_IsObject(pv) || !cJSON_IsObject(ac) || !cJSON_IsObject(grid) || !cJSON_IsObject(bat)) {
 		cJSON_Delete(root);
 		return false;
 	}
 
 	cJSON *pv_p = cJSON_GetObjectItem(pv, "p");
+	cJSON *pv_v = cJSON_GetObjectItem(pv, "v");
+	cJSON *pv_i = cJSON_GetObjectItem(pv, "i");
 	cJSON *ac_p = cJSON_GetObjectItem(ac, "p");
+	cJSON *ac_v = cJSON_GetObjectItem(ac, "v");
+	cJSON *ac_i = cJSON_GetObjectItem(ac, "i");
+	cJSON *ac_f = cJSON_GetObjectItem(ac, "f");
 	cJSON *grid_imp = cJSON_GetObjectItem(grid, "import");
 	cJSON *grid_exp = cJSON_GetObjectItem(grid, "export");
 	cJSON *bat_soc = cJSON_GetObjectItem(bat, "soc");
+	cJSON *bat_p = cJSON_GetObjectItem(bat, "p");
+	cJSON *energy_today = energy ? cJSON_GetObjectItem(energy, "today") : NULL;
+	cJSON *energy_total = energy ? cJSON_GetObjectItem(energy, "total") : NULL;
 	if (!cJSON_IsNumber(pv_p) || !cJSON_IsNumber(ac_p) ||
 	    !cJSON_IsNumber(grid_imp) || !cJSON_IsNumber(grid_exp) ||
 	    !cJSON_IsNumber(bat_soc)) {
@@ -190,6 +382,21 @@ static bool inverter_parse_json(const char *json, inverter_data_t *out) {
 	out->ac_w = (int)ac_p->valuedouble;
 	out->grid_w = (int)grid_exp->valuedouble - (int)grid_imp->valuedouble;
 	out->bat_soc = (int)bat_soc->valuedouble;
+	out->bat_w = cJSON_IsNumber(bat_p) ? (int)bat_p->valuedouble : 0;
+	out->pv_v = cJSON_IsNumber(pv_v) ? (int)pv_v->valuedouble : 0;
+	out->pv_i = cJSON_IsNumber(pv_i) ? (int)pv_i->valuedouble : 0;
+	out->ac_v = cJSON_IsNumber(ac_v) ? (int)ac_v->valuedouble : 0;
+	out->ac_i = cJSON_IsNumber(ac_i) ? (int)ac_i->valuedouble : 0;
+	out->ac_f = cJSON_IsNumber(ac_f) ? (int)ac_f->valuedouble : 0;
+	out->energy_today = cJSON_IsNumber(energy_today) ? (int)energy_today->valuedouble : 0;
+	out->energy_total = cJSON_IsNumber(energy_total) ? (int)energy_total->valuedouble : 0;
+	out->status_code = 0;
+	if (cJSON_IsString(status) && status->valuestring) {
+		if (strcmp(status->valuestring, "RUN") == 0) out->status_code = 3;
+		else if (strcmp(status->valuestring, "STANDBY") == 0) out->status_code = 2;
+		else if (strcmp(status->valuestring, "FAULT") == 0) out->status_code = 1;
+		else out->status_code = 0;
+	}
 	out->valid = true;
 	out->last_update_us = esp_timer_get_time();
 
@@ -246,6 +453,16 @@ static void vTaskInverterPoll(void *arg) {
 		if (inverter_fetch_once(&tmp)) {
 			inverter_store(&tmp);
 		}
+		int64_t now_us = esp_timer_get_time();
+		inverter_display_cfg_t cfg = {0};
+		inverter_display_cfg_t current = inverter_cfg_get_copy();
+		if ((now_us - current.last_load_us) > 5000000) {
+			if (!inverter_cfg_load(&cfg)) {
+				inverter_cfg_set_default(&cfg);
+			}
+			cfg.last_load_us = now_us;
+			inverter_cfg_store(&cfg);
+		}
 		vTaskDelay(pdMS_TO_TICKS(INVERTER_POLL_MS));
 	}
 }
@@ -284,46 +501,100 @@ static void inverter_draw_bottom_info(void) {
 	inverter_data_t inv = inverter_get_copy();
 	int64_t now_us = esp_timer_get_time();
 	bool stale = (!inv.valid) || ((now_us - inv.last_update_us) > INVERTER_STALE_US);
-	char pv_txt[8];
-	char ac_txt[8];
-	char grid_txt[8];
-	char bat_txt[8];
+	inverter_display_cfg_t cfg = inverter_cfg_get_copy();
 
-	if (stale) {
-		snprintf(pv_txt, sizeof(pv_txt), "P----");
-		snprintf(ac_txt, sizeof(ac_txt), "A----");
-		snprintf(grid_txt, sizeof(grid_txt), "G----");
-		snprintf(bat_txt, sizeof(bat_txt), "B---");
-	} else {
-		int pv = clamp_int(inv.pv_w, 0, 9999);
-		int ac = clamp_int(inv.ac_w, 0, 9999);
-		int grid = clamp_int(inv.grid_w, -999, 999);
-		int bat = clamp_int(inv.bat_soc, 0, 100);
-		snprintf(pv_txt, sizeof(pv_txt), "P%04d", pv);
-		snprintf(ac_txt, sizeof(ac_txt), "A%04d", ac);
-		snprintf(grid_txt, sizeof(grid_txt), "G%+d", grid);
-		snprintf(bat_txt, sizeof(bat_txt), "B%d", bat);
-	}
-
-	// Vymazeme spodnich 16 px a vykreslime info z bridge v MAX fontu.
+	// Vymazeme spodni oblast pro bar + pismena (dynamicky podle vysky grafu).
 	uint8_t bg = display_scene_background();
-	for (int16_t y = 16; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
+	const int letter_y = DISPLAY_VIEW_HEIGHT_PX - 5;
+	// Nechame 1px mezeru mezi grafem a pismeny.
+	const int bar_bottom = letter_y - 2;
+	const int bar_max_h = 10;
+	int clear_top = bar_bottom - (bar_max_h - 1);
+	if (clear_top < 0) clear_top = 0;
+	for (int16_t y = (int16_t)clear_top; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
 		for (int16_t x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
 			display_pixel(x, y, bg);
 		}
 	}
 
-	uint8_t pv_color = stale ? DISPLAY_COLOR_GRAY : DISPLAY_COLOR_GREEN;
-	uint8_t ac_color = stale ? DISPLAY_COLOR_GRAY : DISPLAY_COLOR_AMBER;
-	uint8_t grid_color = DISPLAY_COLOR_GRAY;
-	uint8_t bat_color = stale ? DISPLAY_COLOR_GRAY : DISPLAY_COLOR_WHITE;
-	if (!stale) {
-		// Grid: export = modra, import = cervena.
-		grid_color = (inv.grid_w >= 0) ? DISPLAY_COLOR_BLUE : DISPLAY_COLOR_RED;
+	if (stale) {
+		return;
 	}
 
-	inverter_draw_segments(16, pv_txt, pv_color, ac_txt, ac_color);
-	inverter_draw_segments(24, grid_txt, grid_color, bat_txt, bat_color);
+	int enabled_count = 0;
+	for (int i = 0; i < INVERTER_SLOTS_MAX; i++) {
+		if (cfg.slots[i].enabled) enabled_count++;
+	}
+	if (enabled_count <= 0) return;
+	if (enabled_count > INVERTER_ACTIVE_MAX) enabled_count = INVERTER_ACTIVE_MAX;
+
+	const int slot_w = 8;
+	int total_w = enabled_count * slot_w;
+	int start_x = (DISPLAY_VIEW_WIDTH_PX - total_w) / 2;
+	if (start_x < 0) start_x = 0;
+
+	// letter_y, bar_bottom a bar_max_h uz jsou vypocitane vyse kvuli clearu.
+
+	int slot_idx = 0;
+	for (int i = 0; i < INVERTER_SLOTS_MAX; i++) {
+		inverter_slot_t *s = &cfg.slots[i];
+		if (!s->enabled) continue;
+
+		int value = 0;
+		if (strcmp(s->key, "pv_p") == 0) value = inv.pv_w;
+		else if (strcmp(s->key, "ac_p") == 0) value = inv.ac_w;
+		else if (strcmp(s->key, "grid_p") == 0) value = inv.grid_w;
+		else if (strcmp(s->key, "bat_soc") == 0) value = inv.bat_soc;
+		else if (strcmp(s->key, "bat_p") == 0) value = inv.bat_w;
+		else if (strcmp(s->key, "energy_today") == 0) value = inv.energy_today;
+		else if (strcmp(s->key, "energy_total") == 0) value = inv.energy_total;
+		else if (strcmp(s->key, "pv_v") == 0) value = inv.pv_v;
+		else if (strcmp(s->key, "pv_i") == 0) value = inv.pv_i;
+		else if (strcmp(s->key, "ac_v") == 0) value = inv.ac_v;
+		else if (strcmp(s->key, "ac_i") == 0) value = inv.ac_i;
+		else if (strcmp(s->key, "ac_f") == 0) value = inv.ac_f;
+		else if (strcmp(s->key, "temp") == 0) value = 0;
+		else if (strcmp(s->key, "hum") == 0) value = 0;
+		else if (strcmp(s->key, "status") == 0) value = inv.status_code;
+
+		int vmin = s->min;
+		int vmax = s->max;
+		if (vmax == vmin) vmax = vmin + 1;
+		if (vmax < vmin) {
+			int tmp = vmin;
+			vmin = vmax;
+			vmax = tmp;
+		}
+
+		float ratio = (float)(value - vmin) / (float)(vmax - vmin);
+		if (ratio < 0.0f) ratio = 0.0f;
+		if (ratio > 1.0f) ratio = 1.0f;
+		int bar_h = (int)(ratio * bar_max_h + 0.5f);
+		if (bar_h < 0) bar_h = 0;
+		if (bar_h > bar_max_h) bar_h = bar_max_h;
+
+		uint8_t color = DISPLAY_COLOR_WHITE;
+		if (strcmp(s->key, "pv_p") == 0) color = DISPLAY_COLOR_GREEN;
+		else if (strcmp(s->key, "ac_p") == 0) color = DISPLAY_COLOR_AMBER;
+		else if (strcmp(s->key, "grid_p") == 0) color = (value >= 0) ? DISPLAY_COLOR_BLUE : DISPLAY_COLOR_RED;
+		else if (strcmp(s->key, "bat_soc") == 0) color = DISPLAY_COLOR_WHITE;
+
+		int slot_x = start_x + (slot_idx * slot_w);
+		int bar_x = slot_x + (slot_w - 3) / 2;
+		for (int h = 0; h < bar_h; h++) {
+			int y = bar_bottom - h;
+			display_pixel(bar_x, y, color);
+			display_pixel(bar_x + 1, y, color);
+			display_pixel(bar_x + 2, y, color);
+		}
+
+		char label_str[2] = {s->label ? s->label : 'X', '\0'};
+		int letter_x = slot_x + (slot_w - 3) / 2;
+		display_text_tiny3x5_abs_color(letter_x, letter_y, label_str, color);
+
+		slot_idx++;
+		if (slot_idx >= enabled_count) break;
+	}
 #endif
 }
 
