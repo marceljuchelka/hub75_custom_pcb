@@ -15,17 +15,19 @@
     <div class="card">
       <h3>Display hodnoty</h3>
       <p>Maximálně 8 aktivních slotů. Neaktivní sloty se nezobrazí a layout se vycentruje.</p>
+      <p>Barva od/do (%) určuje přechod zelená → červená. Když hodnoty prohodíš, přechod je opačně. Prázdné = bez změny barvy.</p>
 
       <div class="table-wrap">
         <table class="inv-table">
           <thead>
             <tr>
               <th>Aktivní</th>
-              <th>Slot</th>
               <th>Písmeno</th>
               <th>Hodnota</th>
               <th>Min</th>
               <th>Max</th>
+              <th>Barva od (%)</th>
+              <th>Barva do (%)</th>
               <th>Aktuální</th>
             </tr>
           </thead>
@@ -77,11 +79,12 @@
       body.innerHTML = "";
 
       for (let i = 0; i < SLOT_COUNT; i++) {
-        const s = slots[i] || { enabled: 0, label: "X", key: "pv_p", min: 0, max: 100 };
+        const s = slots[i] || { enabled: 0, label: "X", key: "pv_p", min: 0, max: 100, color_from: -1, color_to: -1 };
+        const colorFrom = (s.color_from ?? -1) >= 0 ? s.color_from : "";
+        const colorTo = (s.color_to ?? -1) >= 0 ? s.color_to : "";
         const row = document.createElement("tr");
         row.innerHTML = `
           <td><input type="checkbox" class="inv-enabled" data-i="${i}" ${s.enabled ? "checked" : ""}></td>
-          <td>${i + 1}</td>
           <td><input type="text" maxlength="1" class="inv-label" data-i="${i}" value="${s.label || "X"}"></td>
           <td>
             <select class="inv-key" data-i="${i}">
@@ -90,6 +93,8 @@
           </td>
           <td><input type="number" class="inv-min" data-i="${i}" value="${s.min ?? 0}"></td>
           <td><input type="number" class="inv-max" data-i="${i}" value="${s.max ?? 100}"></td>
+          <td><input type="number" class="inv-color-from" data-i="${i}" min="0" max="100" value="${colorFrom}"></td>
+          <td><input type="number" class="inv-color-to" data-i="${i}" min="0" max="100" value="${colorTo}"></td>
           <td><span class="inv-current" data-i="${i}">—</span></td>
         `;
         body.appendChild(row);
@@ -129,7 +134,19 @@
         const key = document.querySelector(`.inv-key[data-i="${i}"]`).value;
         const min = parseFloat(document.querySelector(`.inv-min[data-i="${i}"]`).value);
         const max = parseFloat(document.querySelector(`.inv-max[data-i="${i}"]`).value);
-        slots.push({ enabled, label, key, min: Number.isFinite(min) ? min : 0, max: Number.isFinite(max) ? max : 1 });
+        const cfromRaw = document.querySelector(`.inv-color-from[data-i="${i}"]`).value;
+        const ctoRaw = document.querySelector(`.inv-color-to[data-i="${i}"]`).value;
+        const cfrom = parseFloat(cfromRaw);
+        const cto = parseFloat(ctoRaw);
+        slots.push({
+          enabled,
+          label,
+          key,
+          min: Number.isFinite(min) ? min : 0,
+          max: Number.isFinite(max) ? max : 1,
+          color_from: Number.isFinite(cfrom) ? cfrom : -1,
+          color_to: Number.isFinite(cto) ? cto : -1
+        });
       }
       return { slots };
     }

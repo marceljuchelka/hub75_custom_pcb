@@ -20,14 +20,14 @@ static const char *TAG = "INVERTER_DISPLAY";
 static const char *s_default_json =
     "{"
     "\"slots\":["
-    "{\"enabled\":1,\"label\":\"P\",\"key\":\"pv_p\",\"min\":0,\"max\":3000},"
-    "{\"enabled\":1,\"label\":\"A\",\"key\":\"ac_p\",\"min\":0,\"max\":3000},"
-    "{\"enabled\":1,\"label\":\"G\",\"key\":\"grid_p\",\"min\":-1000,\"max\":1000},"
-    "{\"enabled\":1,\"label\":\"B\",\"key\":\"bat_soc\",\"min\":0,\"max\":100},"
-    "{\"enabled\":1,\"label\":\"E\",\"key\":\"energy_today\",\"min\":0,\"max\":20},"
-    "{\"enabled\":1,\"label\":\"T\",\"key\":\"temp\",\"min\":0,\"max\":50},"
-    "{\"enabled\":0,\"label\":\"H\",\"key\":\"hum\",\"min\":0,\"max\":100},"
-    "{\"enabled\":0,\"label\":\"S\",\"key\":\"status\",\"min\":0,\"max\":5}"
+    "{\"enabled\":1,\"label\":\"P\",\"key\":\"pv_p\",\"min\":0,\"max\":3000,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":1,\"label\":\"A\",\"key\":\"ac_p\",\"min\":0,\"max\":3000,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":1,\"label\":\"G\",\"key\":\"grid_p\",\"min\":-1000,\"max\":1000,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":1,\"label\":\"B\",\"key\":\"bat_soc\",\"min\":0,\"max\":100,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":1,\"label\":\"E\",\"key\":\"energy_today\",\"min\":0,\"max\":20,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":1,\"label\":\"T\",\"key\":\"temp\",\"min\":0,\"max\":50,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":0,\"label\":\"H\",\"key\":\"hum\",\"min\":0,\"max\":100,\"color_from\":-1,\"color_to\":-1},"
+    "{\"enabled\":0,\"label\":\"S\",\"key\":\"status\",\"min\":0,\"max\":5,\"color_from\":-1,\"color_to\":-1}"
     "]"
     "}";
 
@@ -172,6 +172,7 @@ static esp_err_t inverter_display_post_handler(httpd_req_t *req) {
 
         int enabled = 0;
         int vmin = 0, vmax = 0;
+        int cfrom = -1, cto = -1;
         const char *key = NULL;
         const char *label_in = NULL;
 
@@ -180,6 +181,18 @@ static esp_err_t inverter_display_post_handler(httpd_req_t *req) {
         if (!json_get_int(it, "max", &vmax)) vmax = 0;
         if (!json_get_string(it, "key", &key)) key = "pv_p";
         if (!json_get_string(it, "label", &label_in)) label_in = "X";
+        if (json_get_int(it, "color_from", &cfrom)) {
+            if (cfrom < 0) cfrom = -1;
+            if (cfrom > 100) cfrom = 100;
+        } else {
+            cfrom = -1;
+        }
+        if (json_get_int(it, "color_to", &cto)) {
+            if (cto < 0) cto = -1;
+            if (cto > 100) cto = 100;
+        } else {
+            cto = -1;
+        }
 
         if (enabled) enabled_count++;
         if (vmax == vmin) vmax = vmin + 1;
@@ -198,6 +211,8 @@ static esp_err_t inverter_display_post_handler(httpd_req_t *req) {
         cJSON_AddStringToObject(out, "key", key);
         cJSON_AddNumberToObject(out, "min", vmin);
         cJSON_AddNumberToObject(out, "max", vmax);
+        cJSON_AddNumberToObject(out, "color_from", cfrom);
+        cJSON_AddNumberToObject(out, "color_to", cto);
         cJSON_AddItemToArray(out_slots, out);
     }
 

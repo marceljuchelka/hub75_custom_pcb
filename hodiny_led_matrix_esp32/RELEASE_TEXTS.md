@@ -23,6 +23,16 @@
 - Uzivatel si nastavi, co se ma ukazovat a v jakem rozsahu.
 - 8 sloupcu se vejde na sirku 64px a zustava citelnost.
 
+## Menic barvy + UI
+
+### Kratky interni souhrn
+- Menic UI: odstraneny sloupec Slot, pridane Barva od/do (%).
+- Nastaveni podporuje prechod barvy zelena<->cervena podle procent z rozsahu.
+
+### Co je ted dulezite
+- Uzivatel jen zapina sloty, poradi je pevne.
+- Prahy barvy jdou nastavovat primo v procentech.
+
 ## Bridge data na displeji
 
 ### Kratky interni souhrn

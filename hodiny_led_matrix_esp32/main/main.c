@@ -99,6 +99,8 @@ typedef struct {
 	char key[16];
 	int min;
 	int max;
+	int color_from;
+	int color_to;
 } inverter_slot_t;
 
 typedef struct {
@@ -228,14 +230,14 @@ static void inverter_cfg_store(const inverter_display_cfg_t *in) {
 static void inverter_cfg_set_default(inverter_display_cfg_t *cfg) {
 	if (!cfg) return;
 	memset(cfg, 0, sizeof(*cfg));
-	cfg->slots[0] = (inverter_slot_t){1, 'P', "pv_p", 0, 3000};
-	cfg->slots[1] = (inverter_slot_t){1, 'A', "ac_p", 0, 3000};
-	cfg->slots[2] = (inverter_slot_t){1, 'G', "grid_p", -1000, 1000};
-	cfg->slots[3] = (inverter_slot_t){1, 'B', "bat_soc", 0, 100};
-	cfg->slots[4] = (inverter_slot_t){1, 'E', "energy_today", 0, 20};
-	cfg->slots[5] = (inverter_slot_t){1, 'T', "temp", 0, 50};
-	cfg->slots[6] = (inverter_slot_t){0, 'H', "hum", 0, 100};
-	cfg->slots[7] = (inverter_slot_t){0, 'S', "status", 0, 5};
+	cfg->slots[0] = (inverter_slot_t){1, 'P', "pv_p", 0, 3000, -1, -1};
+	cfg->slots[1] = (inverter_slot_t){1, 'A', "ac_p", 0, 3000, -1, -1};
+	cfg->slots[2] = (inverter_slot_t){1, 'G', "grid_p", -1000, 1000, -1, -1};
+	cfg->slots[3] = (inverter_slot_t){1, 'B', "bat_soc", 0, 100, -1, -1};
+	cfg->slots[4] = (inverter_slot_t){1, 'E', "energy_today", 0, 20, -1, -1};
+	cfg->slots[5] = (inverter_slot_t){1, 'T', "temp", 0, 50, -1, -1};
+	cfg->slots[6] = (inverter_slot_t){0, 'H', "hum", 0, 100, -1, -1};
+	cfg->slots[7] = (inverter_slot_t){0, 'S', "status", 0, 5, -1, -1};
 }
 
 static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
@@ -297,6 +299,8 @@ static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
 		cJSON *key = cJSON_GetObjectItem(it, "key");
 		cJSON *vmin = cJSON_GetObjectItem(it, "min");
 		cJSON *vmax = cJSON_GetObjectItem(it, "max");
+		cJSON *cfrom = cJSON_GetObjectItem(it, "color_from");
+		cJSON *cto = cJSON_GetObjectItem(it, "color_to");
 
 		inverter_slot_t *s = &cfg->slots[i];
 		if (cJSON_IsBool(en)) s->enabled = cJSON_IsTrue(en) ? 1 : 0;
@@ -312,6 +316,12 @@ static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
 		}
 		if (cJSON_IsNumber(vmin)) s->min = (int)vmin->valuedouble;
 		if (cJSON_IsNumber(vmax)) s->max = (int)vmax->valuedouble;
+		if (cJSON_IsNumber(cfrom)) s->color_from = (int)cfrom->valuedouble;
+		if (cJSON_IsNumber(cto)) s->color_to = (int)cto->valuedouble;
+		if (s->color_from < 0) s->color_from = -1;
+		if (s->color_from > 100) s->color_from = 100;
+		if (s->color_to < 0) s->color_to = -1;
+		if (s->color_to > 100) s->color_to = 100;
 		if (s->max == s->min) s->max = s->min + 1;
 		if (s->max < s->min) {
 			int tmp = s->min;
@@ -581,11 +591,43 @@ static void inverter_draw_bottom_info(void) {
 
 		int slot_x = start_x + (slot_idx * slot_w);
 		int bar_x = slot_x + (slot_w - 3) / 2;
-		for (int h = 0; h < bar_h; h++) {
-			int y = bar_bottom - h;
-			display_pixel(bar_x, y, color);
-			display_pixel(bar_x + 1, y, color);
-			display_pixel(bar_x + 2, y, color);
+		bool is_status = (strcmp(s->key, "status") == 0);
+		if (is_status) {
+			if (value == 3) color = DISPLAY_COLOR_GREEN;        // RUN
+			else if (value == 2) color = DISPLAY_COLOR_AMBER;   // STANDBY
+			else if (value == 1) color = DISPLAY_COLOR_RED;     // FAULT
+			else color = DISPLAY_COLOR_WHITE;                  // OFF
+		} else if (s->color_from >= 0 && s->color_to >= 0 && s->color_from != s->color_to) {
+			// Zmena barvy podle procent (0-100) a smeru prechodu.
+			int percent = (int)(ratio * 100.0f + 0.5f);
+			int lo = s->color_from < s->color_to ? s->color_from : s->color_to;
+			int hi = s->color_from < s->color_to ? s->color_to : s->color_from;
+			uint8_t c_lo = (s->color_from < s->color_to) ? DISPLAY_COLOR_GREEN : DISPLAY_COLOR_RED;
+			uint8_t c_hi = (s->color_from < s->color_to) ? DISPLAY_COLOR_RED : DISPLAY_COLOR_GREEN;
+			if (percent <= lo) color = c_lo;
+			else if (percent >= hi) color = c_hi;
+			else color = DISPLAY_COLOR_AMBER;
+		}
+
+		if (is_status) {
+			if (value == 0) {
+				// OFF: nechame svitit jen pismeno, graf zhasneme.
+			} else {
+				// Status kontrolka: 3x5 blok.
+				for (int h = 0; h < 5; h++) {
+					int y = bar_bottom - h;
+					display_pixel(bar_x, y, color);
+					display_pixel(bar_x + 1, y, color);
+					display_pixel(bar_x + 2, y, color);
+				}
+			}
+		} else {
+			for (int h = 0; h < bar_h; h++) {
+				int y = bar_bottom - h;
+				display_pixel(bar_x, y, color);
+				display_pixel(bar_x + 1, y, color);
+				display_pixel(bar_x + 2, y, color);
+			}
 		}
 
 		char label_str[2] = {s->label ? s->label : 'X', '\0'};

@@ -27,6 +27,15 @@ Vsechny vyznamne zmeny projektu.
 - Uzivatel chce mit volbu, ktere hodnoty se zobrazuji a jaky maji rozsah.
 - Grafy a pismena musi byt citelne pri 8 sloupcich na sirku 64px.
 
+### Zmeneno / pridano (Menic barvy + UI)
+- Web UI: odstranen sloupec Slot, pridany sloupce Barva od/do (%).
+- Web: nastaveni slotu uklada color_from/color_to (0-100, -1 = bez prechodu).
+- Displej: barva sloupku muze prechazet podle procent (zelena<->cervena).
+
+### Proc se to menilo (Menic barvy + UI)
+- Uzivatel chce jen zapinat sloty bez volby pozice.
+- Snazsi nastaveni prahu barvy podle procent z min/max.
+
 ## 2026-03-29 - `hub75_custom_pcb_zobrazeni` (Bridge data na displeji)
 
 ### Zmeneno / pridano
