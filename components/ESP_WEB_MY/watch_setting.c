@@ -101,7 +101,7 @@ static esp_err_t read_json_body(httpd_req_t *req, char *buf, size_t buf_size, cJ
 static esp_err_t send_clock_settings_json(httpd_req_t *req) {
     char json[512];
     const char *tz_rule_out = is_valid_tz_rule(registry.tz_rule) ? registry.tz_rule : TZ_RULE_EU;
-    const char *mdns_out = registry.mdns_host[0] ? registry.mdns_host : "hodiny2";
+    const char *mdns_out = registry.mdns_host[0] ? registry.mdns_host : "display";
     int n = snprintf(json,
                      sizeof(json),
                      "{\"time_24h\":%s,\"show_ambient_bar\":%s,\"hourly_chime_enable\":%s,\"scroll_speed\":%u,"
@@ -403,6 +403,7 @@ static void delayed_restart_task(void *arg) {
 
 // GET /wifi/scan
 static esp_err_t wifi_scan_handler(httpd_req_t *req) {
+    bool setup_ap_scan = mk_wifi_is_setup_ap_active();
     wifi_scan_config_t scan_cfg = {
         .ssid = 0,
         .bssid = 0,
@@ -413,8 +414,21 @@ static esp_err_t wifi_scan_handler(httpd_req_t *req) {
         .scan_time.active.max = 150,
     };
 
+    if (setup_ap_scan) {
+        esp_err_t mode_err = mk_wifi_setup_ap_scan_begin();
+        if (mode_err != ESP_OK) {
+            ESP_LOGW(TAG, "setup AP scan mode failed: %s", esp_err_to_name(mode_err));
+            httpd_resp_set_status(req, "500 Internal Server Error");
+            httpd_resp_set_type(req, "application/json");
+            httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"scan mode failed\"}");
+            return ESP_OK;
+        }
+    }
+
     esp_err_t err = esp_wifi_scan_start(&scan_cfg, true);
     if (err != ESP_OK) {
+        if (setup_ap_scan) mk_wifi_setup_ap_scan_end();
+        ESP_LOGW(TAG, "wifi scan failed: %s", esp_err_to_name(err));
         httpd_resp_set_status(req, "500 Internal Server Error");
         httpd_resp_set_type(req, "application/json");
         httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"scan failed\"}");
@@ -430,12 +444,15 @@ static esp_err_t wifi_scan_handler(httpd_req_t *req) {
     if (ap_num > 0) {
         err = esp_wifi_scan_get_ap_records(&ap_num, ap_records);
         if (err != ESP_OK) {
+            if (setup_ap_scan) mk_wifi_setup_ap_scan_end();
+            ESP_LOGW(TAG, "wifi scan records failed: %s", esp_err_to_name(err));
             httpd_resp_set_status(req, "500 Internal Server Error");
             httpd_resp_set_type(req, "application/json");
             httpd_resp_sendstr(req, "{\"ok\":false,\"error\":\"scan records failed\"}");
             return ESP_OK;
         }
     }
+    if (setup_ap_scan) mk_wifi_setup_ap_scan_end();
 
     cJSON *root = cJSON_CreateObject();
     cJSON *arr = cJSON_CreateArray();

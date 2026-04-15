@@ -3,6 +3,11 @@
 ## Vyber bridge pro menic
 
 ### Kratky interni souhrn
+- Kdyz se display nepripoji do Wi-Fi, spusti setup AP `display` s heslem `12345678`.
+- AP rezim je cisty AP, ne APSTA soubezne s domaci siti.
+- Nacteni siti v setup AP docasne zapne STA jen na scan a po dokonceni se vrati zpet do AP.
+- Vychozi lokalni adresa je `display.local`; stary default `hub75` se automaticky prejmenuje.
+- Display znovu scrolluje sitove udaje: domaci Wi-Fi/IP nebo setup AP/heslo/web.
 - Menic ma novy blok pro zadani IP nebo hostu bridge.
 - Pridane vyhledani bridge pres mDNS sluzbu `_bridge-inverter._tcp`.
 - Display bridge otestuje pres `/api/info` a ulozi ho do SPIFFS.
@@ -10,9 +15,10 @@
 - README popisuje, ze nepripojeny display nejde hledat v domaci siti a prvni kontakt ma jit pres setup AP.
 
 ### Co je ted dulezite
+- Prvni pripojeni jde pres AP `display` a web `http://192.168.4.1`.
 - Kdyz se `.local` ztraci, jde pouzit primo IP adresa bridge.
 - Kdyz mDNS funguje, display nabidne nalezene bridge v seznamu; kdyz ne, zustava rucni IP.
-- Pro hledani samotnych displayu je potreba nejdriv setup AP, potom az `/api/info` a mDNS `_hub75-display._tcp`.
+- Pro hledani samotnych displayu je potreba nejdriv setup AP, potom az `/api/info` a mDNS `_display._tcp`.
 
 ## UI Menic + intervaly scrollu
 

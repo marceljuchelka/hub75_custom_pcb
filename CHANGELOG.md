@@ -5,6 +5,11 @@ Vsechny vyznamne zmeny projektu.
 ## 2026-04-15 - `hub75_custom_pcb` (Vyber bridge pro menic)
 
 ### Zmeneno / pridano
+- Wi-Fi: pri neuspesnem pripojeni do STA se firmware prepne do cisteho setup AP rezimu `display` / `12345678` (ne APSTA).
+- Wi-Fi: scan siti ze setup AP docasne zapne APSTA jen po dobu skenu a potom se vrati zpet do cisteho AP.
+- Wi-Fi: chybejici ulozene SSID uz nezapise compile-time default a nerestartuje, ale necha zarizeni spustit setup AP.
+- Wi-Fi: vychozi lokalni jmeno je `display.local`; stary default `hub75` se pri startu migruje na `display`.
+- Displej: `print_my_ip_on_display()` znovu vypisuje sitove udaje a umi ukazat STA i setup AP (`SETUP WiFi`, heslo, `192.168.4.1`).
 - Web UI: stranka Menic ma novy blok `Bridge zdroj` pro rucni zadani IP nebo hostu bridge.
 - Web API: pridano `/inverter/bridge`, `/inverter/bridge/test` pro nacteni, overeni a ulozeni bridge.
 - Web API/UI: pridano mDNS vyhledani `/inverter/bridge/discover` pro sluzbu `_bridge-inverter._tcp`.
@@ -14,6 +19,9 @@ Vsechny vyznamne zmeny projektu.
 
 ### Proc se to menilo
 - `bridge.local` se na siti nekdy ztrati, ale prime IP funguje; display proto potrebuje rucne zvolitelny zdroj.
+- Setup AP je oddeleny rezim: kdyz display neni v domaci siti, musi nabidnout vlastni AP a stejne Wi-Fi nastaveni jako v beznem webu.
+- Wi-Fi scan potrebuje STA cast radia; proto se zapina jen kratce pro nacteni seznamu siti, aby zarizeni jinak zustalo v setup AP.
+- Nazev `display` je srozumitelnejsi pro uzivatele nez technicky nazev panelu `hub75`.
 - Bridge nově poskytuje identitu pres `/api/info`, takze display umi poznat spravne zarizeni pred ulozenim.
 - Vyhledani je pres mDNS service discovery; pokud router/mDNS zlobi, zustava zalozni rucni zadani IP.
 - Display samotny musi byt pred discovery nejdriv pripojen do site; prvni kontakt ma resit setup AP na `192.168.4.1`.

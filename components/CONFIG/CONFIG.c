@@ -42,7 +42,7 @@ static const REGISTRY_T default_registry = {
     .display_clock_b      = 0,
     .dst_mode             = DST_MODE_EU,
     .tz_rule              = TZ_RULE_EU,
-    .mdns_host            = "hub75",
+    .mdns_host            = "display",
 };
 
 /* === TRIM pomocne funkce === */
@@ -259,6 +259,17 @@ void config_init(void) {
             ESP_LOGW(TAG, "config.ini doplnen o chybejici klice");
         } else {
             ESP_LOGE(TAG, "chyba pri doplneni chybejicich klicu");
+        }
+    }
+
+    if (strcmp(registry.mdns_host, "hub75") == 0) {
+        // Stary vychozi nazev migrujeme, vlastni uzivatelske nazvy nechavame.
+        strncpy(registry.mdns_host, "display", sizeof(registry.mdns_host) - 1);
+        registry.mdns_host[sizeof(registry.mdns_host) - 1] = '\0';
+        if (config_save() == ESP_OK) {
+            ESP_LOGW(TAG, "mdns_host migrovan z hub75 na display");
+        } else {
+            ESP_LOGE(TAG, "chyba pri migraci mdns_host");
         }
     }
 }

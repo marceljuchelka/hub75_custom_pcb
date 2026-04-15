@@ -97,11 +97,12 @@ Spravny prvni kontakt je setup AP rezim:
 
 - display po startu zkusi ulozenou Wi-Fi,
 - pokud Wi-Fi neni ulozena nebo se dlouho nedari pripojit, spusti vlastni AP,
-- SSID ma byt jednoznacne, napr. `HODINY-SETUP-xxxxxx`,
+- SSID setup AP je `display`,
+- heslo setup AP je `12345678`,
 - web setup bezi na `http://192.168.4.1`,
 - na HUB75 panelu se ma ukazat kratka informace typu:
   - `SETUP WIFI`
-  - `HODINY-SETUP-xxxxxx`
+  - `display`
   - `192.168.4.1`
 
 Na setup strance uzivatel vybere domaci Wi-Fi, zada heslo a pripadne pojmenuje display. Po ulozeni se display restartuje a pripoji do domaci site.
@@ -117,14 +118,14 @@ Po pripojeni do domaci Wi-Fi uz lze display hledat v lokalni siti:
 Doporuceny kontrakt pro budouci hledani displayu:
 
 - `GET /api/info`
-- mDNS service: `_hub75-display._tcp`
-- typ zarizeni v JSON: `hub75_display`
+- mDNS service: `_display._tcp`
+- typ zarizeni v JSON: `display`
 
 Priklad odpovedi `/api/info`:
 
 ```json
 {
-  "type": "hub75_display",
+  "type": "display",
   "id": "aabbccddeeff",
   "name": "hodiny-garaz",
   "host": "hodiny-garaz",
@@ -143,7 +144,7 @@ Fallback pro pripad, ze mDNS nefunguje:
 
 - zarizeni nebo aplikace projde lokalni subnet,
 - vola `GET http://<ip>/api/info`,
-- prijme jen odpovedi s `type == "hub75_display"`.
+- prijme jen odpovedi s `type == "display"`.
 
 IP scan je vhodny jen jako zaloha. Pro prvni pripojeni zustava hlavni reseni setup AP, protoze display jeste nema IP v domaci siti.
 

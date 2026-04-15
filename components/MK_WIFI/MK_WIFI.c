@@ -28,6 +28,7 @@
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "esp_mac.h"
+#include "esp_rom_sys.h"
 
 
 #include "nvs.h"
@@ -97,6 +98,9 @@ static const int CONNECTED_BIT = BIT0;
 
 static uint8_t wifi_connected;
 static bool mdns_started = false;
+static bool setup_ap_active = false;
+
+#define STA_TRY_PENDING_KEY "STA_TRY_PENDING"
 
 static bool mk_mdns_host_is_safe(const char *s) {
 	if (!s) return false;
@@ -136,7 +140,7 @@ static void build_sta_hostname_v2(char *out, size_t out_len) {
 }
 
 static void start_mdns_local_name(void) {
-	const char *host = mk_mdns_host_is_safe(registry.mdns_host) ? registry.mdns_host : "hodiny2";
+	const char *host = mk_mdns_host_is_safe(registry.mdns_host) ? registry.mdns_host : "display";
 
 	if (!mdns_started) {
 		esp_err_t init_err = mdns_init();
@@ -158,6 +162,30 @@ static void start_mdns_local_name(void) {
 
 void mk_mdns_apply_hostname_from_registry(void) {
 	start_mdns_local_name();
+}
+
+bool mk_wifi_should_skip_sta_after_crash(void) {
+	nvs_handle_t h;
+	uint8_t pending = 0;
+	if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return false;
+	esp_err_t err = nvs_get_u8(h, STA_TRY_PENDING_KEY, &pending);
+	nvs_close(h);
+	if (err != ESP_OK || pending == 0) return false;
+
+	esp_reset_reason_t reason = esp_reset_reason();
+	return reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT;
+}
+
+void mk_wifi_mark_sta_try_pending(bool pending) {
+	nvs_handle_t h;
+	if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
+	if (pending) {
+		nvs_set_u8(h, STA_TRY_PENDING_KEY, 1);
+	} else {
+		nvs_erase_key(h, STA_TRY_PENDING_KEY);
+	}
+	nvs_commit(h);
+	nvs_close(h);
 }
 
 /*  val=1 STA IP ON, val=0 STA IP OFF  */
@@ -243,7 +271,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
 	static int s_retry_num;
 
 	if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
-		esp_wifi_connect();
+		if (!setup_ap_active) {
+			esp_wifi_connect();
+		}
 	}
 	
 	if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_CONNECTED) {
@@ -251,6 +281,10 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t e
 	} else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
 
 		set_sta_ip_state(0);
+		if (setup_ap_active) {
+			ESP_LOGI(TAG, "setup AP active, STA reconnect skipped");
+			return;
+		}
 
 		if (!MAXIMUM_RETRY) { // INFINITE
 			if (sta_disconnected_callback) sta_disconnected_callback();
@@ -329,15 +363,15 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
     esp_event_handler_instance_t instance_any_id;
     esp_event_handler_instance_t instance_got_ip;
 
-//    esp_wifi_set_storage( WIFI_STORAGE_RAM );
-
-
     esp_netif_init();
     esp_event_loop_create_default();
 
 
-    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    esp_wifi_init(&cfg);
+	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+	esp_wifi_init(&cfg);
+	esp_wifi_restore();
+	esp_wifi_set_storage(WIFI_STORAGE_RAM);
+	esp_wifi_clear_fast_connect();
 
 
     esp_wifi_set_mode( wifi_mode );
@@ -371,9 +405,12 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
 									&instance_got_ip
 									);
 
-    	wifi_config_t wifi_config = {0};
-	memcpy(&wifi_config.sta.ssid, my_wifi_ssid, sizeof(my_wifi_ssid));
-	memcpy(&wifi_config.sta.password, my_wifi_password, sizeof(my_wifi_password));
+	wifi_config_t wifi_config = {0};
+	snprintf((char *)wifi_config.sta.ssid, sizeof(wifi_config.sta.ssid), "%s", (char *)my_wifi_ssid);
+	snprintf((char *)wifi_config.sta.password, sizeof(wifi_config.sta.password), "%s", (char *)my_wifi_password);
+	wifi_config.sta.bssid_set = 0;
+	wifi_config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+	wifi_config.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
 
 	ESP_LOGI(TAG, "STASSID %s  STAPASS  %s", wifi_config.sta.ssid, wifi_config.sta.password);
 
@@ -436,7 +473,7 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
     if (wifi_mode == WIFI_MODE_STA || wifi_mode == WIFI_MODE_APSTA) {
 	/* Waiting until either the connection is established (WIFI_CONNECTED_BIT) or connection failed for the maximum
 	 * number of re-tries (WIFI_FAIL_BIT). The bits are set by event_handler() (see above) */
-	EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT, pdFALSE, pdFALSE, portMAX_DELAY);
+	EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group, WIFI_CONNECTED_BIT | WIFI_FAIL_BIT, pdFALSE, pdFALSE, pdMS_TO_TICKS(15000));
 
 	/* xEventGroupWaitBits() returns the bits before the call returned, hence we can test which event actually
 	 * happened. */
@@ -448,6 +485,67 @@ void mk_wifi_init( wifi_mode_t wifi_mode,
 		ESP_LOGE(TAG, "UNEXPECTED EVENT");
 	}
     }
+}
+
+esp_err_t mk_wifi_start_setup_ap(void) {
+	setup_ap_active = true;
+	set_sta_ip_state(0);
+
+	esp_wifi_disconnect();
+	esp_wifi_stop();
+
+	if (!mk_netif_ap) {
+		mk_netif_ap = esp_netif_create_default_wifi_ap();
+	}
+
+	wifi_config_t wifi_config = {
+	    .ap = {.ssid = AP_SSID, .ssid_len = strlen(AP_SSID), .password = AP_PASS, .max_connection = AP_MAX_STA_CONN, .authmode = AP_AUTH},
+	};
+	if (!strlen(AP_PASS)) {
+		wifi_config.ap.authmode = WIFI_AUTH_OPEN;
+	}
+
+	esp_err_t err = esp_wifi_set_mode(WIFI_MODE_AP);
+	if (err != ESP_OK) return err;
+	err = esp_wifi_set_config(WIFI_IF_AP, &wifi_config);
+	if (err != ESP_OK) return err;
+	err = esp_wifi_start();
+	if (err == ESP_OK) {
+		ESP_LOGW(TAG, "setup AP active. SSID: %s password: %s", AP_SSID, AP_PASS);
+	}
+	return err;
+}
+
+bool mk_wifi_is_setup_ap_active(void) {
+	return setup_ap_active;
+}
+
+esp_err_t mk_wifi_setup_ap_scan_begin(void) {
+	if (!setup_ap_active) return ESP_OK;
+
+	// Scan v AP rezimu potrebuje zapnutou STA cast radia, ale jen docasne.
+	esp_err_t err = esp_wifi_set_mode(WIFI_MODE_APSTA);
+	if (err == ESP_OK) {
+		vTaskDelay(pdMS_TO_TICKS(150));
+	}
+	return err;
+}
+
+void mk_wifi_setup_ap_scan_end(void) {
+	if (!setup_ap_active) return;
+
+	esp_err_t err = esp_wifi_set_mode(WIFI_MODE_AP);
+	if (err != ESP_OK) {
+		ESP_LOGW(TAG, "setup AP scan restore failed: %s", esp_err_to_name(err));
+	}
+}
+
+const char *mk_wifi_get_setup_ap_ssid(void) {
+	return AP_SSID;
+}
+
+const char *mk_wifi_get_setup_ap_pass(void) {
+	return AP_PASS;
 }
 
 /*
@@ -707,15 +805,16 @@ void my_nvs_init(void){
 	size_t lenght = sizeof(my_wifi_ssid);
 	err = nvs_get_str(my_flash_data, "WIFI_SSID", (char*)&my_wifi_ssid, &lenght);
 	if(err == ESP_ERR_NVS_NOT_FOUND){
-		ESP_LOGE(TAG,"no found WIFI SSID");
-	    nvs_set_str(my_flash_data, "WIFI_SSID", STA_SSID);
-	    nvs_set_str(my_flash_data, "WIFI_PASS", STA_PASS);
-	    nvs_commit(my_flash_data);
-	    esp_restart();
+		ESP_LOGW(TAG, "no found WIFI SSID, setup AP will be used");
+		my_wifi_ssid[0] = '\0';
+		my_wifi_password[0] = '\0';
 	}
 	else {
 		lenght = sizeof(my_wifi_password);
 		err = nvs_get_str(my_flash_data, "WIFI_PASS", (char*) &my_wifi_password, &lenght);
+		if (err == ESP_ERR_NVS_NOT_FOUND) {
+			my_wifi_password[0] = '\0';
+		}
 		ESP_LOGI(TAG, "found WIFI SSID: %s PASS: %s ", my_wifi_ssid, my_wifi_password);
 	}
 

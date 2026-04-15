@@ -53,6 +53,7 @@ REGISTRY_T registry;
 
 TaskHandle_t time_print;
 TaskHandle_t sc_line_task = NULL;
+static bool s_setup_ap_mode = false;
 
 // TaskHandle_t	render_display;
 
@@ -1045,6 +1046,7 @@ void mk_got_ip_cb(char *ip) {
 	display_pixel(31, 8, 0);
 	display_render();
 	xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_wifi_on));
+	mk_wifi_mark_sta_try_pending(false);
 	wifi_error_counter = 0;
 	//	mk_sntp_init(NULL);
 	ESP_LOGW(TAG, "start sntp");
@@ -1261,10 +1263,12 @@ void print_my_ip_on_display(void) {
 	char buf[80];
 	char ssid[33];
 	char mdns_host[MDNS_HOST_MAX_LEN + 1] = {0};
-	const char *local_host = "hodiny2";
+	const char *local_host = "display";
+	bool sta_shown = false;
 	if (mk_wifi_get_connected_ssid(ssid, sizeof(ssid)) == ESP_OK && ssid[0] != '\0') {
 		snprintf(buf, sizeof(buf), "WiFi: %s", ssid);
-			display_text_scroll(1, buf, 3, 3, 3);
+		display_text_scroll(1, buf, 3, 3, 3);
+		sta_shown = true;
 	}
 
 	if (registry.mdns_host[0] != '\0') {
@@ -1286,13 +1290,22 @@ void print_my_ip_on_display(void) {
 		}
 	}
 
-	snprintf(buf, sizeof(buf), "Web: %s.local", local_host);
-	display_text_scroll(1, buf, 3, 3, 3);
-
 	esp_netif_ip_info_t ip_info;
-	esp_netif_get_ip_info(mk_netif_sta, &ip_info);
-	snprintf(buf, sizeof(buf), "IP: " IPSTR, IP2STR(&ip_info.ip));
-	display_text_scroll(1, buf, 3, 3, 3);
+	if (sta_shown && mk_netif_sta && esp_netif_get_ip_info(mk_netif_sta, &ip_info) == ESP_OK && ip_info.ip.addr != 0) {
+		snprintf(buf, sizeof(buf), "Web: http://%s.local", local_host);
+		display_text_scroll(1, buf, 3, 3, 3);
+		snprintf(buf, sizeof(buf), "IP: " IPSTR, IP2STR(&ip_info.ip));
+		display_text_scroll(1, buf, 3, 3, 3);
+	}
+
+	if (mk_wifi_is_setup_ap_active() && mk_netif_ap && esp_netif_get_ip_info(mk_netif_ap, &ip_info) == ESP_OK) {
+		snprintf(buf, sizeof(buf), "SETUP WiFi: %s", mk_wifi_get_setup_ap_ssid());
+		display_text_scroll(1, buf, 3, 3, 3);
+		snprintf(buf, sizeof(buf), "PASS: %s", mk_wifi_get_setup_ap_pass());
+		display_text_scroll(1, buf, 3, 3, 3);
+		snprintf(buf, sizeof(buf), "WEB: http://" IPSTR, IP2STR(&ip_info.ip));
+		display_text_scroll(1, buf, 3, 3, 3);
+	}
 }
 
 #ifndef APP_VERSION
@@ -1414,11 +1427,26 @@ void app_main(void) {
 	// inicializace nvs flash
 	nvs_flash_init();
 
-	// spustei wifi init - nastaveni wifi
-	mk_wifi_init(WIFI_MODE_STA, mk_got_ip_cb, mk_sta_disconnected_cb, NULL, NULL);
+	bool skip_sta = mk_wifi_should_skip_sta_after_crash();
+	if (!skip_sta) {
+		// spustei wifi init - nastaveni wifi
+		mk_wifi_mark_sta_try_pending(true);
+		mk_wifi_init(WIFI_MODE_STA, mk_got_ip_cb, mk_sta_disconnected_cb, NULL, NULL);
+	}
 
-	// >>> Pockej na WiFi/IP driv, nez spustis cokoli dalsiho co sahne na web/FS
-	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
+	// Kdyz se STA nepripoji, prepneme se do cisteho setup AP rezimu.
+	EventBits_t wifi_bits = xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, pdMS_TO_TICKS(1000));
+	if (!(wifi_bits & uxSetFlag(flag_wifi_on))) {
+		ESP_LOGW(TAG, "%s, starting setup AP", skip_sta ? "STA skipped after crash" : "STA WiFi timeout");
+		if (mk_wifi_start_setup_ap() == ESP_OK) {
+			s_setup_ap_mode = true;
+			xEventGroupSetBits(xEventStatusHandle, uxSetFlag(flag_wifi_on));
+		} else {
+			ESP_LOGE(TAG, "setup AP start failed");
+		}
+	} else {
+		mk_wifi_mark_sta_try_pending(false);
+	}
 
 	/**********************************************	*
 	 *	spiffs inicializace souborovy  oddil. 		*
@@ -1466,8 +1494,8 @@ void app_main(void) {
 	// xTaskCreate(vTaskLightReadContinual, "read ambient", 5000, NULL, 2, &light_read);
 	xTaskCreate(vTasklightReadOneShot, "read ambient", 3000, NULL, 2, &light_read);
 
-	// ukaze na disleji IPadresu
-	// print_my_ip_on_display();
+	// ukaze na displeji sitove udaje (STA nebo setup AP)
+	print_my_ip_on_display();
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
@@ -1480,7 +1508,9 @@ void app_main(void) {
 	bool alarm_ui_active = false;
 	int64_t alarm_banner_last_us = 0;
 
-	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
+	if (!s_setup_ap_mode) {
+		xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
+	}
 
 	// Zakazano: neodesilat data ani se neprihlasovat na panel.esphodiny.eu.
 	// Pokud to bude nekdy potreba vratit, staci znovu povolit tyto tasky.

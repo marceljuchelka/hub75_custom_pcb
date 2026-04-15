@@ -16,6 +16,7 @@
 #include "esp_netif_types.h"
 #include "esp_err.h"
 #include "nvs.h"
+#include <stdbool.h>
 #include <stddef.h>
 
 #define NVS_NS   "storage"  // shodne s tim co pouzivas v my_nvs_init()
@@ -77,8 +78,8 @@
 
 
 /*.................... USTAWIENIA AP ..............................*/
-#define AP_SSID      		"ESP32_MK"
-#define AP_PASS      		"55AA55AA55"
+#define AP_SSID      		"display"
+#define AP_PASS      		"12345678"
 #define AP_AUTH				WIFI_AUTH_WPA_WPA2_PSK
 #define AP_MAX_STA_CONN		5
 
@@ -149,6 +150,14 @@ extern void mk_wifi_init( wifi_mode_t wifi_mode,
 
 
 extern uint8_t get_sta_ip_state( void );
+extern esp_err_t mk_wifi_start_setup_ap(void);
+extern bool mk_wifi_is_setup_ap_active(void);
+extern esp_err_t mk_wifi_setup_ap_scan_begin(void);
+extern void mk_wifi_setup_ap_scan_end(void);
+extern const char *mk_wifi_get_setup_ap_ssid(void);
+extern const char *mk_wifi_get_setup_ap_pass(void);
+extern bool mk_wifi_should_skip_sta_after_crash(void);
+extern void mk_wifi_mark_sta_try_pending(bool pending);
 
 
 /*
