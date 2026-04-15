@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "cJSON.h"
 #include "esp_err.h"
@@ -294,9 +295,151 @@ static esp_err_t inverter_current_get_handler(httpd_req_t *req) {
 	return err;
 }
 
+static cJSON *bridge_config_to_json_object(const inverter_bridge_config_t *cfg) {
+	cJSON *root = cJSON_CreateObject();
+	if (!root) return NULL;
+	cJSON_AddBoolToObject(root, "configured", cfg && cfg->configured ? 1 : 0);
+	cJSON_AddStringToObject(root, "target", (cfg && cfg->target[0]) ? cfg->target : "bridge.local");
+	cJSON_AddStringToObject(root, "id", cfg ? cfg->id : "");
+	cJSON_AddStringToObject(root, "name", cfg ? cfg->name : "");
+	cJSON_AddStringToObject(root, "host", cfg ? cfg->host : "");
+	cJSON_AddStringToObject(root, "host_local", cfg ? cfg->host_local : "");
+	cJSON_AddStringToObject(root, "api_inverter", (cfg && cfg->api_inverter[0]) ? cfg->api_inverter : "/api/inverter");
+	return root;
+}
+
+static esp_err_t send_bridge_config(httpd_req_t *req, const inverter_bridge_config_t *cfg) {
+	cJSON *root = bridge_config_to_json_object(cfg);
+	if (!root) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "alloc fail");
+	char *json = cJSON_PrintUnformatted(root);
+	cJSON_Delete(root);
+	if (!json) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json fail");
+	httpd_resp_set_type(req, "application/json");
+	esp_err_t err = httpd_resp_sendstr(req, json);
+	free(json);
+	return err;
+}
+
+static esp_err_t inverter_bridge_get_handler(httpd_req_t *req) {
+	inverter_bridge_config_t cfg = {0};
+	inverter_bridge_get_config(&cfg);
+	return send_bridge_config(req, &cfg);
+}
+
+static bool recv_json_body(httpd_req_t *req, char *buf, size_t buf_len) {
+	if (!req || !buf || buf_len == 0) return false;
+	int len = httpd_req_recv(req, buf, buf_len - 1);
+	if (len <= 0) return false;
+	buf[len] = '\0';
+	return true;
+}
+
+static esp_err_t inverter_bridge_test_common(httpd_req_t *req, bool save) {
+	char body[384];
+	if (!recv_json_body(req, body, sizeof(body))) {
+		return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "empty body");
+	}
+
+	cJSON *root_in = cJSON_Parse(body);
+	if (!root_in || !cJSON_IsObject(root_in)) {
+		if (root_in) cJSON_Delete(root_in);
+		return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "invalid json");
+	}
+	const char *target = NULL;
+	json_get_string(root_in, "target", &target);
+	if (!target || !target[0]) {
+		cJSON_Delete(root_in);
+		return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "target missing");
+	}
+
+	inverter_bridge_config_t found = {0};
+	char err_msg[96] = {0};
+	bool ok = inverter_bridge_test_target(target, &found, err_msg, sizeof(err_msg));
+	cJSON_Delete(root_in);
+	if (!ok) {
+		cJSON *err_root = cJSON_CreateObject();
+		if (!err_root) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "alloc fail");
+		cJSON_AddBoolToObject(err_root, "ok", 0);
+		cJSON_AddStringToObject(err_root, "error", err_msg[0] ? err_msg : "Bridge nenalezen.");
+		char *json = cJSON_PrintUnformatted(err_root);
+		cJSON_Delete(err_root);
+		if (!json) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json fail");
+		httpd_resp_set_type(req, "application/json");
+		httpd_resp_set_status(req, "400 Bad Request");
+		esp_err_t send_err = httpd_resp_sendstr(req, json);
+		free(json);
+		return send_err;
+	}
+
+	if (save) {
+		esp_err_t err = inverter_bridge_save_config(&found);
+		if (err != ESP_OK) {
+			return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "write failed");
+		}
+	}
+
+	cJSON *out_root = cJSON_CreateObject();
+	cJSON *bridge = bridge_config_to_json_object(&found);
+	if (!out_root || !bridge) {
+		if (out_root) cJSON_Delete(out_root);
+		if (bridge) cJSON_Delete(bridge);
+		return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "alloc fail");
+	}
+	cJSON_AddBoolToObject(out_root, "ok", 1);
+	cJSON_AddItemToObject(out_root, "bridge", bridge);
+	char *json = cJSON_PrintUnformatted(out_root);
+	cJSON_Delete(out_root);
+	if (!json) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json fail");
+
+	httpd_resp_set_type(req, "application/json");
+	esp_err_t send_err = httpd_resp_sendstr(req, json);
+	free(json);
+	return send_err;
+}
+
+static esp_err_t inverter_bridge_test_handler(httpd_req_t *req) {
+	return inverter_bridge_test_common(req, false);
+}
+
+static esp_err_t inverter_bridge_save_handler(httpd_req_t *req) {
+	return inverter_bridge_test_common(req, true);
+}
+
+static esp_err_t inverter_bridge_discover_handler(httpd_req_t *req) {
+	inverter_bridge_config_t bridges[8];
+	int count = inverter_bridge_discover(bridges, 8);
+
+	cJSON *root = cJSON_CreateObject();
+	cJSON *arr = cJSON_CreateArray();
+	if (!root || !arr) {
+		if (root) cJSON_Delete(root);
+		if (arr) cJSON_Delete(arr);
+		return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "alloc fail");
+	}
+	cJSON_AddBoolToObject(root, "ok", 1);
+	cJSON_AddItemToObject(root, "bridges", arr);
+
+	for (int i = 0; i < count; i++) {
+		cJSON *item = bridge_config_to_json_object(&bridges[i]);
+		if (item) cJSON_AddItemToArray(arr, item);
+	}
+
+	char *json = cJSON_PrintUnformatted(root);
+	cJSON_Delete(root);
+	if (!json) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "json fail");
+	httpd_resp_set_type(req, "application/json");
+	esp_err_t err = httpd_resp_sendstr(req, json);
+	free(json);
+	return err;
+}
+
 void register_inverter_display_handlers(httpd_handle_t server) {
     register_api(server, "/inverter/display", HTTP_GET, inverter_display_get_handler);
     register_api(server, "/inverter/display", HTTP_POST, inverter_display_post_handler);
     register_api(server, "/inverter/current", HTTP_GET, inverter_current_get_handler);
+    register_api(server, "/inverter/bridge", HTTP_GET, inverter_bridge_get_handler);
+    register_api(server, "/inverter/bridge", HTTP_POST, inverter_bridge_save_handler);
+    register_api(server, "/inverter/bridge/test", HTTP_POST, inverter_bridge_test_handler);
+    register_api(server, "/inverter/bridge/discover", HTTP_GET, inverter_bridge_discover_handler);
 }
 

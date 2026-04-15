@@ -7,10 +7,12 @@
 
 #ifndef MAIN_MAIN_H_
 #define MAIN_MAIN_H_
+#include "esp_err.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
+#include <stddef.h>
 #include <stdint.h>
 #include "../components/CONFIG/include/CONFIG.h"
 
@@ -65,6 +67,23 @@ extern EventGroupHandle_t xEventStatusHandle;			//promenna	handleru status event
 extern REGISTRY_T	registry;
 extern TaskHandle_t sc_line_task;
 
+#define INVERTER_BRIDGE_TARGET_LEN 64
+#define INVERTER_BRIDGE_ID_LEN 32
+#define INVERTER_BRIDGE_NAME_LEN 64
+#define INVERTER_BRIDGE_HOST_LEN 64
+#define INVERTER_BRIDGE_HOST_LOCAL_LEN 80
+#define INVERTER_BRIDGE_API_LEN 40
+
+typedef struct {
+    uint8_t configured;
+    char target[INVERTER_BRIDGE_TARGET_LEN];
+    char id[INVERTER_BRIDGE_ID_LEN];
+    char name[INVERTER_BRIDGE_NAME_LEN];
+    char host[INVERTER_BRIDGE_HOST_LEN];
+    char host_local[INVERTER_BRIDGE_HOST_LOCAL_LEN];
+    char api_inverter[INVERTER_BRIDGE_API_LEN];
+} inverter_bridge_config_t;
+
 // Snapshot hodnot z bridge pro webove zobrazeni.
 typedef struct {
     uint8_t valid;
@@ -86,6 +105,10 @@ typedef struct {
 
 // Vrati aktualni hodnoty z bridge (false = neni platne nebo je to stare).
 bool inverter_get_current_snapshot(inverter_snapshot_t *out);
+void inverter_bridge_get_config(inverter_bridge_config_t *out);
+esp_err_t inverter_bridge_save_config(const inverter_bridge_config_t *cfg);
+bool inverter_bridge_test_target(const char *target, inverter_bridge_config_t *out, char *err, size_t err_len);
+int inverter_bridge_discover(inverter_bridge_config_t *out, size_t max_count);
 
 typedef struct{
 	char device_name[9];

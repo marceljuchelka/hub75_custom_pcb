@@ -11,6 +11,7 @@
 #include "esp_vfs_fat.h"
 #include "esp_http_client.h"
 #include "esp_wifi.h"
+#include "mdns.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/task.h"
@@ -20,6 +21,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <ctype.h>
@@ -65,7 +67,13 @@ const char builtime[] = __TIME__;
 
 uint16_t wifi_error_counter;
 
-#define INVERTER_URL "http://bridge.local/api/inverter"
+#define INVERTER_BRIDGE_FILE "/spiffs/inverter_bridge.json"
+#define INVERTER_BRIDGE_DEFAULT_TARGET "bridge.local"
+#define INVERTER_BRIDGE_DEFAULT_API "/api/inverter"
+#define INVERTER_BRIDGE_TYPE "bridge_esp_modbus_canbus"
+#define INVERTER_BRIDGE_MDNS_SERVICE "_bridge-inverter"
+#define INVERTER_BRIDGE_MDNS_PROTO "_tcp"
+#define INVERTER_URL_MAX 160
 #define INVERTER_POLL_MS 5000
 #define INVERTER_STALE_US (20000000)
 #define INVERTER_DISPLAY_FILE "/spiffs/inverter_display.json"
@@ -110,6 +118,10 @@ typedef struct {
 
 static inverter_display_cfg_t s_inverter_cfg = {0};
 static portMUX_TYPE s_inverter_cfg_lock = portMUX_INITIALIZER_UNLOCKED;
+
+static inverter_bridge_config_t s_bridge_cfg = {0};
+static bool s_bridge_cfg_loaded = false;
+static portMUX_TYPE s_bridge_cfg_lock = portMUX_INITIALIZER_UNLOCKED;
 
 /* natazeni cisla verze z CmakeList.txt */
 const char *fw_version_get(void)
@@ -169,6 +181,320 @@ static int clamp_int(int value, int lo, int hi) {
 	if (value < lo) return lo;
 	if (value > hi) return hi;
 	return value;
+}
+
+static void inverter_bridge_set_default(inverter_bridge_config_t *cfg) {
+	if (!cfg) return;
+	memset(cfg, 0, sizeof(*cfg));
+	snprintf(cfg->target, sizeof(cfg->target), "%s", INVERTER_BRIDGE_DEFAULT_TARGET);
+	snprintf(cfg->api_inverter, sizeof(cfg->api_inverter), "%s", INVERTER_BRIDGE_DEFAULT_API);
+}
+
+static bool inverter_bridge_target_valid_char(char c) {
+	return isalnum((unsigned char)c) || c == '.' || c == '-' || c == '_' || c == ':';
+}
+
+static bool inverter_bridge_normalize_target(const char *in, char *out, size_t out_len) {
+	if (!in || !out || out_len == 0) return false;
+	while (*in && isspace((unsigned char)*in)) in++;
+	if (strncmp(in, "http://", 7) == 0) in += 7;
+	else if (strncmp(in, "https://", 8) == 0) in += 8;
+
+	size_t len = 0;
+	while (in[len] && !isspace((unsigned char)in[len]) && in[len] != '/') {
+		if (!inverter_bridge_target_valid_char(in[len])) return false;
+		len++;
+	}
+	if (len == 0 || len >= out_len) return false;
+	for (size_t i = 0; i < len; i++) out[i] = in[i];
+	out[len] = '\0';
+	return true;
+}
+
+static void inverter_bridge_copy_json_string(cJSON *root, const char *key, char *out, size_t out_len) {
+	if (!root || !key || !out || out_len == 0) return;
+	cJSON *it = cJSON_GetObjectItem(root, key);
+	if (cJSON_IsString(it) && it->valuestring) {
+		snprintf(out, out_len, "%s", it->valuestring);
+	}
+}
+
+static bool inverter_bridge_load_file(inverter_bridge_config_t *cfg) {
+	if (!cfg) return false;
+	inverter_bridge_set_default(cfg);
+
+	FILE *f = fopen(INVERTER_BRIDGE_FILE, "r");
+	if (!f) return false;
+	fseek(f, 0, SEEK_END);
+	long len = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (len <= 0 || len > 2048) {
+		fclose(f);
+		return false;
+	}
+
+	char *buf = (char *)calloc((size_t)len + 1, 1);
+	if (!buf) {
+		fclose(f);
+		return false;
+	}
+	size_t r = fread(buf, 1, (size_t)len, f);
+	fclose(f);
+	if (r != (size_t)len) {
+		free(buf);
+		return false;
+	}
+	buf[len] = '\0';
+
+	cJSON *root = cJSON_Parse(buf);
+	free(buf);
+	if (!root || !cJSON_IsObject(root)) {
+		if (root) cJSON_Delete(root);
+		return false;
+	}
+
+	inverter_bridge_copy_json_string(root, "target", cfg->target, sizeof(cfg->target));
+	inverter_bridge_copy_json_string(root, "id", cfg->id, sizeof(cfg->id));
+	inverter_bridge_copy_json_string(root, "name", cfg->name, sizeof(cfg->name));
+	inverter_bridge_copy_json_string(root, "host", cfg->host, sizeof(cfg->host));
+	inverter_bridge_copy_json_string(root, "host_local", cfg->host_local, sizeof(cfg->host_local));
+	inverter_bridge_copy_json_string(root, "api_inverter", cfg->api_inverter, sizeof(cfg->api_inverter));
+	cJSON *configured = cJSON_GetObjectItem(root, "configured");
+	cfg->configured = cJSON_IsTrue(configured) || (cJSON_IsNumber(configured) && configured->valueint) ? 1 : 0;
+	if (cfg->target[0] == '\0') snprintf(cfg->target, sizeof(cfg->target), "%s", INVERTER_BRIDGE_DEFAULT_TARGET);
+	if (cfg->api_inverter[0] == '\0') snprintf(cfg->api_inverter, sizeof(cfg->api_inverter), "%s", INVERTER_BRIDGE_DEFAULT_API);
+
+	cJSON_Delete(root);
+	return true;
+}
+
+static void inverter_bridge_store_ram(const inverter_bridge_config_t *cfg) {
+	if (!cfg) return;
+	taskENTER_CRITICAL(&s_bridge_cfg_lock);
+	s_bridge_cfg = *cfg;
+	s_bridge_cfg_loaded = true;
+	taskEXIT_CRITICAL(&s_bridge_cfg_lock);
+}
+
+void inverter_bridge_get_config(inverter_bridge_config_t *out) {
+	if (!out) return;
+	bool need_load = false;
+	taskENTER_CRITICAL(&s_bridge_cfg_lock);
+	need_load = !s_bridge_cfg_loaded;
+	if (!need_load) *out = s_bridge_cfg;
+	taskEXIT_CRITICAL(&s_bridge_cfg_lock);
+
+	if (need_load) {
+		inverter_bridge_config_t tmp = {0};
+		inverter_bridge_load_file(&tmp);
+		inverter_bridge_store_ram(&tmp);
+		*out = tmp;
+	}
+}
+
+esp_err_t inverter_bridge_save_config(const inverter_bridge_config_t *cfg) {
+	if (!cfg) return ESP_ERR_INVALID_ARG;
+	cJSON *root = cJSON_CreateObject();
+	if (!root) return ESP_ERR_NO_MEM;
+	cJSON_AddBoolToObject(root, "configured", cfg->configured ? 1 : 0);
+	cJSON_AddStringToObject(root, "target", cfg->target);
+	cJSON_AddStringToObject(root, "id", cfg->id);
+	cJSON_AddStringToObject(root, "name", cfg->name);
+	cJSON_AddStringToObject(root, "host", cfg->host);
+	cJSON_AddStringToObject(root, "host_local", cfg->host_local);
+	cJSON_AddStringToObject(root, "api_inverter", cfg->api_inverter[0] ? cfg->api_inverter : INVERTER_BRIDGE_DEFAULT_API);
+
+	char *json = cJSON_PrintUnformatted(root);
+	cJSON_Delete(root);
+	if (!json) return ESP_ERR_NO_MEM;
+
+	FILE *f = fopen(INVERTER_BRIDGE_FILE, "w");
+	if (!f) {
+		free(json);
+		return ESP_FAIL;
+	}
+	fputs(json, f);
+	fclose(f);
+	free(json);
+	inverter_bridge_store_ram(cfg);
+	return ESP_OK;
+}
+
+static void inverter_bridge_build_url(const inverter_bridge_config_t *cfg, const char *api_path, char *out, size_t out_len) {
+	if (!out || out_len == 0) return;
+	const char *target = (cfg && cfg->target[0]) ? cfg->target : INVERTER_BRIDGE_DEFAULT_TARGET;
+	const char *path = (api_path && api_path[0]) ? api_path : INVERTER_BRIDGE_DEFAULT_API;
+	snprintf(out, out_len, "http://%s%s%s", target, (path[0] == '/') ? "" : "/", path);
+}
+
+static bool inverter_bridge_parse_info(const char *target, const char *json, inverter_bridge_config_t *out) {
+	if (!target || !json || !out) return false;
+	cJSON *root = cJSON_Parse(json);
+	if (!root || !cJSON_IsObject(root)) {
+		if (root) cJSON_Delete(root);
+		return false;
+	}
+
+	cJSON *type = cJSON_GetObjectItem(root, "type");
+	if (!cJSON_IsString(type) || !type->valuestring || strcmp(type->valuestring, INVERTER_BRIDGE_TYPE) != 0) {
+		cJSON_Delete(root);
+		return false;
+	}
+
+	inverter_bridge_set_default(out);
+	out->configured = 1;
+	snprintf(out->target, sizeof(out->target), "%s", target);
+	inverter_bridge_copy_json_string(root, "id", out->id, sizeof(out->id));
+	inverter_bridge_copy_json_string(root, "name", out->name, sizeof(out->name));
+	inverter_bridge_copy_json_string(root, "host", out->host, sizeof(out->host));
+	inverter_bridge_copy_json_string(root, "host_local", out->host_local, sizeof(out->host_local));
+	cJSON *api = cJSON_GetObjectItem(root, "api");
+	if (cJSON_IsObject(api)) {
+		inverter_bridge_copy_json_string(api, "inverter", out->api_inverter, sizeof(out->api_inverter));
+	}
+	if (out->api_inverter[0] == '\0') {
+		snprintf(out->api_inverter, sizeof(out->api_inverter), "%s", INVERTER_BRIDGE_DEFAULT_API);
+	}
+
+	cJSON_Delete(root);
+	return true;
+}
+
+static const char *inverter_bridge_txt_value(const mdns_result_t *res, const char *key) {
+	if (!res || !key) return NULL;
+	for (size_t i = 0; i < res->txt_count; i++) {
+		if (res->txt[i].key && strcmp(res->txt[i].key, key) == 0) {
+			return res->txt[i].value;
+		}
+	}
+	return NULL;
+}
+
+static bool inverter_bridge_result_to_cfg(const mdns_result_t *res, inverter_bridge_config_t *out) {
+	if (!res || !out) return false;
+	inverter_bridge_set_default(out);
+	out->configured = 0;
+
+	bool has_target = false;
+	for (mdns_ip_addr_t *a = res->addr; a; a = a->next) {
+		if (a->addr.type == ESP_IPADDR_TYPE_V4) {
+			snprintf(out->target, sizeof(out->target), IPSTR, IP2STR(&a->addr.u_addr.ip4));
+			has_target = true;
+			break;
+		}
+	}
+	if (!has_target && res->hostname && res->hostname[0]) {
+		snprintf(out->target, sizeof(out->target), "%s.local", res->hostname);
+		has_target = true;
+	}
+	if (!has_target) return false;
+
+	if (res->hostname && res->hostname[0]) {
+		snprintf(out->host, sizeof(out->host), "%s", res->hostname);
+		snprintf(out->host_local, sizeof(out->host_local), "%s.local", res->hostname);
+	}
+	if (res->instance_name && res->instance_name[0]) {
+		snprintf(out->name, sizeof(out->name), "%s", res->instance_name);
+	}
+
+	const char *id = inverter_bridge_txt_value(res, "id");
+	const char *name = inverter_bridge_txt_value(res, "name");
+	const char *api = inverter_bridge_txt_value(res, "api");
+	if (id && id[0]) snprintf(out->id, sizeof(out->id), "%s", id);
+	if (name && name[0]) snprintf(out->name, sizeof(out->name), "%s", name);
+	if (api && api[0]) snprintf(out->api_inverter, sizeof(out->api_inverter), "%s", api);
+	if (out->api_inverter[0] == '\0') snprintf(out->api_inverter, sizeof(out->api_inverter), "%s", INVERTER_BRIDGE_DEFAULT_API);
+
+	return true;
+}
+
+int inverter_bridge_discover(inverter_bridge_config_t *out, size_t max_count) {
+	if (!out || max_count == 0) return 0;
+	memset(out, 0, sizeof(inverter_bridge_config_t) * max_count);
+
+	mdns_result_t *results = NULL;
+	esp_err_t err = mdns_query_ptr(INVERTER_BRIDGE_MDNS_SERVICE, INVERTER_BRIDGE_MDNS_PROTO, 2500, max_count, &results);
+	if (err != ESP_OK || !results) {
+		if (results) mdns_query_results_free(results);
+		return 0;
+	}
+
+	int count = 0;
+	for (mdns_result_t *r = results; r && count < (int)max_count; r = r->next) {
+		inverter_bridge_config_t cfg = {0};
+		if (!inverter_bridge_result_to_cfg(r, &cfg)) continue;
+		bool dup = false;
+		for (int i = 0; i < count; i++) {
+			if (strcmp(out[i].target, cfg.target) == 0) {
+				dup = true;
+				break;
+			}
+		}
+		if (dup) continue;
+		out[count++] = cfg;
+	}
+	mdns_query_results_free(results);
+	return count;
+}
+
+bool inverter_bridge_test_target(const char *target, inverter_bridge_config_t *out, char *err, size_t err_len) {
+	char normalized[INVERTER_BRIDGE_TARGET_LEN] = {0};
+	if (!inverter_bridge_normalize_target(target, normalized, sizeof(normalized))) {
+		if (err && err_len) snprintf(err, err_len, "Neplatna IP nebo host.");
+		return false;
+	}
+
+	inverter_bridge_config_t tmp = {0};
+	inverter_bridge_set_default(&tmp);
+	snprintf(tmp.target, sizeof(tmp.target), "%s", normalized);
+	char url[INVERTER_URL_MAX];
+	inverter_bridge_build_url(&tmp, "/api/info", url, sizeof(url));
+
+	esp_http_client_config_t cfg = {
+		.url = url,
+		.timeout_ms = 2000,
+		.method = HTTP_METHOD_GET,
+	};
+
+	esp_http_client_handle_t client = esp_http_client_init(&cfg);
+	if (!client) {
+		if (err && err_len) snprintf(err, err_len, "HTTP klient nejde vytvorit.");
+		return false;
+	}
+
+	esp_err_t open_err = esp_http_client_open(client, 0);
+	if (open_err != ESP_OK) {
+		esp_http_client_cleanup(client);
+		if (err && err_len) snprintf(err, err_len, "Bridge neodpovida.");
+		return false;
+	}
+
+	esp_http_client_fetch_headers(client);
+	int status = esp_http_client_get_status_code(client);
+	if (status != 200) {
+		esp_http_client_close(client);
+		esp_http_client_cleanup(client);
+		if (err && err_len) snprintf(err, err_len, "Bridge vratil HTTP %d.", status);
+		return false;
+	}
+
+	char buf[768];
+	int total = 0;
+	int r = 0;
+	while ((r = esp_http_client_read(client, buf + total, (int)sizeof(buf) - 1 - total)) > 0) {
+		total += r;
+		if (total >= (int)sizeof(buf) - 1) break;
+	}
+	buf[total] = '\0';
+
+	esp_http_client_close(client);
+	esp_http_client_cleanup(client);
+
+	if (total <= 0 || !inverter_bridge_parse_info(normalized, buf, out)) {
+		if (err && err_len) snprintf(err, err_len, "Odpoved neni bridge /api/info.");
+		return false;
+	}
+	return true;
 }
 
 static inverter_data_t inverter_get_copy(void) {
@@ -426,8 +752,13 @@ static bool inverter_parse_json(const char *json, inverter_data_t *out) {
 static bool inverter_fetch_once(inverter_data_t *out) {
 	if (!out) return false;
 
+	inverter_bridge_config_t bridge = {0};
+	inverter_bridge_get_config(&bridge);
+	char url[INVERTER_URL_MAX];
+	inverter_bridge_build_url(&bridge, bridge.api_inverter, url, sizeof(url));
+
 	esp_http_client_config_t cfg = {
-		.url = INVERTER_URL,
+		.url = url,
 		.timeout_ms = 1500,
 		.method = HTTP_METHOD_GET,
 	};
@@ -1151,14 +1482,16 @@ void app_main(void) {
 
 	xEventGroupWaitBits(xEventStatusHandle, uxSetFlag(flag_wifi_on), pdFALSE, pdFALSE, portMAX_DELAY);
 
-	xTaskCreate(vTaskCommunicationInit,
-	    "COM_INIT_TASK",
-	    10240, // 10 kB stack (většinou stačí i pro mbedtls)
-	    NULL,
-	    5,	   // priorita – vyšší než idle, ale nižší než logger
-	    NULL); // jádro 1 (nebo -1 pro libovolné)
+	// Zakazano: neodesilat data ani se neprihlasovat na panel.esphodiny.eu.
+	// Pokud to bude nekdy potreba vratit, staci znovu povolit tyto tasky.
+//	xTaskCreate(vTaskCommunicationInit,
+//	    "COM_INIT_TASK",
+//	    10240, // 10 kB stack (většinou stačí i pro mbedtls)
+//	    NULL,
+//	    5,	   // priorita – vyšší než idle, ale nižší než logger
+//	    NULL); // jádro 1 (nebo -1 pro libovolné)
 	    
-	xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);	
+//	xTaskCreate(vTaskSendDataToServer, "SEND TO SERVER", 8000, NULL, 1, NULL);
 	
 	ESP_LOGI("OTA", "fw name: %s", OTA_FW_NAME);
 

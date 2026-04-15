@@ -12,6 +12,29 @@
   <div class="main-panel">
     <h2 class="ws-page-title">Nastavení měniče</h2>
 
+    <div class="card inv-bridge-card">
+      <h3>Bridge zdroj</h3>
+      <p>Zadej IP nebo host bridge. Display ho ověří přes <code>/api/info</code> a po uložení z něj bude číst hodnoty měniče.</p>
+
+      <div class="inv-bridge-grid">
+        <label for="bridge-target">IP nebo host</label>
+        <input type="text" id="bridge-target" placeholder="192.168.1.97 nebo bridge-7a2e08.local">
+        <div class="ws-btn-row">
+          <button class="ws-btn" id="bridge-discover" type="button">Vyhledat</button>
+          <button class="ws-btn" id="bridge-test" type="button">Otestovat</button>
+          <button class="ws-btn" id="bridge-save" type="button">Uložit bridge</button>
+        </div>
+      </div>
+
+      <div class="inv-bridge-info">
+        <div><strong>Aktuální:</strong> <span id="bridge-current">—</span></div>
+        <div><strong>Nalezeno:</strong> <span id="bridge-found">—</span></div>
+        <div><strong>API:</strong> <span id="bridge-api">—</span></div>
+      </div>
+      <div class="inv-bridge-results" id="bridge-results"></div>
+      <span id="bridge-status" class="ws-hint"></span>
+    </div>
+
     <div class="card">
       <div class="inv-help-row">
         <h3>Display hodnoty</h3>
@@ -122,6 +145,122 @@
       el.style.color = isError ? "#ff6b6b" : "";
     }
 
+    function setBridgeStatus(msg, isError = false) {
+      const el = document.getElementById("bridge-status");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.style.color = isError ? "#ff6b6b" : "";
+    }
+
+    function bridgeTitle(b) {
+      if (!b) return "—";
+      const name = b.name || b.host || b.target || "bridge";
+      const target = b.target ? ` (${b.target})` : "";
+      return `${name}${target}`;
+    }
+
+    function renderBridgeConfig(b, found = false) {
+      if (!b) return;
+      const targetInput = document.getElementById("bridge-target");
+      if (targetInput && !found) targetInput.value = b.target || "";
+
+      const current = document.getElementById("bridge-current");
+      const foundEl = document.getElementById("bridge-found");
+      const apiEl = document.getElementById("bridge-api");
+      if (!found && current) current.textContent = bridgeTitle(b);
+      if (found && foundEl) {
+        const id = b.id ? `, ID ${b.id}` : "";
+        foundEl.textContent = `${bridgeTitle(b)}${id}`;
+      }
+      if (apiEl) apiEl.textContent = b.api_inverter || "/api/inverter";
+    }
+
+    async function loadBridgeConfig() {
+      const res = await fetch(api("/inverter/bridge"));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      renderBridgeConfig(data, false);
+    }
+
+    async function postBridge(path) {
+      const target = document.getElementById("bridge-target").value.trim();
+      if (!target) {
+        setBridgeStatus("Zadej IP nebo host bridge.", true);
+        return null;
+      }
+      setBridgeStatus("Zkouším bridge...");
+      const res = await fetch(api(path), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data.bridge;
+    }
+
+    async function testBridge() {
+      const bridge = await postBridge("/inverter/bridge/test");
+      if (!bridge) return;
+      renderBridgeConfig(bridge, true);
+      setBridgeStatus("Bridge odpovídá.");
+    }
+
+    async function saveBridge() {
+      const bridge = await postBridge("/inverter/bridge");
+      if (!bridge) return;
+      renderBridgeConfig(bridge, false);
+      renderBridgeConfig(bridge, true);
+      setBridgeStatus("Bridge uložen.");
+    }
+
+    function renderBridgeResults(items) {
+      const box = document.getElementById("bridge-results");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!items || !items.length) {
+        box.textContent = "Žádný bridge nenalezen přes mDNS.";
+        return;
+      }
+
+      items.forEach((b) => {
+        const row = document.createElement("div");
+        row.className = "inv-bridge-result";
+
+        const label = document.createElement("div");
+        label.className = "inv-bridge-result-label";
+        const id = b.id ? `ID ${b.id}` : "bez ID";
+        const host = b.host_local || b.host || "";
+        label.textContent = `${b.name || b.target || "bridge"} | ${b.target || host} | ${id}`;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Použít";
+        btn.addEventListener("click", () => {
+          const input = document.getElementById("bridge-target");
+          if (input) input.value = b.target || b.host_local || b.host || "";
+          renderBridgeConfig(b, true);
+          setBridgeStatus("Bridge vybrán, teď ho můžeš otestovat nebo uložit.");
+        });
+
+        row.appendChild(label);
+        row.appendChild(btn);
+        box.appendChild(row);
+      });
+    }
+
+    async function discoverBridge() {
+      setBridgeStatus("Hledám bridge přes mDNS...");
+      const res = await fetch(api("/inverter/bridge/discover"));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const bridges = data.bridges || [];
+      renderBridgeResults(bridges);
+      setBridgeStatus(bridges.length ? `Nalezeno: ${bridges.length}` : "Nic nenalezeno. Zkus přímou IP.");
+    }
+
     async function loadData() {
       const res = await fetch(api("/inverter/display"));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -213,6 +352,37 @@
           if (e.target === helpModal) helpModal.classList.remove("show");
         });
       }
+      try {
+        await loadBridgeConfig();
+      } catch (err) {
+        setBridgeStatus("Bridge nastavení nejde načíst.", true);
+      }
+
+      document.getElementById("bridge-test").addEventListener("click", async () => {
+        try {
+          await testBridge();
+        } catch (err) {
+          setBridgeStatus(err.message || "Bridge nenalezen.", true);
+        }
+      });
+
+      document.getElementById("bridge-discover").addEventListener("click", async () => {
+        try {
+          await discoverBridge();
+        } catch (err) {
+          renderBridgeResults([]);
+          setBridgeStatus(err.message || "Vyhledání selhalo.", true);
+        }
+      });
+
+      document.getElementById("bridge-save").addEventListener("click", async () => {
+        try {
+          await saveBridge();
+        } catch (err) {
+          setBridgeStatus(err.message || "Bridge nejde uložit.", true);
+        }
+      });
+
       try {
         await loadData();
       } catch (err) {

@@ -1,5 +1,19 @@
 ﻿# Texty pro Facebook a GitHub
 
+## Vyber bridge pro menic
+
+### Kratky interni souhrn
+- Menic ma novy blok pro zadani IP nebo hostu bridge.
+- Pridane vyhledani bridge pres mDNS sluzbu `_bridge-inverter._tcp`.
+- Display bridge otestuje pres `/api/info` a ulozi ho do SPIFFS.
+- Cteni hodnot menice pouziva ulozeny target misto pevneho `bridge.local`.
+- README popisuje, ze nepripojeny display nejde hledat v domaci siti a prvni kontakt ma jit pres setup AP.
+
+### Co je ted dulezite
+- Kdyz se `.local` ztraci, jde pouzit primo IP adresa bridge.
+- Kdyz mDNS funguje, display nabidne nalezene bridge v seznamu; kdyz ne, zustava rucni IP.
+- Pro hledani samotnych displayu je potreba nejdriv setup AP, potom az `/api/info` a mDNS `_hub75-display._tcp`.
+
 ## UI Menic + intervaly scrollu
 
 ### Kratky interni souhrn

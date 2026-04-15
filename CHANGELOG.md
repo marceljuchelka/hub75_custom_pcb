@@ -2,6 +2,22 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-04-15 - `hub75_custom_pcb` (Vyber bridge pro menic)
+
+### Zmeneno / pridano
+- Web UI: stranka Menic ma novy blok `Bridge zdroj` pro rucni zadani IP nebo hostu bridge.
+- Web API: pridano `/inverter/bridge`, `/inverter/bridge/test` pro nacteni, overeni a ulozeni bridge.
+- Web API/UI: pridano mDNS vyhledani `/inverter/bridge/discover` pro sluzbu `_bridge-inverter._tcp`.
+- FW: hodnoty menice se uz nectou napevno z `bridge.local`, ale z ulozeneho targetu ve SPIFFS.
+- FW: ulozeni bridge se povoli az po uspesnem overeni `/api/info` s typem `bridge_esp_modbus_canbus`.
+- README: doplneno rozliseni mezi prvnim pripojenim displaye pres setup AP a hledanim displaye az po pripojeni do domaci site.
+
+### Proc se to menilo
+- `bridge.local` se na siti nekdy ztrati, ale prime IP funguje; display proto potrebuje rucne zvolitelny zdroj.
+- Bridge nově poskytuje identitu pres `/api/info`, takze display umi poznat spravne zarizeni pred ulozenim.
+- Vyhledani je pres mDNS service discovery; pokud router/mDNS zlobi, zustava zalozni rucni zadani IP.
+- Display samotny musi byt pred discovery nejdriv pripojen do site; prvni kontakt ma resit setup AP na `192.168.4.1`.
+
 ## 2026-03-30 - `hub75_custom_pcb_zobrazeni` (UI Menic + intervaly scrollu)
 
 ### Zmeneno / pridano

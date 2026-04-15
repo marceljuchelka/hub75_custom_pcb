@@ -85,6 +85,68 @@ Výsledkem je, že **čas se začne stabilně zobrazovat až po připojení k Wi
 
 Firmware umi pracovat s uzivatelskymi eventy, ktere se ukladaji do SPIFFS a zobrazuji na LED displeji.
 
+## Discovery a prvni pripojeni displaye
+
+Display ma dva ruzne stavy a kazdy se musi resit jinak.
+
+### 1. Display jeste neni v domaci siti
+
+Dokud display neni pripojeny k domaci Wi-Fi, nejde ho najit pres `.local`, mDNS ani IP scan v domaci siti. Zarizeni v te siti fyzicky neni, proto prohlizec nema co hledat.
+
+Spravny prvni kontakt je setup AP rezim:
+
+- display po startu zkusi ulozenou Wi-Fi,
+- pokud Wi-Fi neni ulozena nebo se dlouho nedari pripojit, spusti vlastni AP,
+- SSID ma byt jednoznacne, napr. `HODINY-SETUP-xxxxxx`,
+- web setup bezi na `http://192.168.4.1`,
+- na HUB75 panelu se ma ukazat kratka informace typu:
+  - `SETUP WIFI`
+  - `HODINY-SETUP-xxxxxx`
+  - `192.168.4.1`
+
+Na setup strance uzivatel vybere domaci Wi-Fi, zada heslo a pripadne pojmenuje display. Po ulozeni se display restartuje a pripoji do domaci site.
+
+### 2. Display uz je v domaci siti
+
+Po pripojeni do domaci Wi-Fi uz lze display hledat v lokalni siti:
+
+- pres hostname, napr. `hodiny-garaz.local`,
+- pres mDNS service discovery,
+- pres prime IP, pokud `.local` v siti zlobi.
+
+Doporuceny kontrakt pro budouci hledani displayu:
+
+- `GET /api/info`
+- mDNS service: `_hub75-display._tcp`
+- typ zarizeni v JSON: `hub75_display`
+
+Priklad odpovedi `/api/info`:
+
+```json
+{
+  "type": "hub75_display",
+  "id": "aabbccddeeff",
+  "name": "hodiny-garaz",
+  "host": "hodiny-garaz",
+  "host_local": "hodiny-garaz.local",
+  "model": "ESP32-S3-HUB75",
+  "fw": "S1.59",
+  "api": {
+    "info": "/api/info",
+    "settings": "/watch_setting.html",
+    "inverter": "/inverter_settings.html"
+  }
+}
+```
+
+Fallback pro pripad, ze mDNS nefunguje:
+
+- zarizeni nebo aplikace projde lokalni subnet,
+- vola `GET http://<ip>/api/info`,
+- prijme jen odpovedi s `type == "hub75_display"`.
+
+IP scan je vhodny jen jako zaloha. Pro prvni pripojeni zustava hlavni reseni setup AP, protoze display jeste nema IP v domaci siti.
+
 ### Co umi webova sprava eventu
 
 - Pridat event: datum + text (napr. `Narozeniny mamka`).

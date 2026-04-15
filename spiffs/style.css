@@ -1242,6 +1242,60 @@ input[type="text"]:focus {
   font-weight: bold;
 }
 
+.inv-bridge-card {
+  margin-bottom: 24px;
+}
+
+.inv-bridge-card code {
+  color: #baffdc;
+}
+
+.inv-bridge-grid {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.inv-bridge-grid input[type="text"] {
+  margin-bottom: 0;
+}
+
+.inv-bridge-info {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.inv-bridge-info span {
+  overflow-wrap: anywhere;
+}
+
+.inv-bridge-results {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.inv-bridge-result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid #00ff88;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.inv-bridge-result-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inv-bridge-result button {
+  margin: 0;
+  padding: 8px 12px;
+}
+
 .inv-help-row {
   display: flex;
   align-items: center;
