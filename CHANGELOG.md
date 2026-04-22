@@ -2,6 +2,106 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: posun bloku nahoru)
+
+### Zmeneno / pridano
+- Cely textovy blok `Layout 2` na HUB75 se posunul o 2 px nahoru.
+
+### Proc se to menilo
+- Blok byl na panelu zbytecne nizko a vizualne padal k dolnimu okraji.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: max 3 vedle sebe)
+
+### Zmeneno / pridano
+- Textovy layout na HUB75 ma novy rozmisteny do max. 3 sloupcu vedle sebe.
+
+### Proc se to menilo
+- Puvodni 4 sloupce byly na panelu moc natlacene a text se hur cetl.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: zmenseni vertikalni mezery)
+
+### Zmeneno / pridano
+- V textovem layoutu na HUB75 se zmensila svisla mezera mezi zkratkou a hodnotou.
+
+### Proc se to menilo
+- Predchozi zvetseni vytvarelo na panelu moc velke mezery mezi radky.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: vetsi mezera mezi nazvem a hodnotou)
+
+### Zmeneno / pridano
+- V textovem layoutu na HUB75 se zvetsil svisly rozestup mezi zkratkou a hodnotou.
+- Soucasne se lehce zvetsila vyska slotu, aby se textove radky navzajem neprekrikly.
+
+### Proc se to menilo
+- Puvodni rozestup byl na panelu stale moc natesno.
+- Bez zvetseni slotu by se pri dalsim posunu zacaly prekrivat sousedni radky.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: oddeleni nazvu a hodnoty)
+
+### Zmeneno / pridano
+- V textovem layoutu na HUB75 se zvetsil svisly odstup mezi zkratkou a hodnotou.
+
+### Proc se to menilo
+- Nazvy a hodnoty byly moc blizko u sebe a na panelu se hure cetly.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: zkratka niz)
+
+### Zmeneno / pridano
+- V textovem layoutu na HUB75 se zkratka posunula o 1 px niz, aby byla lip oddelena od hodnoty.
+
+### Proc se to menilo
+- Predchozi rozestup byl na panelu moc tesny a zkratka s hodnotou se vizualne slivaly.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 1: puvodni velky fixedisk clock)
+
+### Zmeneno / pridano
+- `Layout 1` na HUB75 se vratil na puvodni velke hodiny s fontem fixedisk a sekundami.
+- `Layout 2` zustava maly textovy rezim s `tiny3x5`.
+
+### Proc se to menilo
+- Predchozi verze `Layout 1` pusobila stale male, protoze nebyla dostatecne odlisena od textoveho rezimu.
+- Puvodni fixedisk clock je prehlednejsi jako dominantni hodinovy layout.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 1: velke hodiny se sekundami)
+
+### Zmeneno / pridano
+- `Layout 1` na HUB75 zase pouziva velke hodiny s sekundami.
+- `Layout 2` zustava maly a kompaktny, bez sekund.
+
+### Proc se to menilo
+- Layout 1 ma slouzit jako prehlednejsi a dominantnejsi rezim hodin.
+- Layout 2 je naopak urceny pro kompaktni textovy prehled hodnot dole.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: posun hodnoty dolu)
+
+### Zmeneno / pridano
+- V textovem layoutu na HUB75 se hodnota posunula o 1 px niz, aby byla zretelneji oddelena od zkratky.
+
+### Proc se to menilo
+- Label a hodnota byly moc blizko u sebe a na panelu se slivaly do jedne vizualni linie.
+
+## 2026-04-22 - `hub75_custom_pcb` (INVERTER_POLL: vyssi stack kvuli cJSON)
+
+### Zmeneno / pridano
+- Zvysil se stack tasku `INVERTER_POLL`, protoze pri nacitani a ukladani `inverter_display.json` padal na `cJSON_Delete`.
+
+### Proc se to menilo
+- Stack 4096 byl pro tento task na ESP32-S3 prilis maly.
+- Prekroceni stacku se projevovalo az pri delsim behu a bylo snadno zamnenitelne za chybu site nebo bridge.
+
+## 2026-04-22 - `hub75_custom_pcb` (HUB75: layout 1 / layout 2 prepina)
+
+### Zmeneno / pridano
+- Do weboveho nastaveni inverteru pribyl prepina `Layout 1` / `Layout 2`.
+- Volba se uklada do `inverter_display.json` jako `layout_mode`.
+- `Layout 1` zachovava puvodni graficky rezim, `Layout 2` pouziva text `zkratka + hodnota`.
+- HUB75 hodiny jsou nove v levem hornim rohu, bez sekund a ve stejnem malem fontu jako spodni hodnoty.
+
+### Proc se to menilo
+- Potrebovali jsme rychle prepnout mezi dvema variantami zobrazeni na HUB75 bez dalsich zasahu do firmware.
+- Layout 2 je vhodny pro kompaktnejsi a citelnejsi textovy pohled, layout 1 zustava jako puvodni graf.
+- Hodiny nahore vlevo udrzuji spodni cast displeje volnejsi a stejny maly font sjednocuje top a bottom cast.
+
 ## 2026-04-15 - `hub75_custom_pcb` (Vyber bridge pro menic)
 
 ### Zmeneno / pridano

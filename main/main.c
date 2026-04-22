@@ -113,6 +113,7 @@ typedef struct {
 } inverter_slot_t;
 
 typedef struct {
+	int layout_mode;
 	inverter_slot_t slots[INVERTER_SLOTS_MAX];
 	int64_t last_load_us;
 } inverter_display_cfg_t;
@@ -547,6 +548,13 @@ static inverter_display_cfg_t inverter_cfg_get_copy(void) {
 	return out;
 }
 
+int inverter_display_get_layout_mode(void) {
+	taskENTER_CRITICAL(&s_inverter_cfg_lock);
+	int mode = s_inverter_cfg.layout_mode;
+	taskEXIT_CRITICAL(&s_inverter_cfg_lock);
+	return mode;
+}
+
 static void inverter_cfg_store(const inverter_display_cfg_t *in) {
 	if (!in) return;
 	taskENTER_CRITICAL(&s_inverter_cfg_lock);
@@ -557,6 +565,7 @@ static void inverter_cfg_store(const inverter_display_cfg_t *in) {
 static void inverter_cfg_set_default(inverter_display_cfg_t *cfg) {
 	if (!cfg) return;
 	memset(cfg, 0, sizeof(*cfg));
+	cfg->layout_mode = 1;
 	cfg->slots[0] = (inverter_slot_t){1, "PW", "pv_p", 0, 3000, 80, 20};
 	cfg->slots[1] = (inverter_slot_t){1, "AC", "ac_p", 0, 3000, 20, 80};
 	cfg->slots[2] = (inverter_slot_t){1, "BW", "bat_p", 0, 1300, 0, 90};
@@ -605,6 +614,7 @@ static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
 		return false;
 	}
 
+	cJSON *layout_mode = cJSON_GetObjectItem(root, "layout_mode");
 	cJSON *slots = cJSON_GetObjectItem(root, "slots");
 	if (!cJSON_IsArray(slots)) {
 		cJSON_Delete(root);
@@ -613,6 +623,12 @@ static bool inverter_cfg_load(inverter_display_cfg_t *cfg) {
 	}
 
 	inverter_cfg_set_default(cfg);
+	if (cJSON_IsNumber(layout_mode)) {
+		cfg->layout_mode = layout_mode->valueint;
+	}
+	if (cfg->layout_mode < 1 || cfg->layout_mode > 2) {
+		cfg->layout_mode = 1;
+	}
 	int count = cJSON_GetArraySize(slots);
 	if (count > INVERTER_SLOTS_MAX) count = INVERTER_SLOTS_MAX;
 	int enabled_count = 0;
@@ -818,36 +834,92 @@ static void vTaskInverterPoll(void *arg) {
 	}
 }
 
-static int16_t inverter_text_width_px(const char *text) {
-	if (!text) return 0;
-	return (int16_t)(strlen(text) * 4);
+static int inverter_slot_value(const inverter_slot_t *s, const inverter_data_t *inv) {
+	if (!s || !inv) return 0;
+	if (strcmp(s->key, "pv_p") == 0) return inv->pv_w;
+	if (strcmp(s->key, "ac_p") == 0) return inv->ac_w;
+	if (strcmp(s->key, "grid_p") == 0) return inv->grid_w;
+	if (strcmp(s->key, "bat_soc") == 0) return inv->bat_soc;
+	if (strcmp(s->key, "bat_p") == 0) return inv->bat_w;
+	if (strcmp(s->key, "energy_today") == 0) return inv->energy_today;
+	if (strcmp(s->key, "energy_total") == 0) return inv->energy_total;
+	if (strcmp(s->key, "pv_v") == 0) return inv->pv_v;
+	if (strcmp(s->key, "pv_i") == 0) return inv->pv_i;
+	if (strcmp(s->key, "ac_v") == 0) return inv->ac_v;
+	if (strcmp(s->key, "ac_i") == 0) return inv->ac_i;
+	if (strcmp(s->key, "ac_f") == 0) return inv->ac_f;
+	if (strcmp(s->key, "status") == 0) return inv->status_code;
+	return 0;
 }
 
-static void inverter_draw_segments(int16_t y, const char *left, uint8_t left_color, const char *right, uint8_t right_color) {
-	int16_t w_left = inverter_text_width_px(left);
-	int16_t w_right = inverter_text_width_px(right);
-	int16_t gap = 4;
-	int16_t width = (int16_t)(w_left + w_right);
-	if (left && left[0] && right && right[0]) {
-		width = (int16_t)(width + gap);
+static void inverter_format_value_text(const inverter_slot_t *s, int value, char *out, size_t out_len) {
+	if (!out || out_len == 0) return;
+	out[0] = '\0';
+	if (!s) return;
+
+	int abs_value = value < 0 ? -value : value;
+	if (strcmp(s->key, "grid_p") == 0 || strcmp(s->key, "bat_p") == 0) {
+		snprintf(out, out_len, "%d", abs_value);
+		return;
 	}
-	int16_t x = 0;
-	if (width > 0 && width < DISPLAY_VIEW_WIDTH_PX) {
-		x = (int16_t)((DISPLAY_VIEW_WIDTH_PX - width) / 2);
-	}
-	if (left && left[0]) {
-		display_text_tiny3x5_abs_color(x, y, left, left_color);
-		x = (int16_t)(x + w_left);
-		if (right && right[0]) {
-			x = (int16_t)(x + gap);
+
+	if (strcmp(s->key, "energy_today") == 0 || strcmp(s->key, "energy_total") == 0) {
+		if (abs_value >= 10000) {
+			snprintf(out, out_len, "%dk", abs_value / 1000);
+		} else {
+			snprintf(out, out_len, "%d", abs_value);
 		}
+		return;
 	}
-	if (right && right[0]) {
-		display_text_tiny3x5_abs_color(x, y, right, right_color);
-	}
+
+	snprintf(out, out_len, "%d", value);
 }
 
-static void inverter_draw_bottom_info(void) {
+static uint8_t inverter_slot_color(const inverter_slot_t *s, int value) {
+	if (!s) return DISPLAY_COLOR_WHITE;
+	if (strcmp(s->key, "pv_p") == 0) return DISPLAY_COLOR_GREEN;
+	if (strcmp(s->key, "ac_p") == 0) return DISPLAY_COLOR_AMBER;
+	if (strcmp(s->key, "grid_p") == 0) return (value >= 0) ? DISPLAY_COLOR_BLUE : DISPLAY_COLOR_RED;
+	if (strcmp(s->key, "bat_soc") == 0) return DISPLAY_COLOR_WHITE;
+	if (strcmp(s->key, "bat_p") == 0) return (value >= 0) ? DISPLAY_COLOR_WHITE : DISPLAY_COLOR_AMBER;
+	if (strcmp(s->key, "status") == 0) {
+		if (value == 3) return DISPLAY_COLOR_GREEN;
+		if (value == 2) return DISPLAY_COLOR_AMBER;
+		if (value == 1) return DISPLAY_COLOR_RED;
+		return DISPLAY_COLOR_WHITE;
+	}
+
+	if (s->color_from >= 0 && s->color_to >= 0 && s->color_from != s->color_to) {
+		int lo = s->color_from < s->color_to ? s->color_from : s->color_to;
+		int hi = s->color_from < s->color_to ? s->color_to : s->color_from;
+		int percent = 0;
+		if (s->max != s->min) {
+			percent = (int)(((float)(value - s->min) / (float)(s->max - s->min)) * 100.0f + 0.5f);
+		}
+		if (percent <= lo) return (s->color_from < s->color_to) ? DISPLAY_COLOR_GREEN : DISPLAY_COLOR_RED;
+		if (percent >= hi) return (s->color_from < s->color_to) ? DISPLAY_COLOR_RED : DISPLAY_COLOR_GREEN;
+		return DISPLAY_COLOR_AMBER;
+	}
+
+	return DISPLAY_COLOR_WHITE;
+}
+
+static int16_t inverter_tiny3x5_width_px(const char *text) {
+	if (!text || !text[0]) return 0;
+	return (int16_t)((strlen(text) * 4) - 1);
+}
+
+static void inverter_draw_tiny3x5_centered(int16_t tile_x, int16_t tile_y, int16_t tile_w, const char *text, uint8_t color) {
+	if (!text || !text[0]) return;
+	int16_t text_w = inverter_tiny3x5_width_px(text);
+	int16_t x = tile_x;
+	if (text_w > 0 && text_w < tile_w) {
+		x = (int16_t)(tile_x + ((tile_w - text_w) / 2));
+	}
+	display_text_tiny3x5_abs_color(x, tile_y, text, color);
+}
+
+static void inverter_draw_bottom_layout1(void) {
 #if CONFIG_DISPLAY_BACKEND_HUB75
 	inverter_data_t inv = inverter_get_copy();
 	int64_t now_us = esp_timer_get_time();
@@ -1000,6 +1072,83 @@ static void inverter_draw_bottom_info(void) {
 
 		slot_idx++;
 		if (slot_idx >= enabled_count) break;
+	}
+#endif
+}
+
+static void inverter_draw_bottom_layout2(void) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+	inverter_data_t inv = inverter_get_copy();
+	int64_t now_us = esp_timer_get_time();
+	bool stale = (!inv.valid) || ((now_us - inv.last_update_us) > INVERTER_STALE_US);
+	inverter_display_cfg_t cfg = inverter_cfg_get_copy();
+
+	// Textovy layout potrebuje cistejsi spodni prostor.
+	uint8_t bg = display_scene_background();
+	const int clear_top = 7;
+	for (int16_t y = (int16_t)clear_top; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
+		for (int16_t x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
+			display_pixel(x, y, bg);
+		}
+	}
+
+	if (stale) {
+		return;
+	}
+
+	int enabled_count = 0;
+	for (int i = 0; i < INVERTER_SLOTS_MAX; i++) {
+		if (cfg.slots[i].enabled) enabled_count++;
+	}
+	if (enabled_count <= 0) return;
+	if (enabled_count > INVERTER_ACTIVE_MAX) enabled_count = INVERTER_ACTIVE_MAX;
+
+	const int cols = 3;
+	const int slot_w = DISPLAY_VIEW_WIDTH_PX / cols;
+	const int slot_h = 11;
+	const int label_y_off = 1;
+	const int value_y_off = 7;
+
+	int slot_idx = 0;
+	for (int i = 0; i < INVERTER_SLOTS_MAX; i++) {
+		inverter_slot_t *s = &cfg.slots[i];
+		if (!s->enabled) continue;
+
+		int value = inverter_slot_value(s, &inv);
+		uint8_t color = inverter_slot_color(s, value);
+		int row = slot_idx / cols;
+		if (row >= 2) break;
+
+		int col = slot_idx % cols;
+		int row_start = row * cols;
+		int row_slots = enabled_count - row_start;
+		if (row_slots > cols) row_slots = cols;
+		if (row_slots <= 0) row_slots = 1;
+		int row_x = (DISPLAY_VIEW_WIDTH_PX - (row_slots * slot_w)) / 2;
+		if (row_x < 0) row_x = 0;
+		int slot_x = row_x + (col * slot_w);
+		int slot_y = clear_top - 1 + (row * slot_h);
+
+		const char *label_ptr = (s->label[0] != '\0') ? s->label : "X";
+		char value_buf[12];
+		inverter_format_value_text(s, value, value_buf, sizeof(value_buf));
+
+		inverter_draw_tiny3x5_centered(slot_x, slot_y + label_y_off, slot_w, label_ptr, color);
+		inverter_draw_tiny3x5_centered(slot_x, slot_y + value_y_off, slot_w, value_buf, color);
+
+		slot_idx++;
+		if (slot_idx >= enabled_count) break;
+	}
+#endif
+}
+
+static void inverter_draw_bottom_info(void) {
+#if CONFIG_DISPLAY_BACKEND_HUB75
+	inverter_display_cfg_t cfg = inverter_cfg_get_copy();
+	if (cfg.layout_mode == 2) {
+		inverter_draw_bottom_layout2();
+	} else {
+		inverter_draw_bottom_layout1();
 	}
 #endif
 }
@@ -1499,7 +1648,8 @@ void app_main(void) {
 
 	/* spousti task na vypisovani casu a datumu  */
 	xTaskCreate(vTaskTime_print, "tisk casu", 8096, NULL, 2, &time_print);
-	xTaskCreate(vTaskInverterPoll, "INVERTER_POLL", 4096, NULL, 1, NULL);
+	// cJSON a sitove volani potrebuji vic stacku, aby task nepadal pri cisteni stromu.
+	xTaskCreate(vTaskInverterPoll, "INVERTER_POLL", 8192, NULL, 1, NULL);
 
 	uint32_t starystatus = uxFlagStatus.Status_flags;
 	// Zvysujeme buffer kvuli delsim labelum budiku s UTF-8 diakritikou.

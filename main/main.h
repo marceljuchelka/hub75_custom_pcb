@@ -109,6 +109,7 @@ void inverter_bridge_get_config(inverter_bridge_config_t *out);
 esp_err_t inverter_bridge_save_config(const inverter_bridge_config_t *cfg);
 bool inverter_bridge_test_target(const char *target, inverter_bridge_config_t *out, char *err, size_t err_len);
 int inverter_bridge_discover(inverter_bridge_config_t *out, size_t max_count);
+int inverter_display_get_layout_mode(void);
 
 typedef struct{
 	char device_name[9];

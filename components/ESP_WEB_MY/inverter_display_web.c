@@ -20,6 +20,7 @@ static const char *TAG = "INVERTER_DISPLAY";
 
 static const char *s_default_json =
     "{"
+    "\"layout_mode\":1,"
     "\"slots\":["
     "{\"enabled\":1,\"label\":\"PW\",\"key\":\"pv_p\",\"min\":0,\"max\":3000,\"color_from\":80,\"color_to\":20},"
     "{\"enabled\":1,\"label\":\"AC\",\"key\":\"ac_p\",\"min\":0,\"max\":3000,\"color_from\":20,\"color_to\":80},"
@@ -163,6 +164,15 @@ static esp_err_t inverter_display_post_handler(httpd_req_t *req) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "slots missing");
     }
 
+    int layout_mode = 1;
+    cJSON *layout = cJSON_GetObjectItem(root, "layout_mode");
+    if (cJSON_IsNumber(layout)) {
+        layout_mode = layout->valueint;
+    }
+    if (layout_mode < 1 || layout_mode > 2) {
+        layout_mode = 1;
+    }
+
     int slot_count = cJSON_GetArraySize(slots);
     if (slot_count <= 0 || slot_count > INVERTER_SLOTS_MAX) {
         cJSON_Delete(root);
@@ -178,6 +188,7 @@ static esp_err_t inverter_display_post_handler(httpd_req_t *req) {
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "alloc fail");
     }
     cJSON_AddItemToObject(out_root, "slots", out_slots);
+    cJSON_AddNumberToObject(out_root, "layout_mode", layout_mode);
 
     int enabled_count = 0;
     for (int i = 0; i < slot_count; i++) {

@@ -1302,6 +1302,13 @@ input[type="text"]:focus {
   gap: 10px;
 }
 
+.inv-layout-row {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 12px;
+  max-width: 320px;
+}
+
 .inv-help-btn {
   width: 32px;
   height: 32px;

@@ -40,7 +40,15 @@
         <h3>Display hodnoty</h3>
         <button class="inv-help-btn" id="inv-help-open" type="button">?</button>
       </div>
+      <div class="inv-layout-row">
+        <label for="inv-layout-mode">Layout displeje</label>
+        <select id="inv-layout-mode">
+          <option value="1">Layout 1</option>
+          <option value="2">Layout 2</option>
+        </select>
+      </div>
       <p>Maximálně 8 aktivních slotů. Neaktivní sloty se nezobrazí a layout se vycentruje.</p>
+      <p>Layout 1 = původní graf. Layout 2 = zkratka a hodnota vedle sebe.</p>
       <p>Barva od/do (%) určuje přechod zelená → červená. Když hodnoty prohodíš, přechod je opačně. Prázdné = bez změny barvy.</p>
 
       <div class="table-wrap">
@@ -143,6 +151,13 @@
       if (!el) return;
       el.textContent = msg || "";
       el.style.color = isError ? "#ff6b6b" : "";
+    }
+
+    function setLayoutMode(mode) {
+      const el = document.getElementById("inv-layout-mode");
+      if (el) {
+        el.value = String(mode === 2 ? 2 : 1);
+      }
     }
 
     function setBridgeStatus(msg, isError = false) {
@@ -265,6 +280,7 @@
       const res = await fetch(api("/inverter/display"));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      setLayoutMode(data.layout_mode ?? 1);
       renderSlots(data.slots || []);
     }
 
@@ -290,7 +306,9 @@
           color_to: Number.isFinite(cto) ? cto : -1
         });
       }
-      return { slots };
+      const layoutEl = document.getElementById("inv-layout-mode");
+      const layout_mode = layoutEl ? parseInt(layoutEl.value || "1", 10) : 1;
+      return { layout_mode: layout_mode === 2 ? 2 : 1, slots };
     }
 
     async function saveData() {
@@ -388,6 +406,7 @@
       } catch (err) {
         setStatus("Chyba načtení nastavení.", true);
         renderSlots([]);
+        setLayoutMode(1);
       }
 
       document.getElementById("inv-save").addEventListener("click", async () => {

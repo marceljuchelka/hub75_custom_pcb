@@ -1,5 +1,105 @@
 ﻿# Texty pro Facebook a GitHub
 
+## HUB75 layout 2: posun bloku nahoru
+
+### Kratky interni souhrn
+- Cely textovy blok `Layout 2` na HUB75 se posunul o 2 px nahoru.
+
+### Co je ted dulezite
+- Blok je bliz k hornimu obsahu a nepada tak nizko k okraji panelu.
+
+## HUB75 layout 2: max 3 vedle sebe
+
+### Kratky interni souhrn
+- Textovy layout na HUB75 je nove rozlozeny do max. 3 sloupcu vedle sebe.
+
+### Co je ted dulezite
+- Bloky maji vic mista do sirky a jsou na panelu citelnejsi.
+
+## HUB75 layout 2: zmenseni vertikalni mezery
+
+### Kratky interni souhrn
+- V textovem layoutu na HUB75 se zmensila svisla mezera mezi zkratkou a hodnotou.
+- Layout je zase kompaktnejsi a nezere tolik vysky.
+
+### Co je ted dulezite
+- Layout 2 pusobi usporneji a lepe se vejde do panelu.
+
+## HUB75 layout 2: vetsi mezera mezi nazvem a hodnotou
+
+### Kratky interni souhrn
+- V textovem layoutu na HUB75 je vetsi svisly rozestup mezi zkratkou a hodnotou.
+- Sloty jsou lehce vys na vysku, aby se radky neprekrikly.
+
+### Co je ted dulezite
+- Nazvy a hodnoty jsou citelnejsi a maji mezi sebou vic mista.
+- Layout zustava kompaktny, ale nelepí text do jednoho bloku.
+
+## HUB75 layout 2: oddeleni nazvu a hodnoty
+
+### Kratky interni souhrn
+- V textovem layoutu na HUB75 je vetsi svisly odstup mezi zkratkou a hodnotou.
+
+### Co je ted dulezite
+- Nazvy a hodnoty jsou na panelu prehledneji oddelene a citelnejsi.
+
+## HUB75 layout 2: zkratka niz
+
+### Kratky interni souhrn
+- V textovem layoutu na HUB75 je zkratka posunuta o 1 px niz, aby byla lip oddelena od hodnoty.
+
+### Co je ted dulezite
+- Zkratka a hodnota jsou na panelu prehledneji rozlisene.
+
+## HUB75 layout 1: puvodni velky fixedisk clock
+
+### Kratky interni souhrn
+- `Layout 1` na HUB75 zase pouziva puvodni velke hodiny s fixedisk fontem a sekundami.
+- `Layout 2` zustava maly textovy rezim v `tiny3x5`.
+
+### Co je ted dulezite
+- Layout 1 je zase jasne dominantni hodinovy rezim.
+- Layout 2 slouzi pro kompaktnejsi textovy prehled.
+
+## HUB75 layout 1: velke hodiny se sekundami
+
+### Kratky interni souhrn
+- `Layout 1` na HUB75 zase zobrazuje velke hodiny se sekundami.
+- `Layout 2` zustava v malem kompaktnim rezimu bez sekund.
+
+### Co je ted dulezite
+- Layout 1 pusobi jako hlavni hodinovy rezim.
+- Layout 2 je vhodny pro hustsi prehled hodnot v dolni casti displeje.
+
+## HUB75 layout 2: posun hodnoty niz
+
+### Kratky interni souhrn
+- V textovem layoutu na HUB75 je hodnota posunuta o 1 px niz, aby byla lip oddelena od zkratky.
+
+### Co je ted dulezite
+- Layout je citelnejsi a label s hodnotou se mene slivaji dohromady.
+
+## INVERTER_POLL: vyssi stack pro JSON
+
+### Kratky interni souhrn
+- Task `INVERTER_POLL` ma vyssi stack, aby bezpecne zvladl `cJSON_Delete` pri nacitani `inverter_display.json`.
+
+### Co je ted dulezite
+- Odstranuje se pád pri delsim behu, ktery vypadal jako problem s bridge, ale byl ve skutecnosti overflow tasku.
+
+## HUB75: layout 1 / layout 2 prepina
+
+### Kratky interni souhrn
+- Do nastaveni inverteru na webu pribyl prepina `Layout 1` / `Layout 2`.
+- Volba se uklada do `inverter_display.json` jako `layout_mode`.
+- `Layout 1` pouziva puvodni graf, `Layout 2` zobrazuje `zkratka + hodnota`.
+- Hodiny na HUB75 jsou nove vlevo nahore, bez sekund a ve stejnem malem fontu jako spodni hodnoty.
+
+### Co je ted dulezite
+- Layout jde menit primo z webu bez zasahu do firmware.
+- Textovy layout je vhodny pro kompaktnejsi a citelnejsi prehled hodnot.
+- Stejny font nahore i dole pomaha, aby display pusobil sjednocene a prehledne.
+
 ## Vyber bridge pro menic
 
 ### Kratky interni souhrn
