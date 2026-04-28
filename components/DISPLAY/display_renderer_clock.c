@@ -1,6 +1,7 @@
 #include "display_renderer_clock.h"
 
 #include "display.h"
+#include "display_layout.h"
 #include "display_scene.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -15,16 +16,6 @@ extern int inverter_display_get_layout_mode(void);
 #if CONFIG_DISPLAY_BACKEND_HUB75
 #define DISPLAY_FIXEDISK_DIGIT_WIDTH  DISPLAY_SCROLL_FONT_FIXEDISK_WIDTH
 #define DISPLAY_FIXEDISK_DIGIT_HEIGHT DISPLAY_SCROLL_FONT_FIXEDISK_HEIGHT
-
-// HUB75: pevne X pozice pro velky clock layout.
-#define DISPLAY_HUB75_CLK_X_H1  2
-#define DISPLAY_HUB75_CLK_X_H2  10
-#define DISPLAY_HUB75_CLK_X_DH   18
-#define DISPLAY_HUB75_CLK_X_M1   23
-#define DISPLAY_HUB75_CLK_X_M2   31
-#define DISPLAY_HUB75_CLK_X_DM   39
-#define DISPLAY_HUB75_CLK_X_S1   44
-#define DISPLAY_HUB75_CLK_X_S2   52
 
 static int display_fixedisk_get_index(uint8_t ascii) {
     if (ascii < DISPLAY_SCROLL_FONT_FIXEDISK_FIRST_CHAR || ascii > DISPLAY_SCROLL_FONT_FIXEDISK_LAST_CHAR) {
@@ -58,25 +49,33 @@ static void display_fixedisk_draw_char(int16_t x, int16_t y, uint8_t ascii, uint
     }
 }
 
-static void display_clock_layout1_large(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t fg, uint8_t bg, int16_t y) {
+static void display_clock_layout1_large(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t fg, uint8_t bg,
+                                        const display_clock_large_layout_t *layout) {
+    if (!layout) {
+        return;
+    }
     uint8_t blink = (uint8_t)((ss & 1U) != 0U);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H1, y, (uint8_t)('0' + (hh / 10U)), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_H2, y, (uint8_t)('0' + (hh % 10U)), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_DH, y + 1, (uint8_t)':', blink ? fg : bg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M1, y, (uint8_t)('0' + (mm / 10U)), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_M2, y, (uint8_t)('0' + (mm % 10U)), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_DM, y + 1, (uint8_t)':', blink ? fg : bg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S1, y, (uint8_t)('0' + (ss / 10U)), fg);
-    display_fixedisk_draw_char(DISPLAY_HUB75_CLK_X_S2, y, (uint8_t)('0' + (ss % 10U)), fg);
+    display_fixedisk_draw_char(layout->x_h1, layout->y, (uint8_t)('0' + (hh / 10U)), fg);
+    display_fixedisk_draw_char(layout->x_h2, layout->y, (uint8_t)('0' + (hh % 10U)), fg);
+    display_fixedisk_draw_char(layout->x_dh, layout->y + 1, (uint8_t)':', blink ? fg : bg);
+    display_fixedisk_draw_char(layout->x_m1, layout->y, (uint8_t)('0' + (mm / 10U)), fg);
+    display_fixedisk_draw_char(layout->x_m2, layout->y, (uint8_t)('0' + (mm % 10U)), fg);
+    display_fixedisk_draw_char(layout->x_dm, layout->y + 1, (uint8_t)':', blink ? fg : bg);
+    display_fixedisk_draw_char(layout->x_s1, layout->y, (uint8_t)('0' + (ss / 10U)), fg);
+    display_fixedisk_draw_char(layout->x_s2, layout->y, (uint8_t)('0' + (ss % 10U)), fg);
 }
 
-static void display_clock_layout2_small(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t fg) {
+static void display_clock_layout2_small(uint8_t hh, uint8_t mm, uint8_t ss, uint8_t fg,
+                                         const display_clock_small_layout_t *layout) {
     char buf[8];
     snprintf(buf, sizeof(buf), "%02u%c%02u",
              (unsigned)hh, (ss & 1U) ? ':' : ' ',
              (unsigned)mm);
     // Stejny maly font jako ve spodni casti displeje.
-    display_text_tiny3x5_abs_color(1, 0, buf, fg);
+    if (!layout) {
+        return;
+    }
+    display_text_tiny3x5_abs_color(layout->x, layout->y, buf, fg);
 }
 #endif
 
@@ -86,15 +85,16 @@ static void display_renderer_clock_draw_impl(uint8_t hh, uint8_t mm, uint8_t ss,
 
 #if CONFIG_DISPLAY_BACKEND_HUB75
     int layout_mode = inverter_display_get_layout_mode();
+    const display_layout_t *layout = display_layout_get_for_mode(layout_mode);
     if (prepare_frame) {
         display_prepare_frame();
     }
 
     if (layout_mode == 2) {
-        display_clock_layout2_small(hh, mm, ss, fg);
+        display_clock_layout2_small(hh, mm, ss, fg, &layout->clock_small);
     } else {
         uint8_t bg = display_scene_background();
-        display_clock_layout1_large(hh, mm, ss, fg, bg, 0);
+        display_clock_layout1_large(hh, mm, ss, fg, bg, &layout->clock_large);
     }
     (void)show_seconds;
     (void)force_static;

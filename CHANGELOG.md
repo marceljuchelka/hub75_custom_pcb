@@ -2,6 +2,34 @@
 
 Vsechny vyznamne zmeny projektu.
 
+## 2026-04-23 - `hub75_custom_pcb` (HUB75 layout 1: automaticke rozprostreni hodnot)
+
+### Zmeneno / pridano
+- Graficky layout `Layout 1` si nově pocita sirku sloupcu podle poctu aktivnich hodnot a sirky displeje.
+- Aktivni hodnoty se rozlozi rovnomerne pres dostupnou sirku, misto pevne sirky 8 px na slot.
+
+### Proc se to menilo
+- Na 64x32 panelu ma byt layout citelny i pri ruznem poctu aktivnich slotu a nema zustat nacpany na pevných pixelech.
+
+## 2026-04-23 - `hub75_custom_pcb` (HUB75 layout 2: automaticke rozprostreni do sirky)
+
+### Zmeneno / pridano
+- Spodni textovy layout na HUB75 si pocita sirku sloupcu podle velikosti displeje.
+- Pro 64 px sirky se bloky rozlozi na zhruba 60 px s malym okrajem po stranach.
+
+### Proc se to menilo
+- Na mensim i vetsim panelu ma byt rozestup stejnomerny bez rucniho doladovani pevne sirky.
+
+## 2026-04-23 - `hub75_custom_pcb` (centralni layout profily)
+
+### Zmeneno / pridano
+- Pozice hodin, spodniho bloku i scroll textu jsou nově soustredene do `display_layout`.
+- `Layout 1` a `Layout 2` maji vlastni profil s layoutovymi souradnicemi.
+
+### Proc se to menilo
+- Aby bylo mozne pridavat dalsi layouty bez rozptylovani souradnic po `main.c` a rendereru.
+- Vsechny pozicni hodnoty jsou ted na jednom miste a daji se prepnout podle `layout_mode`.
+
 ## 2026-04-22 - `hub75_custom_pcb` (HUB75 layout 2: posun bloku nahoru)
 
 ### Zmeneno / pridano

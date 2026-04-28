@@ -1,4 +1,29 @@
-﻿# Texty pro Facebook a GitHub
+# Texty pro Facebook a GitHub
+
+## HUB75 layout 1: automaticke rozprostreni hodnot
+
+### Kratky interni souhrn
+- Graficky layout `Layout 1` si pocita sirku sloupcu podle poctu aktivnich hodnot a sirky displeje.
+- Aktivni hodnoty se rozlozi rovnomerne pres dostupnou sirku, misto pevne sirky 8 px na slot.
+
+### Co je ted dulezite
+- Layout 1 pusobi vyrovnaneji i kdyz je aktivnich mene nebo vic hodnot.
+## HUB75 layout 2: automaticke rozprostreni do sirky
+
+### Kratky interni souhrn
+- Spodni textovy layout si pocita sirku sloupcu podle velikosti displeje.
+- Na 64 px sirky se bloky rozlozi na zhruba 60 px s malym okrajem po stranach.
+
+### Co je ted dulezite
+- Rozestup je stejnomerny i pri jinych velikostech displeje bez rucniho ladeni.
+## Centralni layout profily
+
+### Kratky interni souhrn
+- Pozice hodin, spodnich hodnot i scroll textu jsou soustredene do `display_layout`.
+- `Layout 1` a `Layout 2` maji vlastni profil s layoutovymi souradnicemi.
+
+### Co je ted dulezite
+- Vsechny pozice jsou na jednom miste a dalsi layouty pujdou pridat cisteji.
 
 ## HUB75 layout 2: posun bloku nahoru
 
@@ -33,7 +58,7 @@
 
 ### Co je ted dulezite
 - Nazvy a hodnoty jsou citelnejsi a maji mezi sebou vic mista.
-- Layout zustava kompaktny, ale nelepí text do jednoho bloku.
+- Layout zustava kompaktny, ale nelepďż˝ text do jednoho bloku.
 
 ## HUB75 layout 2: oddeleni nazvu a hodnoty
 
@@ -85,7 +110,7 @@
 - Task `INVERTER_POLL` ma vyssi stack, aby bezpecne zvladl `cJSON_Delete` pri nacitani `inverter_display.json`.
 
 ### Co je ted dulezite
-- Odstranuje se pád pri delsim behu, ktery vypadal jako problem s bridge, ale byl ve skutecnosti overflow tasku.
+- Odstranuje se pďż˝d pri delsim behu, ktery vypadal jako problem s bridge, ale byl ve skutecnosti overflow tasku.
 
 ## HUB75: layout 1 / layout 2 prepina
 
@@ -160,7 +185,7 @@
 - Graf: i mala nenulova hodnota sviti aspon 1px.
 
 ### Co je ted dulezite
-- Uzivatel vidi rychle vyznam veličin.
+- Uzivatel vidi rychle vyznam veliďż˝in.
 - Male hodnoty uz nevypadaji jako nula.
 
 ## Menic 2 znaky + defaulty + ASCII + 30 kroku

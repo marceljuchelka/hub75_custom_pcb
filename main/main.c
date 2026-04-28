@@ -921,6 +921,7 @@ static void inverter_draw_tiny3x5_centered(int16_t tile_x, int16_t tile_y, int16
 
 static void inverter_draw_bottom_layout1(void) {
 #if CONFIG_DISPLAY_BACKEND_HUB75
+	const display_layout_t *layout = display_layout_get();
 	inverter_data_t inv = inverter_get_copy();
 	int64_t now_us = esp_timer_get_time();
 	bool stale = (!inv.valid) || ((now_us - inv.last_update_us) > INVERTER_STALE_US);
@@ -951,10 +952,12 @@ static void inverter_draw_bottom_layout1(void) {
 	if (enabled_count <= 0) return;
 	if (enabled_count > INVERTER_ACTIVE_MAX) enabled_count = INVERTER_ACTIVE_MAX;
 
-	const int slot_w = 8;
+	const int side_margin = layout->inverter.side_margin;
+	int slot_w = (DISPLAY_VIEW_WIDTH_PX - (side_margin * 2)) / enabled_count;
+	if (slot_w < 1) slot_w = 1;
 	int total_w = enabled_count * slot_w;
-	int start_x = (DISPLAY_VIEW_WIDTH_PX - total_w) / 2;
-	if (start_x < 0) start_x = 0;
+	int start_x = side_margin + ((DISPLAY_VIEW_WIDTH_PX - (side_margin * 2) - total_w) / 2);
+	if (start_x < side_margin) start_x = side_margin;
 
 	// letter_y, bar_bottom a bar_max_h uz jsou vypocitane vyse kvuli clearu.
 
@@ -1078,6 +1081,7 @@ static void inverter_draw_bottom_layout1(void) {
 
 static void inverter_draw_bottom_layout2(void) {
 #if CONFIG_DISPLAY_BACKEND_HUB75
+	const display_layout_t *layout = display_layout_get();
 	inverter_data_t inv = inverter_get_copy();
 	int64_t now_us = esp_timer_get_time();
 	bool stale = (!inv.valid) || ((now_us - inv.last_update_us) > INVERTER_STALE_US);
@@ -1085,7 +1089,7 @@ static void inverter_draw_bottom_layout2(void) {
 
 	// Textovy layout potrebuje cistejsi spodni prostor.
 	uint8_t bg = display_scene_background();
-	const int clear_top = 7;
+	const int clear_top = layout->inverter.clear_top;
 	for (int16_t y = (int16_t)clear_top; y < DISPLAY_VIEW_HEIGHT_PX; y++) {
 		for (int16_t x = 0; x < DISPLAY_VIEW_WIDTH_PX; x++) {
 			display_pixel(x, y, bg);
@@ -1103,11 +1107,12 @@ static void inverter_draw_bottom_layout2(void) {
 	if (enabled_count <= 0) return;
 	if (enabled_count > INVERTER_ACTIVE_MAX) enabled_count = INVERTER_ACTIVE_MAX;
 
-	const int cols = 3;
-	const int slot_w = DISPLAY_VIEW_WIDTH_PX / cols;
-	const int slot_h = 11;
-	const int label_y_off = 1;
-	const int value_y_off = 7;
+	const int cols = layout->inverter.cols;
+	const int side_margin = layout->inverter.side_margin;
+	const int slot_w = (DISPLAY_VIEW_WIDTH_PX - (side_margin * 2)) / cols;
+	const int slot_h = layout->inverter.slot_h;
+	const int label_y_off = layout->inverter.label_y_off;
+	const int value_y_off = layout->inverter.value_y_off;
 
 	int slot_idx = 0;
 	for (int i = 0; i < INVERTER_SLOTS_MAX; i++) {
@@ -1117,15 +1122,15 @@ static void inverter_draw_bottom_layout2(void) {
 		int value = inverter_slot_value(s, &inv);
 		uint8_t color = inverter_slot_color(s, value);
 		int row = slot_idx / cols;
-		if (row >= 2) break;
+		if (row >= layout->inverter.rows) break;
 
 		int col = slot_idx % cols;
 		int row_start = row * cols;
 		int row_slots = enabled_count - row_start;
 		if (row_slots > cols) row_slots = cols;
 		if (row_slots <= 0) row_slots = 1;
-		int row_x = (DISPLAY_VIEW_WIDTH_PX - (row_slots * slot_w)) / 2;
-		if (row_x < 0) row_x = 0;
+		int row_x = side_margin + ((cols - row_slots) * slot_w) / 2;
+		if (row_x < side_margin) row_x = side_margin;
 		int slot_x = row_x + (col * slot_w);
 		int slot_y = clear_top - 1 + (row * slot_h);
 
